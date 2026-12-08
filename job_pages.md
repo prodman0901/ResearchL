@@ -17,3 +17,16 @@ Checked = opened the page and read its links. Scraped = a scraper in this repo r
 | Singapore | https://www.mycareersfuture.gov.sg/ | Public JSON API | yes |
 | EU | https://eures.europa.eu/ | Public search endpoint | yes |
 | No job list (guides only) | Iceland (links to vinnumalastofnun.is/en), Belgium, Czechia, Australia (Smart Move) | | n/a |
+
+## International career portals (second list)
+| Portal | Status |
+|---|---|
+| Y Combinator Jobs | Scraped: server-rendered pages `ycombinator.com/jobs/role/product-manager` (+ /remote, /location/india) |
+| EURES | Scraped (public search endpoint, 20 jobs per search on the first probe) |
+| We Work Remotely | Scraped (RSS, 231 jobs on the first probe) |
+| Remotive | Scraped (already in sources.py) |
+| LinkedIn Jobs | Free library is blocked (429) from GitHub; falls back to Apify |
+| Glassdoor | Blocks scraping; Apify only, and it is mainly salary research |
+| Wellfound | Blocks scraping; Apify only |
+| Welcome to the Jungle / Otta | Not built: its search is a private API I could not verify |
+| EURAXESS | Not built: research and academic posts, mostly not PM roles |

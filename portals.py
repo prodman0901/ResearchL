@@ -175,6 +175,30 @@ def workinluxembourg(max_pages=61):
     return out
 
 
+YC_PAGES = ["https://www.ycombinator.com/jobs/role/product-manager",
+            "https://www.ycombinator.com/jobs/role/product-manager/remote",
+            "https://www.ycombinator.com/jobs/location/india"]
+
+
+def ycombinator():
+    """Y Combinator startup jobs (server-rendered pages). Anchors look like /companies/<slug>/jobs/<id>-<title>."""
+    import roles
+    out, seen = [], set()
+    for page_url in YC_PAGES:
+        r = _get(page_url)
+        if not r:
+            continue
+        for href, inner in re.findall(r'<a[^>]+href="((?:https://www\.ycombinator\.com)?/companies/[a-z0-9-]+/jobs/[A-Za-z0-9]+-[^"?#]+)"[^>]*>(.*?)</a>', r.text, re.S):
+            url = href if href.startswith("http") else "https://www.ycombinator.com" + href
+            import html as _h; title = _h.unescape(S.strip_html(inner)).strip()
+            slug = re.search(r"/companies/([a-z0-9-]+)/", url).group(1)
+            if url in seen or not title or not roles.ROLE_RE.search(title):
+                continue
+            seen.add(url)
+            out.append(S.job("YC Jobs", title, slug.replace("-", " ").title(), "Remote / see listing", "", url, url, ""))
+    return out
+
+
 def indeed_country(name, title):
     """Indeed in that country via the free python-jobspy library (Indeed runs a site per country)."""
     try:
@@ -194,7 +218,7 @@ def indeed_country(name, title):
 
 def collect():
     ts, cs, jobs = titles(), countries(), []
-    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ())):
+    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ()), (ycombinator, ())):
         try:
             got = fn(*args)
         except Exception as e:
