@@ -28,3 +28,10 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
   Posts with no email start as `To do: apply via link` / `DM author on LinkedIn` / `call/WhatsApp`; edit those by hand (e.g. `Applied`) and the script will not overwrite them.
 - **Daily cost and volume** (`daily_log` tab, one row per run): keywords run, posts fetched, roles kept, new roles added, emails sent, follow-ups, skipped, Apify cost, OpenAI cost (estimated from tokens at gpt-4o-mini prices; set `OPENAI_IN_PER_M` / `OPENAI_OUT_PER_M` if you change model), total in USD and approx INR (`USD_INR`, default 88).
 - **Never applied to:** intern/trainee/fresher/APM roles, engineering roles (engineer, developer, SDE, DevOps, QA, architect, data scientist, full-stack...) and pharma. A post whose headline names a Product Manager role is kept even if it mentions engineers.
+
+## More sources (jobs, career pages)
+- **Job boards** (`sources.py`, via Apify): LinkedIn Jobs, Naukri, Indeed, iimjobs, Instahyre. Titles searched are in `job_titles.txt`; each runs India-wide and Remote, last 24h.
+  Same filters as posts (roles.py): no engineering/junior/pharma. The same role on two boards is added once. `source` and `company` columns show where each row came from.
+- **Company career pages** (`companies.txt`): Greenhouse / Lever / Ashby boards by name, or a plain careers URL. Only India/remote roles are kept. Add companies there.
+- **X/Twitter** (`x_queries.txt`): off by default (`ENABLE_X`), the Apify actor is capped on the free plan.
+- **Cost knobs:** `JOB_LIMIT` (results per board per search, default 25), `ENABLE_JOBS=false` to turn all of this off. Check the `daily_log` tab.
