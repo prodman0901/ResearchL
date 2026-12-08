@@ -1,7 +1,10 @@
 name: hourly-send
 on:
   schedule: [{cron: "7 * * * *"}]    # every hour at :07; each run sends a few emails, so a day's mail is spread over 24 h
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      hourly_max: {description: "emails this run (default 8)", default: "8"}
+      daily_cap: {description: "one-off cap for today's total (default: normal warm-up ramp)", default: ""}
 concurrency: {group: sheet, cancel-in-progress: false}   # never run at the same time as the daily tracker
 jobs:
   send:
@@ -17,9 +20,9 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           DRY_RUN: "false"
-          HOURLY_MAX: "8"            # emails per hour
-          DAILY_MAX_TOTAL: "100"     # first emails + follow-ups per IST day (Gmail's own limit is ~500)
-          RAMP_START: "50"           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
+          HOURLY_MAX: ${{ inputs.hourly_max || '8' }}            # emails per hour
+          DAILY_MAX_TOTAL: ${{ inputs.daily_cap || '100' }}     # first emails + follow-ups per IST day (Gmail's own limit is ~500)
+          RAMP_START: ${{ inputs.daily_cap || '50' }}           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
           RAMP_STEP: "10"
           RAMP_START_DATE: "2026-12-09"   # 9 Dec (IST) = first full day at 50; 10 Dec = 60 ... up to DAILY_MAX_TOTAL
           # the cap is counted per IST calendar day (resets at midnight IST)
