@@ -1,0 +1,15 @@
+# Titles searched on the job boards (LinkedIn Jobs, Naukri, Indeed, iimjobs, Instahyre). One per line.
+# Searches run India-wide (any city) and Remote. Roles are filtered again in code (roles.py).
+product manager
+senior product manager
+lead product manager
+group product manager
+head of product
+product owner
+founder's office
+chief of staff
+strategy manager
+digital transformation
+AI product manager
+MD office
+investment analyst

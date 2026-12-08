@@ -2,3 +2,4 @@ apify-client>=1.8
 gspread>=6.0
 google-auth>=2.0
 openai>=1.40
+requests>=2.31

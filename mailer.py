@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
 
-from roles import ROLE_RE, excluded
+from roles import PHARMA_RE, ROLE_RE, excluded
 
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
@@ -12,7 +12,7 @@ STATS = {"first": 0, "f1": 0, "f2": 0, "skipped": 0}   # read by tracker.log_run
 OPENAI = {"usd": 0.0}                                  # running OpenAI cost this run (gpt-4o-mini prices by default)
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = ROLE_RE
-PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm", re.I)
+PHARMA = PHARMA_RE
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email

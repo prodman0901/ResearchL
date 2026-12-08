@@ -10,7 +10,7 @@ from google.oauth2.service_account import Credentials
 ACTOR = "harvestapi/linkedin-post-search"
 HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
-          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status"]
+          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source"]
 POST_URL_COL = HEADER.index("post_url")
 STATUS_COL = HEADER.index("status")
 
@@ -27,7 +27,7 @@ def extract_contacts(text):
     links = sorted({u.rstrip(".,") for u in URL_RE.findall(text)
                     if "linkedin.com/posts" not in u and "linkedin.com/feed" not in u})
     return emails, phones, links
-RUN = {"apify_usd": 0.0, "fetched": 0, "kept": 0, "keywords": 0}   # filled during the run, logged at the end
+RUN = {"apify_usd": 0.0, "fetched": 0, "kept": 0, "keywords": 0, "jobs_fetched": 0, "jobs_kept": 0}   # filled during the run, logged at the end
 POSTED_LIMIT = os.getenv("POSTED_LIMIT", "24h")   # use "week" for the first backfill
 MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
@@ -137,7 +137,8 @@ def to_row(keyword, p, now):
             g(p, "engagement", "shares", default=0),
             g(p, "linkedinUrl"), q, role_type(text[:HEAD]), why,
             "Queued: email" if 0 < len(emails) <= 3 else "To do: manual (many emails)" if emails else "To do: call/WhatsApp" if phones
-            else "To do: apply via link" if links else "To do: DM author on LinkedIn"]
+            else "To do: apply via link" if links else "To do: DM author on LinkedIn",
+            "", "LinkedIn post"]
 
 
 def open_sheet():
@@ -157,6 +158,47 @@ def open_sheet():
     return ws
 
 
+def job_to_row(j, now):
+    """A job-board / careers-page listing as a sheet row (same columns as a post)."""
+    desc = j["desc"][:3500]
+    text = (f"{j['title']} | {j['company']} | {j['location']}\n{j['exp']}\n{desc}\n"
+            f"Apply: {j['apply_url'] or j['url']}")
+    emails, phones, _ = extract_contacts(desc)
+    links = [u for u in (j["apply_url"], j["url"]) if u]
+    reach = "Email" if emails else "Apply link"
+    return [now, j["source"], j["posted"], "", j["company_url"], reach, ", ".join(emails), ", ".join(phones),
+            ", ".join(dict.fromkeys(links)), "yes" if emails else "no", text, "", "", "", j["url"] or j["apply_url"],
+            70, role_type(j["title"]), "job listing", "To do: apply via link" if not emails else "Queued: email",
+            j["company"], j["source"]]
+
+
+def add_jobs(seen, seen_text, now):
+    """Fetch every job source, keep matching roles, return new rows."""
+    try:
+        import sources
+        jobs = sources.collect_jobs()
+    except Exception as e:
+        print(f"[warn] job sources failed: {e}", file=sys.stderr)
+        return []
+    rows = []
+    for j in jobs:
+        if not sources.keep_job(j):
+            continue
+        key = re.sub(r"\W+", "", f"{j['title']}{j['company']}".lower())[:150]
+        url = j["url"] or j["apply_url"]
+        if not url or url in seen or key in seen_text:
+            continue
+        seen.add(url); seen_text.add(key)
+        rows.append(job_to_row(j, now))
+    RUN["apify_usd"] += sources.COST["usd"]
+    RUN["jobs_fetched"] = sources.STATS["fetched"]; RUN["jobs_kept"] = len(rows)
+    by = {}
+    for r in rows:
+        by[r[-1].split(":")[0]] = by.get(r[-1].split(":")[0], 0) + 1
+    print(f"Jobs: {len(jobs)} fetched, {len(rows)} new matching roles {by}")
+    return rows
+
+
 def sync_status(ws, log_rows):
     """Write each emailed post's status (Emailed / Follow-up / Replied / Skipped...) into the status column.
     Posts without an email keep their 'To do' status, which you can edit by hand (e.g. 'Applied')."""
@@ -174,7 +216,8 @@ def sync_status(ws, log_rows):
 
 
 DAILY_HEADER = ["run_at_utc", "keywords", "posts_fetched", "roles_kept", "new_roles_added", "emails_sent",
-                "followups_sent", "skipped", "apify_usd", "openai_usd", "total_usd", "total_inr_approx"]
+                "followups_sent", "skipped", "apify_usd", "openai_usd", "total_usd", "total_inr_approx",
+                "jobs_fetched", "jobs_new_roles"]
 
 
 def log_run(spreadsheet, new_roles):
@@ -182,6 +225,8 @@ def log_run(spreadsheet, new_roles):
     try:
         try:
             tab = spreadsheet.worksheet("daily_log")
+            if tab.row_values(1) != DAILY_HEADER:
+                tab.update(range_name="A1", values=[DAILY_HEADER])
         except Exception:
             tab = spreadsheet.add_worksheet("daily_log", 1000, len(DAILY_HEADER))
             tab.update(range_name="A1", values=[DAILY_HEADER]); tab.freeze(rows=1)
@@ -195,7 +240,7 @@ def log_run(spreadsheet, new_roles):
         tab.append_row([datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), RUN["keywords"], RUN["fetched"],
                         RUN["kept"], new_roles, ms.get("first", 0), ms.get("f1", 0) + ms.get("f2", 0),
                         ms.get("skipped", 0), round(RUN["apify_usd"], 3), round(ai_usd, 4), round(total, 3),
-                        round(total * inr, 1)], value_input_option="RAW")
+                        round(total * inr, 1), RUN["jobs_fetched"], RUN["jobs_kept"]], value_input_option="RAW")
         print(f"Run cost: Apify ${RUN['apify_usd']:.3f} + OpenAI ${ai_usd:.4f} = ${total:.3f}; "
               f"{RUN['kept']} roles kept, {new_roles} new")
     except Exception as e:
@@ -227,6 +272,8 @@ def main():
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} kept, {added} new")
+    if os.getenv("ENABLE_JOBS", "true").lower() == "true":
+        new_rows += add_jobs(seen, seen_text, now)
     new_rows.sort(key=lambda r: -r[HEADER.index("quality")])   # best posts first in the sheet
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")

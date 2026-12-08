@@ -6,6 +6,9 @@ import re
 # Too junior: never applied to (checked on the post headline).
 JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate product|\bAPM\b", re.I)
 
+# Pharma / life-sciences roles: the only domain skipped outright.
+PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm|life ?sciences|biotech|clinical", re.I)
+
 ROLE_RE = re.compile(
     r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b"
     r"|product (lead|head|analyst|strateg|ops|operations)"
