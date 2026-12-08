@@ -44,6 +44,8 @@ Rules:
 - If the post is for an intern, trainee, or associate/APM-level role, or a role other than
   product management, reply with {"skip": true}. PM-2 / Product Manager II roles are a good fit. Otherwise apply if it plausibly fits.
 - Mention that the resume is attached. End with a polite one-line call to action.
+- The candidate is based in India. If the role is clearly onsite/hybrid in another country
+  (and not remote), reply with {"skip": true}.
 - Greet by first name. Sign off with the candidate's name, phone and LinkedIn.
 Return ONLY JSON: {"subject": "...", "body": "..."} or {"skip": true}."""
 
@@ -51,6 +53,7 @@ USER_PROMPT = """CANDIDATE PROFILE
 Name: {my_name}
 Target role: {role}
 Experience: {experience_line}
+Preferred locations: {locations}
 Phone: {my_phone}
 LinkedIn: {my_linkedin}
 
@@ -78,6 +81,7 @@ def ai_write(first, post_text, prof):
 def profile():
     return {"my_name": os.environ.get("MY_NAME", ""), "role": os.environ.get("TARGET_ROLE", "open"),
             "experience_line": os.environ.get("EXPERIENCE_LINE", "relevant experience for this role."),
+            "locations": os.environ.get("TARGET_LOCATIONS", "India (Bangalore, Delhi NCR, Mumbai) or remote"),
             "my_phone": os.environ.get("MY_PHONE", ""), "my_linkedin": os.environ.get("MY_LINKEDIN", "")}
 
 

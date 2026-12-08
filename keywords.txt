@@ -1,5 +1,12 @@
 # Product Manager job hunt (India / remote). One LinkedIn search query per line.
-# Excludes associate / intern / trainee roles.
-("we're hiring" OR "we are hiring" OR "now hiring" OR "hiring for" OR "open position" OR "join our team") AND ("product manager" OR "PM-2" OR "PM2" OR "PM 2" OR "product manager II" OR "product manager 2" OR "senior product manager" OR "group product manager" OR "lead product manager") AND (Bangalore OR Bengaluru OR Gurgaon OR Gurugram OR Delhi OR Mumbai OR India OR remote) NOT "open to work" NOT associate NOT APM NOT intern NOT internship NOT trainee
-("send your resume" OR "share your cv" OR "email your resume" OR "DM me" OR "drop your resume") AND ("product manager" OR "PM-2" OR "PM2" OR "product manager II") AND hiring NOT "open to work" NOT associate NOT APM NOT intern NOT internship NOT trainee
-hiring AND ("AI product manager" OR "product manager" AND ("AI" OR "GenAI" OR "LLM" OR "marketplace" OR "fintech" OR "growth")) NOT "open to work" NOT associate NOT APM NOT intern NOT internship NOT trainee
+# Keep queries SHORT: quoted phrases + a place. Long AND/OR/NOT queries return 0 results.
+# Noise (job seekers, non-PM, interns, wrong country) is filtered in code (tracker.py / mailer.py).
+"we are hiring" "product manager" India
+"we are hiring" "senior product manager" India
+"we are hiring" "lead product manager" India
+"hiring" "product manager" Bangalore
+"hiring" "product manager" Gurgaon
+"hiring" "product manager" Mumbai
+"hiring" "product manager" remote India
+"hiring" "PM-2"
+"product manager" "send your resume" India

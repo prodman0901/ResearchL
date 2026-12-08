@@ -25,7 +25,17 @@ def extract_contacts(text):
                     if "linkedin.com/posts" not in u and "linkedin.com/feed" not in u})
     return emails, phones, links
 POSTED_LIMIT = os.getenv("POSTED_LIMIT", "24h")   # use "week" for the first backfill
-MAX_POSTS = int(os.getenv("MAX_POSTS", "50"))     # per keyword, caps cost
+MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
+
+
+RELEVANT_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I)
+SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me", re.I)
+
+
+def keep(post):
+    """Drop job-seeker posts and posts that never mention product management."""
+    text = post.get("content") or ""
+    return bool(RELEVANT_RE.search(text)) and not SEEKER_RE.search(text)
 
 
 def load_keywords(path="keywords.txt"):
@@ -47,7 +57,8 @@ def fetch(keyword):
         "searchQueries": [keyword], "maxPosts": MAX_POSTS,
         "postedLimit": POSTED_LIMIT, "sortBy": "date",
     })
-    return list(client.dataset(run["defaultDatasetId"]).iterate_items())
+    ds = getattr(run, "default_dataset_id", None) or run["defaultDatasetId"]  # client >=2 returns an object
+    return list(client.dataset(ds).iterate_items())
 
 
 def to_row(keyword, p, now):
@@ -90,12 +101,13 @@ def main():
             print(f"[warn] {kw!r} failed: {e}", file=sys.stderr)
             continue
         added = 0
+        posts = [p for p in posts if keep(p)]
         for p in posts:
             row = to_row(kw, p, now)
             url = row[-1]
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
-        print(f"{kw!r}: {len(posts)} fetched, {added} new")
+        print(f"{kw!r}: {len(posts)} relevant, {added} new")
     if new_rows:
         ws.append_rows(new_rows, value_input_option="USER_ENTERED")
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
