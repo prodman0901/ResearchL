@@ -31,7 +31,7 @@ MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
 HEAD = 300   # the role/title is almost always in the first lines of a hiring post
 QUALITY_MIN = int(os.getenv("QUALITY_MIN", "45"))   # 0-100; raise for stricter, lower for more posts
-PM_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|\bAPM\b|associate product|product intern"
+PM_RE = re.compile(r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b|\bAPM\b|associate product|product intern"
                    r"|product (lead|head|analyst)|founder'?s?['\u2019]? office|chief of staff|\bCoS\b"
                    r"|product (&|and) strategy|business (head|lead)|strategy (lead|manager)", re.I)
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
