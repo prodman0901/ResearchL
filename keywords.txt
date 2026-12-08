@@ -5,14 +5,11 @@
 # --- India ---
 "we are hiring" "product manager" India
 "we're hiring" "senior product manager" India
-"we are hiring" "lead product manager" India
 "I'm hiring" "product manager"
 "hiring" "product manager" Bangalore
 "hiring" "product manager" Gurgaon
 "hiring" "product manager" Mumbai
 "hiring" "product manager" Hyderabad
-"hiring" "PM-2"
-"product manager" "send your resume" India
 "product manager" "DM me" hiring
 # --- Remote / abroad ---
 "hiring" "product manager" remote
@@ -21,7 +18,6 @@
 "hiring" "product manager" Dubai
 # --- Founder's office / early stage ---
 "hiring" "founder's office"
-"hiring" "chief of staff" startup India
 # --- Adjacent roles: strategy, partnerships, consulting, investment ---
 "hiring" "strategy" manager India
 "hiring" "investment" "analyst" India
@@ -34,7 +30,4 @@
 "hiring" "office of the CEO"
 # --- "looking for" phrasing (same roles) ---
 "we are looking for" "product manager" India
-"looking for" "senior product manager" India
 "looking to hire" "product manager"
-"looking for" "product manager" remote
-"looking for" "founder's office"

@@ -29,7 +29,7 @@ def extract_contacts(text):
     return emails, phones, links
 RUN = {"apify_usd": 0.0, "fetched": 0, "kept": 0, "keywords": 0, "jobs_fetched": 0, "jobs_kept": 0}   # filled during the run, logged at the end
 POSTED_LIMIT = os.getenv("POSTED_LIMIT", "24h")   # use "week" for the first backfill
-MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
+MAX_POSTS = int(os.getenv("MAX_POSTS", "20"))     # per keyword, caps cost
 
 
 HEAD = 300   # the role/title is almost always in the first lines of a hiring post

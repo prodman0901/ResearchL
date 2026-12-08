@@ -20,7 +20,9 @@ jobs:
           MAIL_MODE: "queue"         # the daily run only QUEUES emails; send.yml sends them hourly over 24 h
           DRY_RUN: "false"           # live: emails with resume.pdf attached go out automatically. Set "true" to only draft.
           ENABLE_JOBS: "true"        # job boards + company career pages (see job_titles.txt, companies.txt)
-          JOB_LIMIT: "25"            # results per board per search; lower it to cut cost
+          JOB_LIMIT: "25"            # results per board per search
+          JOB_BACKEND: "jobspy"      # free scraping library; Apify is used only if a board is blocked (APIFY_FALLBACK)
+          APIFY_FALLBACK: "true"
           ENABLE_X: "false"          # X/Twitter search (Apify actor is capped on the free plan)
           MAX_EMAILS_PER_RUN: "100"
           MAX_FOLLOWUPS_PER_RUN: "100"

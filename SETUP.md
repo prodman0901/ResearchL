@@ -44,3 +44,9 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 - **Bounces and replies:** every hour it reads your inbox for mailer-daemon bounces (marks `bounced`, nothing more is sent to that address) and for replies (marks `replied`, follow-ups stop).
 - **Content:** unique, plain-text emails with one PDF, no links or images; each says "If this isn't the right fit, just reply and I won't follow up." One email per address ever.
 - To send everything during the daily run instead, set `MAIL_MODE: "now"` in `daily.yml`.
+
+## Cost: free libraries first
+- **Jobs:** LinkedIn Jobs, Indeed and Naukri are scraped with the free `python-jobspy` library (`JOB_BACKEND=jobspy`). If a board returns nothing 3 searches in a row (blocked or rate-limited) it switches to the paid Apify actor for the rest of the run (`APIFY_FALLBACK`). iimjobs and Instahyre have no free library, so they stay on Apify, capped at 30 and 40 results.
+- **Company career pages** are free (public Greenhouse/Lever/Ashby JSON and plain HTML).
+- **Still paid:** the LinkedIn *post* search (no free library for it): 23 searches x 20 posts.
+- **Probe:** run the manual `probe-sources` workflow to see which free sources work from GitHub's servers and which `companies.txt` boards exist. It costs nothing and touches no sheet.

@@ -106,7 +106,7 @@ def indeed(title, location):
 def iimjobs(titles):
     out = []
     for r in run_actor("data_daemon/iimjobs-jobs-scraper", {"queries": titles, "postedWithinDays": 2,
-                                                              "maxJobsPerQuery": JOB_LIMIT, "maxJobs": min(JOB_LIMIT * 3, 75),
+                                                              "maxJobsPerQuery": JOB_LIMIT, "maxJobs": min(JOB_LIMIT, 30),
                                                               "includeDescription": True}):
         exp = f"{r.get('experienceMinYears', '')}-{r.get('experienceMaxYears', '')} yrs"
         out.append(job("iimjobs", r.get("title"), g(r, "company", "name"), ", ".join(r.get("locations") or []),
@@ -117,7 +117,7 @@ def iimjobs(titles):
 
 def instahyre(titles):
     out = []
-    for r in run_actor("getascraper/instahyre-jobs-scraper", {"keywords": titles, "maxItems": JOB_LIMIT * 4,
+    for r in run_actor("getascraper/instahyre-jobs-scraper", {"keywords": titles, "maxItems": 40,
                                                                 "includeDetails": False}):
         locs = r.get("locations") or r.get("location") or ""
         locs = ", ".join(locs) if isinstance(locs, list) else str(locs)
@@ -125,6 +125,25 @@ def instahyre(titles):
                        g(r, "company", "name") or r.get("companyName") or r.get("company"), locs,
                        r.get("postedAt") or r.get("datePosted"), r.get("url") or r.get("jobUrl"),
                        r.get("applyUrl") or r.get("applyURL"), r.get("description"), r.get("experience", "")))
+    return out
+
+
+# ---- Free scraping library (python-jobspy): LinkedIn, Indeed, Naukri with no Apify cost ---------------------
+def jobspy_search(site, title, place):
+    """Search one board with python-jobspy. Returns [] on any failure (blocked, rate-limited, offline)."""
+    try:
+        from jobspy import scrape_jobs
+        df = scrape_jobs(site_name=[site], search_term=title, location="India", is_remote=(place == "Remote"),
+                         results_wanted=JOB_LIMIT, hours_old=24, country_indeed="India", verbose=0,
+                         linkedin_fetch_description=False)
+    except Exception as e:
+        print(f"[warn] jobspy {site} {title!r}: {str(e)[:120]}", file=sys.stderr)
+        return []
+    out = []
+    for r in df.where(df.notna(), None).to_dict("records"):
+        out.append(job({"linkedin": "LinkedIn Jobs", "indeed": "Indeed", "naukri": "Naukri"}[site], r.get("title"),
+                       r.get("company"), r.get("location"), str(r.get("date_posted") or ""), r.get("job_url"),
+                       r.get("job_url_direct"), r.get("description"), r.get("job_level") or "", r.get("company_url")))
     return out
 
 
@@ -209,17 +228,36 @@ def company_jobs():
 
 # ---- Entry point + filter ------------------------------------------------------------------------------------
 def collect_jobs():
+    """JOB_BACKEND=jobspy (default, free): scrape with python-jobspy; a board that keeps returning nothing
+    (blocked / rate-limited) is switched to its paid Apify actor for the rest of the run (APIFY_FALLBACK).
+    JOB_BACKEND=apify: Apify only. JOB_BACKEND=both: jobspy plus Apify."""
+    import random, time
     titles = lines("job_titles.txt")
-    jobs = []
+    backend = os.getenv("JOB_BACKEND", "jobspy").lower()
+    fallback = os.getenv("APIFY_FALLBACK", "true").lower() == "true"
+    jobs, blocked, fails = [], set(), {}
+    apify_fn = {"linkedin": linkedin_jobs, "indeed": indeed, "naukri": naukri}
     if os.getenv("ENABLE_JOB_BOARDS", "true").lower() == "true":
-        places = ["India"] + (["Remote"] if REMOTE_TOO else [])
         for t in titles:
-            for place in places:
-                jobs += linkedin_jobs(t, place)
-                jobs += indeed(t, place)
-            jobs += naukri(t, "India")
-        jobs += iimjobs(titles)
-        jobs += instahyre(titles)
+            for site in ("linkedin", "indeed", "naukri"):
+                places = ["India"] + (["Remote"] if REMOTE_TOO and site != "naukri" else [])
+                for place in places:
+                    got = []
+                    if backend in ("jobspy", "both") and site not in blocked:
+                        got = jobspy_search(site, t, place)
+                        jobs += got
+                        fails[site] = 0 if got else fails.get(site, 0) + 1
+                        if fails[site] >= 3:
+                            blocked.add(site)
+                            print(f"[info] {site}: 3 empty searches in a row via jobspy -> "
+                                  f"{'using Apify' if fallback else 'skipping it'} from now on", file=sys.stderr)
+                        time.sleep(random.uniform(1.5, 4))
+                    use_apify = backend == "apify" or backend == "both" or (site in blocked and fallback)
+                    if use_apify and not got:
+                        jobs += apify_fn[site](t, "Remote" if place == "Remote" else "India")
+        if os.getenv("ENABLE_PAID_BOARDS", "true").lower() == "true":   # no free library for these two
+            jobs += iimjobs(titles)
+            jobs += instahyre(titles)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
         jobs += company_jobs()
     if os.getenv("ENABLE_X", "false").lower() == "true":
@@ -243,3 +281,23 @@ def keep_job(j, any_location=False):
         if j["source"].startswith("Careers:") and not (INDIA_RE.search(loc) or not j["location"]):
             return False
     return True
+
+
+def probe():
+    """Manual check (probe.yml): which free sources work from this machine, and which company boards exist."""
+    for site in ("linkedin", "indeed", "naukri"):
+        r = jobspy_search(site, "product manager", "India")
+        print(f"jobspy {site}: {len(r)} jobs" + (f"  e.g. {r[0]['title']} @ {r[0]['company']}" if r else "  (blocked or empty)"))
+    for l in lines("companies.txt"):
+        kind, _, val = l.partition(":")
+        fn = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}.get(kind)
+        if fn:
+            r = fn(val)
+            print(f"{l}: {len(r)} jobs, {sum(1 for j in r if keep_job(j))} matching")
+        elif kind == "url":
+            r = careers_page(val)
+            print(f"{l}: {len(r)} role links found")
+
+
+if __name__ == "__main__":
+    probe()
