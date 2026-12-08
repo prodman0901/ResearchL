@@ -70,22 +70,15 @@ Rules for "bullets":
   domains or years. If the JD asks for something no fact supports, simply do not mention it.
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
-Do NOT skip just because the domain differs (lending, BFSI, ecommerce, AI commerce, SaaS, etc.) or because some
-requirements are missing: if it is a real PM role within ~2 years of the candidate's experience, apply, lead with
-the closest facts (payments, fintech, Diylar BFSI/loans, marketplace, AI) and never claim experience that is not in
-CANDIDATE FACTS. Skip ONLY for the reasons below.
-Reply {"skip": true, "reason": "<short reason>"} instead if ANY of these is true:
-  * the role is not product management or product-adjacent (product intern, APM, associate PM, founder's
-    office, chief of staff, strategy, growth, business/P&L ownership are all fine; pure sales, engineering,
-    design, GIS, finance-only and similar are not);
-  * the post requires 9+ years of experience, or the role is Director, VP, Head or Principal level
-    (PM, PM-2 / Product Manager II, Senior and Lead PM roles are a good fit; remote and outside-India roles are fine);
-  * the "product manager" role is pharma / therapy-area brand marketing, credit policy, investment
-    advisory or another domain with no overlap with the candidate (consumer tech, marketplaces,
-    monetization, payments, fintech, AI);
-  * the post says applications without a specific background "will not be considered" and the candidate
-    clearly lacks it (e.g. credit-card PM, secured-lending credit policy);
-  * the post is a list of many unrelated jobs and no single role is clearly a fit."""
+Apply to ANY product management or product-related role (PM, senior/lead/director PM, APM, product intern,
+product owner, founder's office, chief of staff, strategy/growth/business roles near product), in any domain
+(lending, BFSI, credit cards, ecommerce, SaaS, AI, etc.), any seniority, any location (India, remote or abroad).
+Missing requirements are NOT a reason to skip: lead with the closest facts (payments, fintech, Diylar BFSI/loans,
+marketplace, AI) and never claim experience that is not in CANDIDATE FACTS.
+Reply {"skip": true, "reason": "<short reason>"} ONLY if:
+  * the role is pharma / therapy-area / medical brand marketing, or
+  * the role is not product management or product-related at all (pure sales, engineering, design, GIS, etc.),
+    or the post is a list of many unrelated jobs and no single role is a product role."""
 
 USER_PROMPT = """CANDIDATE PROFILE
 Name: {my_name}
