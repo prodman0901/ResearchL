@@ -24,7 +24,6 @@
 "hiring" "chief of staff" startup India
 # --- Adjacent roles: strategy, partnerships, consulting, investment ---
 "hiring" "strategy" manager India
-"hiring" "business development" "partnerships" India
 "hiring" "investment" "analyst" India
 "hiring" "consultant" "strategy" India
 "hiring" "growth" "product" startup India
