@@ -1,0 +1,24 @@
+# International job search. Format:  tier | country name | Adzuna code (blank if none) | Bundesagentur/EURES code (blank)
+# Tier 1 = searched every run, tier 2 = also every run (smaller list), tier 3 = every other day.
+1 | United Kingdom | gb
+1 | Germany | de
+1 | Netherlands | nl
+1 | Ireland |
+1 | Finland |
+2 | Sweden |
+2 | Denmark |
+2 | Estonia |
+2 | Austria | at
+2 | Singapore | sg
+3 | Australia | au
+3 | Canada | ca
+3 | United States | us
+3 | Japan |
+3 | Luxembourg |
+3 | Switzerland | ch
+3 | France | fr
+3 | New Zealand | nz
+3 | Belgium | be
+3 | Poland | pl
+3 | Spain | es
+3 | Italy | it

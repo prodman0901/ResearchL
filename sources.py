@@ -609,6 +609,9 @@ def collect_jobs(spreadsheet=None):
             jobs += bayt(titles)
     if os.getenv("ENABLE_OFFICIAL_APIS", "true").lower() == "true":
         jobs += remotive() + remoteok() + hn_hiring()
+        if os.getenv("ENABLE_INTERNATIONAL", "true").lower() == "true":
+            import portals
+            jobs += portals.collect()
         for t in titles:
             jobs += adzuna(t) + jooble(t)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
@@ -645,6 +648,11 @@ def probe():
     for site in ("linkedin", "indeed", "naukri"):
         r = jobspy_search(site, "product manager", "India")
         print(f"jobspy {site}: {len(r)} jobs" + (f"  e.g. {r[0]['title']} @ {r[0]['company']}" if r else "  (blocked or empty)"))
+    import portals
+    for fn, args in ((portals.mycareersfuture, (["product manager"],)), (portals.arbeitsagentur, (["product manager"],)),
+                     (portals.eures, (["product manager"],)), (portals.weworkremotely, ())):
+        got = fn(*args)
+        print(f"portal {fn.__name__}: {len(got)} jobs" + (f" e.g. {got[0]['title']} @ {got[0]['company']}" if got else ""))
     for name in ("Delhivery", "Arctic Wolf", "Meesho", "Kiwi Insurance", "GoKwik", "Nykaa", "Heizen", "Comet"):
         dom = guess_domain(name)
         print(f"contact lookup {name}: domain={dom or '-'} emails={site_emails(dom) if dom else []}")

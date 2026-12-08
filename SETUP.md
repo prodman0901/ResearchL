@@ -66,3 +66,10 @@ Results are remembered in the `company_contacts` tab, so each company is looked 
 Shine (India, recruiter emails), GulfTalent (Gulf states) and Bayt (Middle East / international) join iimjobs and Instahyre.
 Each costs well under a cent per job. Bayt needs a paid Apify plan to return descriptions and contacts.
 Turn all paid boards off with `ENABLE_PAID_BOARDS=false` in `daily.yml`.
+
+## International portals (portals.py, free)
+`countries.txt` lists where to search (tier 1 and 2 every run, tier 3 every other day) and `international_titles.txt` the titles.
+- Free, no key: MyCareersFuture (Singapore), Bundesagentur fur Arbeit (Germany), EURES (EU, best effort), WeWorkRemotely.
+- Free keys you already may have set: Adzuna covers GB, DE, NL, SG, AT, AU, CA, US, CH, FR, NZ, BE, PL, ES, IT; Jooble covers the rest by country name (Ireland, Finland, Sweden, Denmark, Estonia, Japan, Luxembourg ...).
+- Many government portals (Work in Finland, Make it in Germany, Welcome to NL ...) are relocation guides, not job boards, so they have no vacancies to read; their countries are covered through the sources above.
+- `ENABLE_INTERNATIONAL=false` switches this off. International roles are kept for any location and are never restricted to India.

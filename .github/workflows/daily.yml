@@ -26,6 +26,7 @@ jobs:
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}    # optional, free: developer.adzuna.com
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           JOOBLE_KEY: ${{ secrets.JOOBLE_KEY }}          # optional, free: jooble.org/api/about
+          ENABLE_INTERNATIONAL: "true"   # portals.py: MyCareersFuture, Bundesagentur, EURES, WeWorkRemotely + Adzuna/Jooble per country (countries.txt)
           ENABLE_X: "false"          # X/Twitter search (Apify actor is capped on the free plan)
           MAX_EMAILS_PER_RUN: "100"
           MAX_FOLLOWUPS_PER_RUN: "100"
