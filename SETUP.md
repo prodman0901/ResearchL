@@ -39,7 +39,7 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 
 ## Spam-safe sending (24 h spread)
 - **Two workflows.** `daily.yml` (8:00 IST) finds roles and only *queues* emails in `sent_log` (status `queued`). `send.yml` runs every hour and sends a few, so a day's mail is spread over 24 hours, with follow-ups going out the same way.
-- **Limits** (env vars in `send.yml`): `HOURLY_MAX` 8 per hour; `DAILY_MAX_TOTAL` 100 (first emails + follow-ups in any 24 h); `MAX_PER_DOMAIN_24H` 2 per company; random 30-120 s gaps; `SEND_WINDOW_IST` (default all day, e.g. `8-21` for office hours only).
+- **Limits** (env vars in `send.yml`): `HOURLY_MAX` 8 per hour; `DAILY_MAX_TOTAL` 100 (first emails + follow-ups in any 24 h); `MAX_PER_DOMAIN_24H` 0 = no per-company limit (set a number to cap one domain per 24 h); random 30-120 s gaps; `SEND_WINDOW_IST` (default all day, e.g. `8-21` for office hours only).
 - **Warm-up ramp:** day 1 sends at most 30, +10 each day until the daily cap. A brand-new sending pattern is what gets flagged.
 - **Bounces and replies:** every hour it reads your inbox for mailer-daemon bounces (marks `bounced`, nothing more is sent to that address) and for replies (marks `replied`, follow-ups stop).
 - **Content:** unique, plain-text emails with one PDF, no links or images; each says "If this isn't the right fit, just reply and I won't follow up." One email per address ever.

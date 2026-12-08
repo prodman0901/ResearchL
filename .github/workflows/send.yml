@@ -26,7 +26,7 @@ jobs:
           RAMP_STEP: "10"
           RAMP_START_DATE: "2026-12-09"   # 9 Dec (IST) = first full day at 50; 10 Dec = 60 ... up to DAILY_MAX_TOTAL
           # the cap is counted per IST calendar day (resets at midnight IST)
-          MAX_PER_DOMAIN_24H: "2"    # max emails to one company's domain per 24 h
+          MAX_PER_DOMAIN_24H: "0"    # 0 = no per-company limit (set e.g. 2 to cap emails to one domain per 24 h)
           SEND_WINDOW_IST: "0-24"    # e.g. "8-21" to send only during office hours
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}

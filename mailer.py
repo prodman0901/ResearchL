@@ -322,7 +322,7 @@ def send_due(spreadsheet):
             if blocked_company(r["to"], r["author"], r["subject"]):
                 r["status"] = "skipped (own employer)"; continue
             dom = r["to"].split("@")[-1].lower()
-            if domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
+            if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
             if kind == "first":
                 msg = compose(r["to"], r["subject"], r["body"], resume)
             else:
