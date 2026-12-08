@@ -33,7 +33,7 @@ MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
 
 HEAD = 300   # the role/title is almost always in the first lines of a hiring post
-QUALITY_MIN = int(os.getenv("QUALITY_MIN", "45"))   # 0-100; raise for stricter, lower for more posts
+QUALITY_MIN = int(os.getenv("QUALITY_MIN", "20"))   # 0-100; raise for stricter, lower for more posts
 PM_RE = ROLE_RE
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
                        r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)

@@ -16,7 +16,7 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 2. To pause sending and only draft, set DRY_RUN to "true".
 
 ## Quality filter and your experience bank
-- **Quality score** (`tracker.py`, `quality()`): each post gets 0-100 and only posts >= `QUALITY_MIN` (default 45) reach the sheet, best first.
+- **Quality score** (`tracker.py`, `quality()`): each post gets 0-100 and only posts >= `QUALITY_MIN` (default 20) reach the sheet, best first.
   Points for first-person hiring ("we're hiring", "I'm hiring"), role in the headline, location, experience/level, a clear apply route.
   Penalties for digests/roundups, many links or emails, numbered job lists, engagement bait, job-bot templates, very thin posts.
   The `quality`, `role_type` (PM, Senior/Lead PM, Strategy, Consulting, Investment, AI, Digital Transformation, MD/CEO Office, Founder's Office) and `why_quality` columns show the reasoning.
