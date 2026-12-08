@@ -1,0 +1,141 @@
+# Company NAMES to look up automatically. The code finds each one's official Greenhouse / Lever / Ashby job board
+# (public APIs), remembers it in the "boards" tab of your sheet, and checks it daily for PM / strategy / founder's-office roles.
+# Names that have no such board are skipped. Add or delete freely - you don't need to know the board address.
+Razorpay
+PhonePe
+Zepto
+Swiggy
+Zomato
+CRED
+Groww
+Meesho
+Flipkart
+Paytm
+Ola
+Dream11
+Nykaa
+Lenskart
+Urban Company
+Rapido
+Slice
+Jar
+Navi
+Juspay
+Postman
+Freshworks
+Zoho
+Chargebee
+BrowserStack
+Darwinbox
+Uniphore
+Sarvam
+Krutrim
+Observe.AI
+Whatfix
+CleverTap
+Yellow.ai
+Gupshup
+Apna
+Cars24
+Spinny
+Licious
+Delhivery
+Shadowfax
+Porter
+Pocket FM
+Kuku FM
+Dunzo
+Zerodha
+Upstox
+Smallcase
+INDmoney
+Pine Labs
+Cashfree
+Open Financial
+Khatabook
+OkCredit
+BharatPe
+MobiKwik
+Policybazaar
+Acko
+Digit Insurance
+Kiwi Insurance
+Turtlemint
+InsuranceDekho
+Lokal
+Dailyhunt
+ShareChat
+Moj
+Koo
+InMobi
+Glance
+Games24x7
+MPL
+Winzo
+Eruditus
+upGrad
+PhysicsWallah
+Unacademy
+Byju's
+Vedantu
+Scaler
+Coursera
+Practo
+PharmEasy
+1mg
+Innovaccer
+Cult.fit
+HealthifyMe
+Mamaearth
+boAt
+Sugar Cosmetics
+Purplle
+Myntra
+Ajio
+Tata 1mg
+BigBasket
+Blinkit
+Country Delight
+Milkbasket
+Ather Energy
+Ola Electric
+Rivigo
+Zeta
+Mintifi
+Lendingkart
+Capital Float
+Kissht
+Money View
+Fibe
+Stashfin
+KreditBee
+Uni
+Fampay
+Jupiter
+Fi Money
+Airbase
+Rippling
+Samsara
+Stripe
+Atlassian
+Canva
+Figma
+Notion
+Airtable
+Datadog
+MongoDB
+Databricks
+Snowflake
+Twilio
+Okta
+Coinbase
+Gojek
+Grab
+Wise
+Revolut
+Monzo
+OpenAI
+Anthropic
+Perplexity
+ElevenLabs
+Glean

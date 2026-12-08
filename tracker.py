@@ -172,11 +172,11 @@ def job_to_row(j, now):
             j["company"], j["source"]]
 
 
-def add_jobs(seen, seen_text, now):
+def add_jobs(seen, seen_text, now, spreadsheet=None):
     """Fetch every job source, keep matching roles, return new rows."""
     try:
         import sources
-        jobs = sources.collect_jobs()
+        jobs = sources.collect_jobs(spreadsheet)
     except Exception as e:
         print(f"[warn] job sources failed: {e}", file=sys.stderr)
         return []
@@ -273,7 +273,7 @@ def main():
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} kept, {added} new")
     if os.getenv("ENABLE_JOBS", "true").lower() == "true":
-        new_rows += add_jobs(seen, seen_text, now)
+        new_rows += add_jobs(seen, seen_text, now, ws.spreadsheet)
     new_rows.sort(key=lambda r: -r[HEADER.index("quality")])   # best posts first in the sheet
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")

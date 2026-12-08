@@ -4,7 +4,8 @@ company career pages (Greenhouse / Lever / Ashby boards and plain careers URLs i
 Every source yields normalized job dicts:
   {source, title, company, company_url, location, posted, url, apply_url, desc, exp}
 tracker.py filters them with roles.py and writes them to the same sheet. No GPT here."""
-import os, re, sys
+import json, os, re, sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import requests
@@ -174,21 +175,21 @@ def strip_html(s):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s or "")).strip()
 
 
-def greenhouse(token):
+def greenhouse(token, name=""):
     d = get_json(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true") or {}
-    return [job(f"Careers: {token}", j.get("title"), token, g(j, "location", "name"), j.get("updated_at"),
+    return [job(f"Careers: {name or token}", j.get("title"), name or token, g(j, "location", "name"), j.get("updated_at"),
                 j.get("absolute_url"), j.get("absolute_url"), strip_html(j.get("content"))) for j in d.get("jobs", [])]
 
 
-def lever(token):
+def lever(token, name=""):
     d = get_json(f"https://api.lever.co/v0/postings/{token}?mode=json") or []
-    return [job(f"Careers: {token}", j.get("text"), token, g(j, "categories", "location"), j.get("createdAt"),
+    return [job(f"Careers: {name or token}", j.get("text"), name or token, g(j, "categories", "location"), j.get("createdAt"),
                 j.get("hostedUrl"), j.get("applyUrl"), j.get("descriptionPlain")) for j in d if isinstance(j, dict)]
 
 
-def ashby(token):
+def ashby(token, name=""):
     d = get_json(f"https://api.ashbyhq.com/posting-api/job-board/{token}") or {}
-    return [job(f"Careers: {token}", j.get("title"), token,
+    return [job(f"Careers: {name or token}", j.get("title"), name or token,
                 j.get("location") or ("Remote" if j.get("isRemote") else ""), j.get("publishedAt"),
                 j.get("jobUrl"), j.get("applyUrl"), j.get("descriptionPlain")) for j in d.get("jobs", [])]
 
@@ -226,8 +227,138 @@ def company_jobs():
     return out
 
 
+
+# ---- Official / public APIs ------------------------------------------------------------------------------------
+def remotive():
+    """Remotive public API (remote jobs, product category)."""
+    d = get_json("https://remotive.com/api/remote-jobs?category=product") or {}
+    return [job("Remotive", j.get("title"), j.get("company_name"), j.get("candidate_required_location"),
+                j.get("publication_date"), j.get("url"), j.get("url"), strip_html(j.get("description"))) for j in d.get("jobs", [])]
+
+
+def remoteok():
+    """RemoteOK public JSON feed."""
+    d = get_json("https://remoteok.com/api") or []
+    return [job("RemoteOK", j.get("position"), j.get("company"), j.get("location") or "Remote", j.get("date"),
+                j.get("url"), j.get("apply_url") or j.get("url"), strip_html(j.get("description")))
+            for j in d if isinstance(j, dict) and j.get("position")]
+
+
+def hn_hiring():
+    """Hacker News 'Ask HN: Who is hiring?' (official Algolia API): latest monthly thread, one job per comment."""
+    d = get_json("https://hn.algolia.com/api/v1/search_by_date?query=%22Ask%20HN%3A%20Who%20is%20hiring%22"
+                 "&tags=story,author_whoishiring&hitsPerPage=1") or {}
+    hits = d.get("hits") or []
+    if not hits:
+        return []
+    thread = get_json(f"https://hn.algolia.com/api/v1/items/{hits[0]['objectID']}") or {}
+    out = []
+    for c in thread.get("children", []):
+        text = strip_html((c.get("text") or "").replace("<p>", " \n "))
+        head = text[:200]
+        if text and ROLE_RE.search(head):
+            title = head.split("|")[1].strip() if head.count("|") >= 2 else head[:100]
+            out.append(job("HN Who is hiring", title, head.split("|")[0].strip()[:60], "", c.get("created_at"),
+                           f"https://news.ycombinator.com/item?id={c.get('id')}", "", text))
+    return out
+
+
+def adzuna(title):
+    """Adzuna official API (India). Needs free ADZUNA_APP_ID / ADZUNA_APP_KEY from developer.adzuna.com."""
+    i, k = os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY")
+    if not (i and k):
+        return []
+    from urllib.parse import quote
+    d = get_json(f"https://api.adzuna.com/v1/api/jobs/in/search/1?app_id={i}&app_key={k}&what={quote(title)}"
+                 f"&results_per_page={JOB_LIMIT}&max_days_old=1&content-type=application/json") or {}
+    return [job("Adzuna", j.get("title"), g(j, "company", "display_name"), g(j, "location", "display_name"),
+                j.get("created"), j.get("redirect_url"), j.get("redirect_url"), j.get("description")) for j in d.get("results", [])]
+
+
+def jooble(title):
+    """Jooble official API. Needs a free JOOBLE_KEY from jooble.org/api/about."""
+    key = os.getenv("JOOBLE_KEY")
+    if not key:
+        return []
+    try:
+        d = requests.post(f"https://jooble.org/api/{key}", json={"keywords": title, "location": "India", "page": 1},
+                          timeout=25).json()
+    except Exception:
+        return []
+    return [job("Jooble", j.get("title"), j.get("company"), j.get("location"), j.get("updated"), j.get("link"),
+                j.get("link"), strip_html(j.get("snippet"))) for j in d.get("jobs", [])]
+
+
+# ---- Auto-discovery of company career boards (Greenhouse / Lever / Ashby public APIs) -----------------------------------
+SUFFIX_RE = re.compile(r"\b(pvt|private|ltd|limited|llp|inc|llc|corp|corporation|technologies|technology|tech|labs|"
+                       r"solutions|services|india|software|systems|group|holdings)\b\.?", re.I)
+BOARD_URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs",
+              "lever": "https://api.lever.co/v0/postings/{}?mode=json",
+              "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}"}
+BOARD_FNS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}
+
+
+def slugs(name):
+    base = SUFFIX_RE.sub(" ", re.sub(r"[^\w\s.&-]", " ", name.lower())).strip()
+    parts = [p for p in re.split(r"[\s.&-]+", base) if p]
+    if not parts:
+        return []
+    out = ["".join(parts)]
+    if len(parts) > 1:
+        out.append("-".join(parts))
+    return list(dict.fromkeys(out))
+
+
+def find_board(name):
+    for slug in slugs(name):
+        for ats, url in BOARD_URLS.items():
+            d = get_json(url.format(slug))
+            ok = (isinstance(d, dict) and d.get("jobs")) if ats != "lever" else (isinstance(d, list) and d)
+            if ok:
+                return name, ats, slug
+    return name, "", ""
+
+
+def discovered_board_jobs(spreadsheet, names):
+    """Look up boards for company names we haven't checked yet (remembered in the 'boards' tab), then fetch
+    every known board. Needs no company list from you: names come from seed_companies.txt and from today's jobs."""
+    if spreadsheet is None:
+        return []
+    try:
+        tab = spreadsheet.worksheet("boards")
+    except Exception:
+        tab = spreadsheet.add_worksheet("boards", 2000, 4)
+        tab.update(range_name="A1", values=[["company", "ats", "token", "checked"]])
+    rows = tab.get_all_values()[1:]
+    known = {r[0].lower(): (r[1], r[2]) for r in rows if r and r[0]}
+    seen, todo = set(), []
+    for n in names:
+        k = n.strip().lower()
+        if k and k not in known and k not in seen and len(k) > 2:
+            seen.add(k); todo.append(n.strip())
+    todo = todo[:int(os.getenv("DISCOVER_MAX", "200"))]
+    if todo:
+        with ThreadPoolExecutor(8) as ex:
+            found = list(ex.map(find_board, todo))
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        tab.append_rows([[n, a, t, today] for n, a, t in found], value_input_option="RAW")
+        for n, a, t in found:
+            known[n.lower()] = (a, t)
+        print(f"Boards: checked {len(todo)} new companies, {sum(1 for _, a, _ in found if a)} have an official board")
+    boards = [(n, a, t) for n, (a, t) in known.items() if a]
+    # the display name is the real company name (first seen casing is not kept, so title-case it)
+    def fetch(b):
+        n, a, t = b
+        try:
+            return BOARD_FNS[a](t, n.title())
+        except Exception:
+            return []
+    with ThreadPoolExecutor(8) as ex:
+        return [j for jobs in ex.map(fetch, boards) for j in jobs]
+
+
 # ---- Entry point + filter ------------------------------------------------------------------------------------
-def collect_jobs():
+def collect_jobs(spreadsheet=None):
     """JOB_BACKEND=jobspy (default, free): scrape with python-jobspy; a board that keeps returning nothing
     (blocked / rate-limited) is switched to its paid Apify actor for the rest of the run (APIFY_FALLBACK).
     JOB_BACKEND=apify: Apify only. JOB_BACKEND=both: jobspy plus Apify."""
@@ -258,8 +389,14 @@ def collect_jobs():
         if os.getenv("ENABLE_PAID_BOARDS", "true").lower() == "true":   # no free library for these two
             jobs += iimjobs(titles)
             jobs += instahyre(titles)
+    if os.getenv("ENABLE_OFFICIAL_APIS", "true").lower() == "true":
+        jobs += remotive() + remoteok() + hn_hiring()
+        for t in titles:
+            jobs += adzuna(t) + jooble(t)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
         jobs += company_jobs()
+        names = lines("seed_companies.txt") + [j["company"] for j in jobs if j["company"]]
+        jobs += discovered_board_jobs(spreadsheet, names)
     if os.getenv("ENABLE_X", "false").lower() == "true":
         for q in lines("x_queries.txt"):
             jobs += x_posts(q)
@@ -288,6 +425,14 @@ def probe():
     for site in ("linkedin", "indeed", "naukri"):
         r = jobspy_search(site, "product manager", "India")
         print(f"jobspy {site}: {len(r)} jobs" + (f"  e.g. {r[0]['title']} @ {r[0]['company']}" if r else "  (blocked or empty)"))
+    for name, fn in (("remotive", remotive), ("remoteok", remoteok), ("hn_hiring", hn_hiring)):
+        r = fn()
+        print(f"{name}: {len(r)} jobs, {sum(1 for j in r if keep_job(j))} matching")
+    seed = lines("seed_companies.txt")
+    with ThreadPoolExecutor(8) as ex:
+        found = list(ex.map(find_board, seed))
+    print(f"boards found for {sum(1 for _, a, _ in found if a)} of {len(seed)} seed companies:")
+    print("  " + ", ".join(f"{n}={a}:{t}" for n, a, t in found if a))
     for l in lines("companies.txt"):
         kind, _, val = l.partition(":")
         fn = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby}.get(kind)
