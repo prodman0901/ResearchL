@@ -34,8 +34,11 @@ def countries():
 def _get(url, **kw):
     try:
         r = requests.get(url, headers={**UA, **kw.pop("headers", {})}, timeout=25, **kw)
+        if r.status_code != 200:
+            print(f"[info] {url.split('?')[0]} -> HTTP {r.status_code} {r.text[:120]!r}", file=sys.stderr)
         return r if r.status_code == 200 else None
-    except Exception:
+    except Exception as e:
+        print(f"[info] {url.split('?')[0]} failed: {e}", file=sys.stderr)
         return None
 
 
@@ -55,9 +58,12 @@ def arbeitsagentur(ts):
     """German Federal Employment Agency open job API. English titles work; many postings are in German."""
     out = []
     for t in ts:
-        r = _get("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
-                 params={"was": t, "size": PER, "page": 1, "veroeffentlichtseit": 3},
-                 headers={"X-API-Key": "jobboerse-jobsuche"})
+        r = None
+        for base in ("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
+                     "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/app/jobs"):
+            r = _get(base, params={"was": t, "size": PER, "page": 1}, headers={"X-API-Key": "jobboerse-jobsuche"})
+            if r:
+                break
         for j in (r.json().get("stellenangebote", []) if r else []):
             ref = j.get("refnr", "")
             url = j.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}"
