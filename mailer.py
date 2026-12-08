@@ -8,7 +8,7 @@ DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|product intern|associate product|\bAPM\b|founder.?s.? office|chief of staff", re.I)
-PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\\bderma\\b|b\\.?pharm", re.I)
+PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm", re.I)
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
