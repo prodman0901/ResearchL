@@ -37,7 +37,7 @@ PM_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|\bAPM\b|asso
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
                        r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)
 NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform"
-                      r"|pharma|therapy area|gynecolog|cardio-?diabet|\bderma\b|brand marketing|credit policy", re.I)
+                      r"|pharma|therapy area|gynecolog|cardio-?diabet|\bderma\b|b\.?pharm", re.I)
 
 # What the saved "good" posts have in common: a real person says "we're hiring / I'm hiring", names ONE
 # specific role + place + experience, and gives ONE clear way to apply. Spam is digests, lists, bots, bait.
