@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
 
+from roles import ROLE_RE
+
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
-PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|product intern|associate product|\bAPM\b|founder.?s.? office|chief of staff", re.I)
+PM_HEAD = ROLE_RE
 PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm", re.I)
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
@@ -71,7 +73,8 @@ Rules for "bullets":
   domains or years. If the JD asks for something no fact supports, simply do not mention it.
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
-The post has already been judged relevant by code. Never refuse and never return a skip: always write the
+The post has already been judged relevant by code. The role may be product, strategy, founder's office,
+partnerships, consulting, investment, growth or business; adapt the bullets to that kind of role. Never refuse and never return a skip: always write the
 email. Missing requirements are not a reason to hold back: lead with the closest facts (payments, fintech, Diylar
 BFSI/loans, marketplace, AI) and never claim experience that is not in CANDIDATE FACTS."""
 

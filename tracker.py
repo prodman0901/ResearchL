@@ -3,6 +3,7 @@ import json, os, re, sys
 from datetime import datetime, timezone
 
 import gspread
+from roles import ROLE_RE, role_type
 from apify_client import ApifyClient
 from google.oauth2.service_account import Credentials
 
@@ -31,9 +32,7 @@ MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
 HEAD = 300   # the role/title is almost always in the first lines of a hiring post
 QUALITY_MIN = int(os.getenv("QUALITY_MIN", "45"))   # 0-100; raise for stricter, lower for more posts
-PM_RE = re.compile(r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b|\bAPM\b|associate product|product intern"
-                   r"|product (lead|head|analyst)|founder'?s?['\u2019]? office|chief of staff|\bCoS\b"
-                   r"|product (&|and) strategy|business (head|lead)|strategy (lead|manager)", re.I)
+PM_RE = ROLE_RE
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
                        r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)
 NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform"
@@ -52,15 +51,6 @@ DIGEST_RE = re.compile(r"roles i found|openings (i|we) found|jobs? (of|for) the 
                        r"|repost|share this with|check current openings|before they hit the job boards|\bjobs? (alert|update)", re.I)
 BAIT_RE = re.compile(r"comment (below )?(['\"]?interested|yes|\"?hi)|drop your (cv|resume|email)|dm me for|refer(ral)? (bonus|fee)", re.I)
 BOT_RE = re.compile(r"is looking for a .{3,60} in .{2,40}\n+.*(salary|apply here)", re.I | re.S)
-
-
-def role_type(head):
-    if re.search(r"\bintern(ship)?s?\b|\btrainee\b", head, re.I): return "Intern"
-    if re.search(r"founder'?s?['\u2019]? office|chief of staff|\bCoS\b", head, re.I): return "Founder's Office"
-    if re.search(r"associate product|\bAPM\b", head, re.I): return "APM"
-    if re.search(r"senior|\bsr\.?\b|lead|\bPM-?2\b|principal|group product|\bGPM\b", head, re.I): return "Senior/Lead PM"
-    if re.search(r"product manage|product owner", head, re.I): return "PM"
-    return "Other"
 
 
 def quality(post):
@@ -93,8 +83,8 @@ def quality(post):
 
 
 def keep(post):
-    """Keep quality hiring posts for PM / founder's-office / intern roles, any location (India, remote,
-    abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
+    """Keep quality hiring posts for product, strategy, founder's-office, partnerships, consulting and
+    investment roles, any location (India, remote, abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
     text = post.get("content") or ""
     return (bool(PM_RE.search(text[:HEAD])) and not SEEKER_RE.search(text)
             and not NOISE_RE.search(text) and quality(post)[0] >= QUALITY_MIN)

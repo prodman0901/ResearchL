@@ -24,3 +24,9 @@
 "hiring" "chief of staff" startup India
 "hiring" "product intern"
 "hiring" "associate product manager" India
+# --- Adjacent roles: strategy, partnerships, consulting, investment ---
+"hiring" "strategy" "associate" India
+"hiring" "business development" "partnerships" India
+"hiring" "investment" "analyst" India
+"hiring" "consultant" "strategy" India
+"hiring" "growth" "product" startup India
