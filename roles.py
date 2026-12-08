@@ -17,7 +17,7 @@ ROLE_RE = re.compile(
     r"|\bAI\b.{0,25}\b(lead|head|manager|strateg|transformation|product|program|specialist|consultant)"
     r"|(lead|head|manager|strateg|program)\b.{0,25}\bAI\b|\bGen ?AI\b.{0,25}\b(lead|manager|product|strateg)"
     r"|\bMD.?s? office|managing director.?s? office|office of the (MD|CEO|CTO|managing director)|\bCEO.?s? office"
-    r"|\bBizOps\b|business (head|lead|operations|analyst)"
+    r"|\bBizOps\b|business (operations|analyst)"
     r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
     r"|invest(ment|or relations)|venture|private equity|\bVC\b|equity research|\banalyst\b|program(me)? manager"
     r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager", re.I)
@@ -45,9 +45,15 @@ ENG_RE = re.compile(r"engineer|developer|\bSDE\b|programmer|dev ?ops|\bSRE\b|\bQ
 PRODUCT_TITLE_RE = re.compile(r"product manage|product owner|\bPM-?2\b|product (lead|head)", re.I)
 
 
+# Sales-type roles: never applied to (title zone only, a PM headline overrides).
+SALES_RE = re.compile(r"\bsales\b|\bselling\b|account (executive|manager|director|owner)|business development|\bBD\b"
+                      r"|\bBDM\b|\bBDR\b|\bSDR\b|relationship manager|channel (partner|sales|head|manager)|territory"
+                      r"|inside sales|field sales|tele-?sales|enterprise sales|\bpre-?sales\b|customer success|\bpartnerships?\b|\balliances?\b", re.I)
+
+
 def excluded(text):
-    """True for junior roles (intern/APM/trainee) and engineering roles."""
+    """True for junior roles (intern/APM/trainee), engineering roles and sales roles."""
     if JUNIOR_RE.search(text[:300]):
         return True
     t = text[:150]
-    return bool(ENG_RE.search(t) and not PRODUCT_TITLE_RE.search(t))
+    return bool((ENG_RE.search(t) or SALES_RE.search(t)) and not PRODUCT_TITLE_RE.search(t))
