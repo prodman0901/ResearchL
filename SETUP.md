@@ -36,3 +36,11 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 - **X/Twitter** (`x_queries.txt`): off by default (`ENABLE_X`), the Apify actor is capped on the free plan.
 - **Cost knobs:** `JOB_LIMIT` (results per board per search, default 25), `ENABLE_JOBS=false` to turn all of this off. Check the `daily_log` tab.
 - **Paced sending (keeps mail out of spam):** emails go out in batches of 20 (`BATCH_SIZE`), 6-14 s apart at random (`SEND_DELAY_MIN_SECS` / `SEND_DELAY_MAX_SECS`), with a 90 s rest and a fresh Gmail connection between batches (`BATCH_PAUSE_SECS`). `sent_log` is saved after every batch, so a stopped run never re-sends. 100 emails take about 20 minutes.
+
+## Spam-safe sending (24 h spread)
+- **Two workflows.** `daily.yml` (8:00 IST) finds roles and only *queues* emails in `sent_log` (status `queued`). `send.yml` runs every hour and sends a few, so a day's mail is spread over 24 hours, with follow-ups going out the same way.
+- **Limits** (env vars in `send.yml`): `HOURLY_MAX` 8 per hour; `DAILY_MAX_TOTAL` 100 (first emails + follow-ups in any 24 h); `MAX_PER_DOMAIN_24H` 2 per company; random 30-120 s gaps; `SEND_WINDOW_IST` (default all day, e.g. `8-21` for office hours only).
+- **Warm-up ramp:** day 1 sends at most 30, +10 each day until the daily cap. A brand-new sending pattern is what gets flagged.
+- **Bounces and replies:** every hour it reads your inbox for mailer-daemon bounces (marks `bounced`, nothing more is sent to that address) and for replies (marks `replied`, follow-ups stop).
+- **Content:** unique, plain-text emails with one PDF, no links or images; each says "If this isn't the right fit, just reply and I won't follow up." One email per address ever.
+- To send everything during the daily run instead, set `MAIL_MODE: "now"` in `daily.yml`.

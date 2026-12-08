@@ -1,6 +1,6 @@
 """Emails my resume to addresses found in job posts. Sends automatically; set DRY_RUN=true to only draft."""
 import imaplib, json, mimetypes, os, random, re, smtplib, ssl, time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
 
@@ -15,6 +15,19 @@ PM_HEAD = ROLE_RE
 PHARMA = PHARMA_RE
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "100"))
+# MAIL_MODE=queue (default): the daily tracker run only WRITES emails to sent_log as "queued"; the hourly
+# send.yml workflow (send_queue.py -> send_due) then sends a few each hour, spread over 24 hours.
+# MAIL_MODE=now: send everything during the tracker run (old behaviour, batched below).
+QUEUE = os.getenv("MAIL_MODE", "queue").lower() != "now"
+HOURLY_MAX = int(os.getenv("HOURLY_MAX", "8"))               # emails per hourly run
+DAILY_MAX_TOTAL = int(os.getenv("DAILY_MAX_TOTAL", "100"))   # first emails + follow-ups in any 24 h
+RAMP_START = int(os.getenv("RAMP_START", "30"))              # day-1 cap; grows by RAMP_STEP per day (warm-up)
+RAMP_STEP = int(os.getenv("RAMP_STEP", "10"))
+MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))   # never hit one company's inbox more than this
+SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST", "0-24")       # e.g. "8-21" to send only in office hours (IST)
+GAP_MIN, GAP_MAX = float(os.getenv("GAP_MIN_SECS", "30")), float(os.getenv("GAP_MAX_SECS", "120"))
+ADDR_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
 # Sending is paced like a person would: small batches, random gaps, a longer rest between batches.
 BATCH_SIZE = int(os.getenv("BATCH_SIZE", "20"))              # emails per batch
 DELAY_MIN = float(os.getenv("SEND_DELAY_MIN_SECS", "6"))     # random gap between emails inside a batch
@@ -136,6 +149,7 @@ def render(first, d, prof):
             f"Why I'm a strong fit for the {role} role:\n"
             + "\n".join(f"\u2022 {b}" for b in bullets)
             + f"\n\n{(d.get('closing') or 'My resume is attached. Happy to talk whenever suits you.').strip()}"
+            f"\n\nIf this isn't the right fit, just reply and I won't follow up."
             f"\n\nThanks,\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}")
     return f"Application: {role} | {prof['my_name']}", body
 
@@ -194,6 +208,8 @@ def status_text(r):
     """Human-readable status for the main tracker sheet, from a sent_log row."""
     s, d = r.get("status", ""), (r.get("first_sent") or "")[:10]
     if s == "replied": return "Replied"
+    if s == "queued": return "Queued to send (spread over 24h)"
+    if s == "bounced": return "Bounced (bad address)"
     if s == "stopped": return "Stopped (manual)"
     if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
     if s.endswith("followup2 sent"): return "Follow-up 2 sent (done)"
@@ -232,6 +248,106 @@ def check_replies(rows, active):
         print(f"[warn] reply check failed (follow-ups still stop on manual 'stopped'): {e}")
 
 
+def parse_ts(ts):
+    try:
+        return datetime.strptime((ts or "")[:16], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def check_bounces(rows):
+    """Mark addresses that bounced (mailer-daemon replies, last 7 days) so nothing more is sent to them."""
+    try:
+        m = imaplib.IMAP4_SSL("imap.gmail.com")
+        m.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
+        d = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%d-%b-%Y")
+        typ, data = m.search(None, f'(FROM "mailer-daemon" SINCE {d})')
+        bad = set()
+        for num in (data[0].split()[-80:] if typ == "OK" else []):
+            t, msg = m.fetch(num, "(BODY.PEEK[TEXT])")
+            if t == "OK" and msg and msg[0]:
+                bad |= {a.lower() for a in ADDR_RE.findall(msg[0][1].decode("utf-8", "ignore"))}
+        m.logout()
+        for r in rows:
+            if r["to"].lower() in bad and r["status"] in ("sent", "followup1 sent", "followup2 sent"):
+                r["status"] = "bounced"
+    except Exception as e:
+        print(f"[warn] bounce check failed: {e}")
+
+
+def send_due(spreadsheet):
+    """Hourly sender: sends follow-ups that are due, then queued first emails, within hourly / daily limits."""
+    log = spreadsheet.worksheet(LOG_TAB)
+    vals = log.get_all_values()
+    rows = [dict(zip(LOG_HEADER, v + [""] * len(LOG_HEADER))) for v in vals[1:] if v and v[0]]
+    queued = [r for r in rows if r["status"] == "queued"]
+    ist_hour = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).hour
+    lo, hi = (int(x) for x in SEND_WINDOW_IST.split("-"))
+    if DRY_RUN:
+        print(f"DRY RUN: {len(queued)} emails queued, nothing sent"); return rows
+    check_replies(rows, {"sent", "followup1 sent"}); check_bounces(rows)
+    now_utc = datetime.now(timezone.utc)
+    stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
+    last24 = [(t, a) for t, a in stamps if t and now_utc - t < timedelta(hours=24)]
+    first_ever = min((t for t, _ in stamps if t), default=now_utc)
+    cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * (now_utc - first_ever).days)   # warm-up ramp
+    room = min(HOURLY_MAX, cap - len(last24))
+    domains = {}
+    for _, a in last24:
+        domains[a.split("@")[-1].lower()] = domains.get(a.split("@")[-1].lower(), 0) + 1
+    print(f"Queue: {len(queued)} waiting; sent in last 24h: {len(last24)}; today's cap {cap}; this hour up to {max(room, 0)}")
+    if not (lo <= ist_hour < hi) or room <= 0:
+        print("Outside send window or at the daily cap: nothing sent this hour")
+        save_log(log, rows); return rows
+    resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
+    server = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
+    server.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"])
+    sent = 0
+    try:
+        jobs = []
+        for r in rows:                                   # follow-ups first (they are time-sensitive)
+            age = days_since(r["first_sent"])
+            if r["status"] == "sent" and age >= FOLLOWUP1_DAYS: jobs.append(("f1", r))
+            elif r["status"] == "followup1 sent" and age >= FOLLOWUP2_DAYS: jobs.append(("f2", r))
+        jobs += [("first", r) for r in queued]
+        for kind, r in jobs:
+            if sent >= room: break
+            dom = r["to"].split("@")[-1].lower()
+            if domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
+            if kind == "first":
+                msg = compose(r["to"], r["subject"], r["body"], resume)
+            else:
+                first = greeting_name(r["author"], r["to"])
+                text = FOLLOWUP_1 if kind == "f1" else FOLLOWUP_2
+                msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
+                              text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None)
+            try:
+                server.send_message(msg)
+            except Exception as e:
+                r["status"] = f"failed: {e}"[:200]; continue
+            if kind == "first":
+                r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
+            elif kind == "f1":
+                r["status"], r["followup1_sent"] = "followup1 sent", now()
+            else:
+                r["status"], r["followup2_sent"] = "followup2 sent", now()
+            sent += 1; domains[dom] = domains.get(dom, 0) + 1
+            if sent % 3 == 0: save_log(log, rows)
+            time.sleep(random.uniform(GAP_MIN, GAP_MAX))
+    finally:
+        try: server.quit()
+        except Exception: pass
+    save_log(log, rows)
+    print(f"Hourly send: {sent} emails ({len([r for r in rows if r['status'] == 'queued'])} still queued)")
+    STATS["first"] = sent
+    return rows
+
+
+def save_log(log, rows):
+    log.clear()
+    log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+
+
 def send_applications(spreadsheet, new_rows, header):
     ix = {h: i for i, h in enumerate(header)}
     try:
@@ -256,7 +372,7 @@ def send_applications(spreadsheet, new_rows, header):
         log.clear()
         log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
 
-    if not DRY_RUN:
+    if not DRY_RUN and not QUEUE:
         connect()
 
     def deliver(msg):
@@ -278,10 +394,10 @@ def send_applications(spreadsheet, new_rows, header):
             return f"failed: {e}"[:200]
 
     try:
-        if not DRY_RUN:
+        if not DRY_RUN and not QUEUE:
             check_replies(rows, {FIRST, F1})
         # 1) follow-ups. Rows with status 'replied'/'stopped'/anything else are left alone.
-        for r in rows:
+        for r in ([] if QUEUE else rows):
             if stats["f1"] + stats["f2"] >= MAX_FOLLOWUPS: break
             age = days_since(r["first_sent"])
             kind = None
@@ -295,7 +411,7 @@ def send_applications(spreadsheet, new_rows, header):
             r["status"] = key if res == "ok" else res
             if res == "ok": r[{"f1": "followup1_sent", "f2": "followup2_sent"}[kind]] = now(); stats[kind] += 1
         # 2) going live: send the emails you reviewed during dry run, exactly as stored
-        if not DRY_RUN:
+        if not DRY_RUN and not QUEUE:
             for r in rows:
                 if r["status"] == "DRY_RUN" and stats["first"] < MAX_PER_RUN:
                     msg = compose(r["to"], r["subject"], r["body"], resume)
@@ -319,6 +435,8 @@ def send_applications(spreadsheet, new_rows, header):
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
                 rec.update(status="skipped (not a fit)", body=w[1]); STATS["skipped"] += 1
+            elif QUEUE and not DRY_RUN:
+                rec.update(status="queued", subject=w[0], body=w[1]); stats["first"] += 1
             else:
                 msg = compose(to, w[0], w[1], resume)
                 res = deliver(msg)

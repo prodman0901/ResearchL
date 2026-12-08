@@ -2,6 +2,7 @@ name: daily-linkedin-tracker
 on:
   schedule: [{cron: "30 2 * * *"}]   # 02:30 UTC = 08:00 IST daily
   workflow_dispatch: {}
+concurrency: {group: sheet, cancel-in-progress: false}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -16,6 +17,7 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           ENABLE_MAILER: "true"
+          MAIL_MODE: "queue"         # the daily run only QUEUES emails; send.yml sends them hourly over 24 h
           DRY_RUN: "false"           # live: emails with resume.pdf attached go out automatically. Set "true" to only draft.
           ENABLE_JOBS: "true"        # job boards + company career pages (see job_titles.txt, companies.txt)
           JOB_LIMIT: "25"            # results per board per search; lower it to cut cost
