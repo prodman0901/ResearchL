@@ -61,3 +61,8 @@ For every new job that has no email in its listing, the run now tries, in order:
 2. **Apply links**: if the apply link is the company's own site or careers page (not a job board), opens it and looks for published hiring addresses.
 3. **Company website**: finds the company's site (from the listing, else a verified guess) and reads `/careers`, `/jobs`, `/contact`, `/about` for `careers@`, `jobs@`, `hr@`, `talent@`, `recruitment@` (same domain only).
 Results are remembered in the `company_contacts` tab, so each company is looked up once (`COMPANY_LOOKUP_MAX`, default 120/run). Rows filled this way say so in `why_quality`.
+
+## More job portals (Apify, pay per result, on by default with ENABLE_PAID_BOARDS)
+Shine (India, recruiter emails), GulfTalent (Gulf states) and Bayt (Middle East / international) join iimjobs and Instahyre.
+Each costs well under a cent per job. Bayt needs a paid Apify plan to return descriptions and contacts.
+Turn all paid boards off with `ENABLE_PAID_BOARDS=false` in `daily.yml`.

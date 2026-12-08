@@ -123,6 +123,46 @@ def iimjobs(titles):
     return out
 
 
+def shine(titles):
+    """Shine (India): publishes the recruiter's own email on many postings."""
+    out = []
+    for r in run_actor("memo23/shine-jobs-scraper", {"keywords": titles[:8], "maxItems": min(JOB_LIMIT * 4, 100),
+                                                       "postedWithinDays": 3, "sortBy": "newest", "requireContact": True}):
+        desc = _s(r.get("jobDescription"))
+        if r.get("recruiterEmail"):
+            desc += f"\nRecruiter email: {r['recruiterEmail']}"
+        out.append(job("Shine", r.get("jobTitle"), r.get("companyName"), ", ".join((r.get("locations") or [])[:3]),
+                       r.get("postedDate"), r.get("jobUrl"), "", desc, r.get("experience", "")))
+    return out
+
+
+def gulftalent(titles):
+    """GulfTalent (UAE, Saudi, Qatar, Kuwait, Bahrain, Oman)."""
+    out = []
+    for t in titles[:6]:
+        for r in run_actor("blackfalcondata/gulftalent-scraper", {"query": t, "maxResults": 15, "includeDetails": True,
+                                                                    "maxAgeMinutes": 60 * 24 * 3}):
+            out.append(job("GulfTalent", r.get("title"), r.get("company"), r.get("location"), r.get("postedAt"),
+                           r.get("canonicalUrl"), r.get("applyUrl"), r.get("descriptionText") or r.get("description"),
+                           r.get("yearsOfExperience") or "", "", r.get("companyWebsite")))
+    return out
+
+
+def bayt(titles):
+    """Bayt (Middle East and international). Needs a paid Apify plan for descriptions and contacts."""
+    out = []
+    for t in titles[:4]:
+        for r in run_actor("memo23/bayt-scraper", {"searchJobKeyword": t, "searchCountryRegion": "international",
+                                                    "searchPostedWithin": "past_7_days", "searchSortBy": "date",
+                                                    "maxItems": 15, "includeListingDetails": True}):
+            emails = (r.get("contacts") or {}).get("emails") or []
+            desc = _s(r.get("descriptionText")) + (f"\nContact email: {', '.join(emails)}" if emails else "")
+            out.append(job("Bayt", r.get("title"), r.get("companyName"),
+                           ", ".join(x for x in (r.get("locationCity"), r.get("locationCountry")) if x),
+                           r.get("datePosted"), r.get("url"), r.get("applyUrl"), desc, r.get("yearsOfExperience") or ""))
+    return out
+
+
 def instahyre(titles):
     out = []
     for r in run_actor("getascraper/instahyre-jobs-scraper", {"keywords": titles[:10], "maxItems": 40,
@@ -564,6 +604,9 @@ def collect_jobs(spreadsheet=None):
         if os.getenv("ENABLE_PAID_BOARDS", "true").lower() == "true":   # no free library for these two
             jobs += iimjobs(titles)
             jobs += instahyre(titles)
+            jobs += shine(titles)
+            jobs += gulftalent(titles)
+            jobs += bayt(titles)
     if os.getenv("ENABLE_OFFICIAL_APIS", "true").lower() == "true":
         jobs += remotive() + remoteok() + hn_hiring()
         for t in titles:
