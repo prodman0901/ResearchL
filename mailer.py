@@ -23,6 +23,7 @@ HOURLY_MAX = int(os.getenv("HOURLY_MAX", "8"))               # emails per hourly
 DAILY_MAX_TOTAL = int(os.getenv("DAILY_MAX_TOTAL", "100"))   # first emails + follow-ups in any 24 h
 RAMP_START = int(os.getenv("RAMP_START", "50"))              # day-1 cap; grows by RAMP_STEP per day (warm-up)
 RAMP_STEP = int(os.getenv("RAMP_STEP", "10"))
+RAMP_START_DATE = os.getenv("RAMP_START_DATE", "2026-12-09")  # IST date of the first full day at RAMP_START; +RAMP_STEP/day after
 MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))   # never hit one company's inbox more than this
 SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST", "0-24")       # e.g. "8-21" to send only in office hours (IST)
 GAP_MIN, GAP_MAX = float(os.getenv("GAP_MIN_SECS", "30")), float(os.getenv("GAP_MAX_SECS", "120"))
@@ -289,13 +290,19 @@ def send_due(spreadsheet):
     now_utc = datetime.now(timezone.utc)
     stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
     last24 = [(t, a) for t, a in stamps if t and now_utc - t < timedelta(hours=24)]
-    first_ever = min((t for t, _ in stamps if t), default=now_utc)
-    cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * (now_utc - first_ever).days)   # warm-up ramp
-    room = min(HOURLY_MAX, cap - len(last24))
+    ist_now = now_utc + timedelta(hours=5, minutes=30)
+    day_start = ist_now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+    today = [(t, a) for t, a in stamps if t and t >= day_start]        # sent since IST midnight
+    try:
+        ramp_days = max(0, (ist_now.date() - datetime.strptime(RAMP_START_DATE, "%Y-%m-%d").date()).days)
+    except ValueError:
+        ramp_days = 0
+    cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * ramp_days)          # warm-up ramp, per IST calendar day
+    room = min(HOURLY_MAX, cap - len(today))
     domains = {}
     for _, a in last24:
         domains[a.split("@")[-1].lower()] = domains.get(a.split("@")[-1].lower(), 0) + 1
-    print(f"Queue: {len(queued)} waiting; sent in last 24h: {len(last24)}; today's cap {cap}; this hour up to {max(room, 0)}")
+    print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap}; this hour up to {max(room, 0)}")
     if not (lo <= ist_hour < hi) or room <= 0:
         print("Outside send window or at the daily cap: nothing sent this hour")
         save_log(log, rows); return rows
