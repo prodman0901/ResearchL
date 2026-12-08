@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import requests
 from apify_client import ApifyClient
 
-from roles import ROLE_RE, PHARMA_RE, excluded
+from roles import ROLE_RE, PHARMA_RE, blocked_company, excluded
 
 JOB_LIMIT = int(os.getenv("JOB_LIMIT", "25"))           # results per board per search (caps cost)
 REMOTE_TOO = os.getenv("JOB_REMOTE", "true").lower() == "true"
@@ -407,6 +407,8 @@ def keep_job(j, any_location=False):
     title = j["title"]
     head = f"{title} {j['company']}"
     if not title or not ROLE_RE.search(title) or excluded(title):
+        return False
+    if blocked_company(j["company"], title, j["url"], j["apply_url"], j["company_url"]):
         return False
     if NONROLE_RE.search(title) and not STRICT_PM_RE.search(title):
         return False

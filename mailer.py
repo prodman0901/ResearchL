@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
 
-from roles import PHARMA_RE, ROLE_RE, excluded
+from roles import PHARMA_RE, ROLE_RE, blocked_company, excluded
 
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "100"))
@@ -319,6 +319,8 @@ def send_due(spreadsheet):
         jobs += [("first", r) for r in queued]
         for kind, r in jobs:
             if sent >= room: break
+            if blocked_company(r["to"], r["author"], r["subject"]):
+                r["status"] = "skipped (own employer)"; continue
             dom = r["to"].split("@")[-1].lower()
             if domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
             if kind == "first":
@@ -432,6 +434,8 @@ def send_applications(spreadsheet, new_rows, header):
             if not emails or len(emails) > MAX_EMAILS_PER_POST or not PM_HEAD.search(nr[ix["text"]][:300]) \
                     or excluded(nr[ix["text"]]):
                 continue                      # digest posts / PM not in the headline: never emailed
+            if blocked_company(nr[ix["author"]], nr[ix["text"]][:600], *emails):
+                continue                      # your own employers: never emailed
             cands = [e for e in emails if not SKIP.search(e)]
             if not cands or stats["first"] >= MAX_PER_RUN: continue
             to = cands[0]                     # one email per post, to the first address only

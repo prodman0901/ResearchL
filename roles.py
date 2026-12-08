@@ -57,3 +57,15 @@ def excluded(text):
         return True
     t = text[:150]
     return bool((ENG_RE.search(t) or SALES_RE.search(t)) and not PRODUCT_TITLE_RE.search(t))
+
+
+# Companies never applied to: your own current/past employers. Add more with the EXCLUDE_COMPANIES env var
+# (a regex, e.g. "acme|globex").
+import os
+_extra = os.getenv("EXCLUDE_COMPANIES", "").strip()
+BLOCKED_RE = re.compile(r"\blokal\b|getlokalapp|\bspyne\b|spyne\.ai|\bmelooha\b" + (f"|{_extra}" if _extra else ""), re.I)
+
+
+def blocked_company(*parts):
+    """True if any given text (company name, author, email address, URL, post headline) names a blocked company."""
+    return any(BLOCKED_RE.search(str(p or "")) for p in parts)
