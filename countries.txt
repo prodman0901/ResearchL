@@ -22,3 +22,25 @@
 3 | Poland | pl
 3 | Spain | es
 3 | Italy | it
+2 | Norway |
+2 | United Arab Emirates |
+2 | Hong Kong |
+3 | Portugal |
+3 | Czech Republic |
+3 | Hungary |
+3 | Romania |
+3 | Greece |
+3 | Malaysia |
+3 | South Korea |
+3 | Taiwan |
+3 | Saudi Arabia |
+3 | Qatar |
+3 | Bahrain |
+3 | Oman |
+3 | Kuwait |
+3 | South Africa |
+3 | Egypt |
+3 | Mexico |
+3 | Philippines |
+3 | Indonesia |
+3 | Vietnam |

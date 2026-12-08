@@ -650,7 +650,7 @@ def probe():
         print(f"jobspy {site}: {len(r)} jobs" + (f"  e.g. {r[0]['title']} @ {r[0]['company']}" if r else "  (blocked or empty)"))
     import portals
     for fn, args in ((portals.mycareersfuture, (["product manager"],)), (portals.arbeitsagentur, (["product manager"],)),
-                     (portals.eures, (["product manager"],)), (portals.weworkremotely, ())):
+                     (portals.eures, (["product manager"],)), (portals.weworkremotely, ()), (portals.workinluxembourg, (3,))):
         got = fn(*args)
         print(f"portal {fn.__name__}: {len(got)} jobs" + (f" e.g. {got[0]['title']} @ {got[0]['company']}" if got else ""))
     for name in ("Delhivery", "Arctic Wolf", "Meesho", "Kiwi Insurance", "GoKwik", "Nykaa", "Heizen", "Comet"):

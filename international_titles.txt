@@ -8,3 +8,5 @@ AI product manager
 product owner
 platform product manager
 growth product manager
+product lead
+group product manager

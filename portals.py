@@ -2,13 +2,14 @@
   MyCareersFuture (Singapore government), Bundesagentur fur Arbeit (Germany), EURES (EU), WeWorkRemotely (RSS),
   Adzuna and Jooble across the countries in countries.txt (those two need free keys, skipped if absent).
 Every function returns [] on any failure so one blocked portal never stops a run."""
-import os, re, sys
+import os, re, sys, time
 from datetime import datetime, timezone
 import requests
 import sources as S
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; job-research/1.0)"}
 PER = int(os.getenv("INTL_PER_SEARCH", "20"))
+MAX_SECONDS = int(os.getenv("INTL_MAX_SECONDS", "900"))   # time budget for the per-country Indeed searches
 
 
 def titles():
@@ -146,9 +147,54 @@ def jooble_country(name, ts):
     return out
 
 
+LU_TAIL = re.compile(r"\s*(Permanent contract|Fixed-term contract|Self-employed/Freelance|Temporary|Internship|Apprenticeship)\b.*$", re.I | re.S)
+
+
+def workinluxembourg(max_pages=61):
+    """Work in Luxembourg job board (jobs.workinluxembourg.com): plain HTML list, 10 offers a page. Reads every page,
+    keeps product/strategy roles, then opens each kept offer for its description."""
+    import roles
+    out, seen = [], set()
+    for p in range(max_pages):
+        r = _get("https://jobs.workinluxembourg.com/offers", params={"page": p})
+        if not r:
+            break
+        found = re.findall(r'<a[^>]+href="(/offers/[0-9a-f-]{36})"[^>]*>(.*?)</a>', r.text, re.S)
+        if not found:
+            break
+        for href, inner in found:
+            url = "https://jobs.workinluxembourg.com" + href
+            text = S.strip_html(inner)
+            title = LU_TAIL.sub("", text).strip()
+            if url in seen or not roles.ROLE_RE.search(title):
+                continue
+            seen.add(url)
+            d = _get(url)
+            out.append(S.job("Work in Luxembourg", title, "", "Luxembourg", "", url, url, S.strip_html(d.text)[:3500] if d else ""))
+        time.sleep(0.3)
+    return out
+
+
+def indeed_country(name, title):
+    """Indeed in that country via the free python-jobspy library (Indeed runs a site per country)."""
+    try:
+        from jobspy import scrape_jobs
+        df = scrape_jobs(site_name=["indeed"], search_term=title, location=name, country_indeed=name,
+                         results_wanted=PER, hours_old=72, verbose=0)
+    except Exception as e:
+        print(f"[info] indeed {name}: {str(e)[:100]}", file=sys.stderr)
+        return []
+    out = []
+    for r in df.where(df.notna(), None).to_dict("records"):
+        out.append(S.job(f"Indeed {name}", r.get("title"), r.get("company"), r.get("location") or name,
+                         str(r.get("date_posted") or ""), r.get("job_url"), r.get("job_url_direct"), r.get("description"),
+                         r.get("job_level") or "", r.get("company_url"), r.get("company_url_direct")))
+    return out
+
+
 def collect():
     ts, cs, jobs = titles(), countries(), []
-    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ())):
+    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ())):
         try:
             got = fn(*args)
         except Exception as e:
@@ -156,10 +202,14 @@ def collect():
             got = []
         print(f"portal {fn.__name__}: {len(got)} jobs")
         jobs += got
-    n = 0
+    n, t0, blocked = 0, time.time(), 0
     for c in cs:
         try:
             got = adzuna_country(c["adzuna"], c["name"], ts) + jooble_country(c["name"], ts)
+            if blocked < 4 and time.time() - t0 < MAX_SECONDS:        # stop if Indeed blocks us or the time budget is used
+                ind = indeed_country(c["name"], ts[0])
+                blocked = 0 if ind else blocked + 1
+                got += ind
         except Exception as e:
             print(f"[warn] {c['name']} failed: {e}", file=sys.stderr)
             got = []
