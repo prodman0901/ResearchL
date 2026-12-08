@@ -1,18 +1,13 @@
 # Company career pages, checked daily. Add one per line:
-#   greenhouse:<board token>   e.g. boards.greenhouse.io/razorpay  -> greenhouse:razorpay
-#   lever:<company>            e.g. jobs.lever.co/cred             -> lever:cred
+#   greenhouse:<board token>   e.g. boards.greenhouse.io/razorpay  -> #   lever:<company>            e.g. jobs.lever.co/cred             -> lever:cred
 #   ashby:<company>            e.g. jobs.ashbyhq.com/ramp          -> ashby:ramp
 #   url:<careers page URL>     plain static careers page; links that look like PM/strategy roles are picked up
 # Wrong or missing boards are skipped silently. Only India/remote roles are kept from these.
-greenhouse:razorpay
 greenhouse:groww
-greenhouse:phonepe
-greenhouse:zepto
 lever:cred
 lever:meesho
 lever:paytm
-lever:swiggy
 ashby:sarvam
 ashby:ramp
-url:https://www.gokwik.co/careers
-url:https://careers.kiwiinsurance.com
+# Verified working on 8 Dec: groww, cred, meesho, paytm, sarvam, ramp. Razorpay, PhonePe, Zepto, Swiggy, GoKwik and Kiwi use other systems
+# (or JavaScript pages); they are covered by LinkedIn/Naukri/Indeed searches instead. Send me a company and I'll find its board.
