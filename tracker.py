@@ -19,7 +19,7 @@ URL_RE = re.compile(r"https?://[^\s)>\]]+")
 
 def extract_contacts(text):
     emails = sorted(set(EMAIL_RE.findall(text)))
-    phones = sorted({re.sub(r"\s+", " ", m.strip()) for m in PHONE_RE.findall(text)
+    phones = sorted({re.sub(r"^[^\d+]+", "", re.sub(r"\s+", " ", m.strip())) for m in PHONE_RE.findall(text)
                      if 10 <= len(re.sub(r"\D", "", m)) <= 13})
     links = sorted({u.rstrip(".,") for u in URL_RE.findall(text)
                     if "linkedin.com/posts" not in u and "linkedin.com/feed" not in u})
@@ -28,14 +28,22 @@ POSTED_LIMIT = os.getenv("POSTED_LIMIT", "24h")   # use "week" for the first bac
 MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
 
+HEAD = 300   # the role/title is almost always in the first lines of a hiring post
 RELEVANT_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I)
-SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me", re.I)
+SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
+                       r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)
+JUNIOR_RE = re.compile(r"associate product|\bAPM\b|\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b", re.I)
+NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform", re.I)
 
 
 def keep(post):
-    """Drop job-seeker posts and posts that never mention product management."""
+    """Keep real PM hiring posts. Drop job seekers, junior roles, coaching ads and
+    job-board digests (posts that list many links or many emails)."""
     text = post.get("content") or ""
-    return bool(RELEVANT_RE.search(text)) and not SEEKER_RE.search(text)
+    head = text[:HEAD]
+    return (bool(RELEVANT_RE.search(head)) and not SEEKER_RE.search(text)
+            and not JUNIOR_RE.search(head) and not NOISE_RE.search(text)
+            and len(URL_RE.findall(text)) < 6 and len(set(EMAIL_RE.findall(text))) <= 5)
 
 
 def load_keywords(path="keywords.txt"):
@@ -98,7 +106,7 @@ def main():
     ws = open_sheet()
     seen = set(ws.col_values(HEADER.index("post_url") + 1))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
-    new_rows = []
+    new_rows, seen_text = [], set()
     for kw in load_keywords():
         try:
             posts = fetch(kw)
@@ -108,13 +116,17 @@ def main():
         added = 0
         posts = [p for p in posts if keep(p)]
         for p in posts:
+            key = re.sub(r"\W+", "", (p.get("content") or "").lower())[:150]
+            if key in seen_text:             # same text re-posted by someone else
+                continue
+            seen_text.add(key)
             row = to_row(kw, p, now)
             url = row[-1]
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} relevant, {added} new")
     if new_rows:
-        ws.append_rows(new_rows, value_input_option="USER_ENTERED")
+        ws.append_rows(new_rows, value_input_option="RAW")
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
         from mailer import send_applications
         send_applications(ws.spreadsheet, new_rows, HEADER)

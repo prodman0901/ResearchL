@@ -6,6 +6,8 @@ from email.message import EmailMessage
 
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
+MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
+PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I)
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
@@ -41,13 +43,15 @@ Rules:
 - Open by referring to something specific from the recruiter's LinkedIn post
   (the role, team, company, or tech) so it clearly isn't a mass email.
 - Use ONLY facts from CANDIDATE PROFILE. Never invent employers, skills, years or numbers.
-- If the post is for an intern, trainee, or associate/APM-level role, or a role other than
-  product management, reply with {"skip": true}. PM-2 / Product Manager II roles are a good fit. Otherwise apply if it plausibly fits.
+- Reply {"skip": true, "reason": "<short reason>"} if ANY of these is true:
+  * the role is intern, trainee, fresher, associate or APM level, or is not product management;
+  * the post requires 7+ years of experience, or the role is Director, VP, Head or Principal level
+    (PM, PM-2 / Product Manager II and Senior PM roles needing up to ~6 years are a good fit);
+  * the role is clearly onsite/hybrid outside India and not remote;
+  * the post is a list of many unrelated jobs and no single role is clearly a product manager role.
 - Mention that the resume is attached. End with a polite one-line call to action.
-- The candidate is based in India. If the role is clearly onsite/hybrid in another country
-  (and not remote), reply with {"skip": true}.
 - Greet by first name. Sign off with the candidate's name, phone and LinkedIn.
-Return ONLY JSON: {"subject": "...", "body": "..."} or {"skip": true}."""
+Return ONLY JSON: {"subject": "...", "body": "..."} or {"skip": true, "reason": "..."}."""
 
 USER_PROMPT = """CANDIDATE PROFILE
 Name: {my_name}
@@ -66,7 +70,7 @@ LINKEDIN POST
 
 
 def ai_write(first, post_text, prof):
-    """Returns (subject, body) or None if the model says skip / fails."""
+    """Returns the model's JSON as a dict."""
     from openai import OpenAI
     r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
         model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0.4,
@@ -75,7 +79,7 @@ def ai_write(first, post_text, prof):
                   {"role": "user", "content": USER_PROMPT.format(
                       first_name=first, post_text=post_text[:3000], **prof)}])
     d = json.loads(r.choices[0].message.content)
-    return None if d.get("skip") or not d.get("body") else (d.get("subject", "").strip(), d["body"].strip())
+    return d
 
 
 def profile():
@@ -103,13 +107,14 @@ def compose(to, subject, body, resume=None, reply_to_id=None):
 
 
 def write_first(author, template, prof, post_text):
-    """(subject, body) or None if the model says skip."""
+    """(subject, body), or ("SKIP", reason) if the model says skip."""
     first = (author or "").split()[0].title() if author else "there"
     if os.getenv("OPENAI_API_KEY"):
         try:
-            w = ai_write(first, post_text, prof)
-            if w is None: return None
-            return (w[0] or f"Application for {prof['role']} - {prof['my_name']}", w[1])
+            d = ai_write(first, post_text, prof)
+            if d.get("skip") or not d.get("body"):
+                return ("SKIP", str(d.get("reason", "model skipped"))[:200])
+            return ((d.get("subject") or f"Application for {prof['role']} - {prof['my_name']}").strip(), d["body"].strip())
         except Exception as e:
             print(f"[warn] OpenAI failed, using template: {e}")
     subject, _, body = template.format(first_name=first, **prof).partition("\n")
@@ -194,21 +199,25 @@ def send_applications(spreadsheet, new_rows, header):
         # 3) new emails from today's posts
         known = {r["to"].lower() for r in rows}
         for nr in new_rows:
-            for to in [e.strip() for e in nr[ix["emails"]].split(",") if e.strip()]:
-                if stats["first"] >= MAX_PER_RUN: break
-                if to.lower() in known or SKIP.search(to): continue
-                known.add(to.lower())
-                w = write_first(nr[ix["author"]], template, prof, nr[ix["text"]])
-                rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
-                if w is None:
-                    rec["status"] = "skipped (not a fit)"
-                else:
-                    msg = compose(to, w[0], w[1], resume)
-                    res = deliver(msg)
-                    rec.update(status=FIRST if res == "ok" else res, first_sent=now(),
-                               subject=w[0], body=w[1], message_id=msg["Message-ID"])
-                    if res == "ok": stats["first"] += 1
-                rows.append(rec)
+            emails = [e.strip() for e in nr[ix["emails"]].split(",") if e.strip()]
+            if not emails or len(emails) > MAX_EMAILS_PER_POST or not PM_HEAD.search(nr[ix["text"]][:300]):
+                continue                      # digest posts / PM not in the headline: never emailed
+            cands = [e for e in emails if not SKIP.search(e)]
+            if not cands or stats["first"] >= MAX_PER_RUN: continue
+            to = cands[0]                     # one email per post, to the first address only
+            if to.lower() in known: continue
+            known.add(to.lower())
+            w = write_first(nr[ix["author"]], template, prof, nr[ix["text"]])
+            rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
+            if w[0] == "SKIP":
+                rec.update(status="skipped (not a fit)", body=w[1])
+            else:
+                msg = compose(to, w[0], w[1], resume)
+                res = deliver(msg)
+                rec.update(status=FIRST if res == "ok" else res, first_sent=now(),
+                           subject=w[0], body=w[1], message_id=msg["Message-ID"])
+                if res == "ok": stats["first"] += 1
+            rows.append(rec)
     finally:
         if server: server.quit()
     log.clear()
