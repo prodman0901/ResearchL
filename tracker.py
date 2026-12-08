@@ -158,17 +158,20 @@ def open_sheet():
     return ws
 
 
-def job_to_row(j, now):
+def job_to_row(j, now, careers_emails=()):
     """A job-board / careers-page listing as a sheet row (same columns as a post)."""
     desc = j["desc"][:3500]
     text = (f"{j['title']} | {j['company']} | {j['location']}\n{j['exp']}\n{desc}\n"
             f"Apply: {j['apply_url'] or j['url']}")
     emails, phones, _ = extract_contacts(desc)
+    why = "job listing"
+    if not emails and careers_emails:
+        emails, why = list(careers_emails), "job listing; hiring address published on company site"
     links = [u for u in (j["apply_url"], j["url"]) if u]
     reach = "Email" if emails else "Apply link"
     return [now, j["source"], j["posted"], "", j["company_url"], reach, ", ".join(emails), ", ".join(phones),
             ", ".join(dict.fromkeys(links)), "yes" if emails else "no", text, "", "", "", j["url"] or j["apply_url"],
-            70, role_type(j["title"]), "job listing", "To do: apply via link" if not emails else "Queued: email",
+            70, role_type(j["title"]), why, "To do: apply via link" if not emails else "Queued: email",
             j["company"], j["source"]]
 
 
@@ -180,8 +183,8 @@ def add_jobs(seen, seen_text, now, spreadsheet=None):
     except Exception as e:
         print(f"[warn] job sources failed: {e}", file=sys.stderr)
         return []
-    rows = []
-    for j in jobs:
+    kept, rows = [], []
+    for j in jobs:                                   # 1) filter + dedupe
         if not sources.keep_job(j):
             continue
         key = re.sub(r"\W+", "", f"{j['title']}{j['company']}".lower())[:150]
@@ -189,7 +192,26 @@ def add_jobs(seen, seen_text, now, spreadsheet=None):
         if not url or url in seen or key in seen_text:
             continue
         seen.add(url); seen_text.add(key)
-        rows.append(job_to_row(j, now))
+        kept.append(j)
+    try:                                             # 2) read LinkedIn descriptions (emails hide there), re-filter
+        n = sources.fetch_linkedin_descriptions(kept)
+        kept = [j for j in kept if sources.keep_job(j)]
+        print(f"LinkedIn descriptions fetched: {n}")
+    except Exception as e:
+        print(f"[warn] description fetch failed: {e}", file=sys.stderr)
+    try:                                             # 2b) open external apply links for published hiring emails
+        sources.fetch_apply_pages(kept)
+    except Exception as e:
+        print(f"[warn] apply page fetch failed: {e}", file=sys.stderr)
+    contacts = {}
+    try:                                             # 3) company sites: published careers/jobs/hr addresses
+        need = [(j["company"], j["website"]) for j in kept
+                if j["company"] and not extract_contacts(j["desc"][:3500])[0]]
+        contacts = sources.company_contacts(spreadsheet, need)
+    except Exception as e:
+        print(f"[warn] company lookup failed: {e}", file=sys.stderr)
+    for j in kept:
+        rows.append(job_to_row(j, now, contacts.get(j["company"].strip().lower(), [])))
     RUN["apify_usd"] += sources.COST["usd"]
     RUN["jobs_fetched"] = sources.STATS["fetched"]; RUN["jobs_kept"] = len(rows)
     by = {}

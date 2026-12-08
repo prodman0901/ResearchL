@@ -54,3 +54,10 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 ## Official sources and automatic company discovery
 - **Official public APIs:** Greenhouse / Lever / Ashby job boards, Hacker News "Who is hiring" (Algolia API), Remotive and RemoteOK feeds; plus Adzuna (India) and Jooble if you add free keys as repo secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_KEY` (optional; skipped when missing). LinkedIn, Indeed and Naukri have no public job-search API, so those use the free python-jobspy library.
 - **You don't pick companies.** `seed_companies.txt` holds ~140 company names; each daily run also takes every company seen in that day's jobs. The code finds each one's official Greenhouse/Lever/Ashby board and remembers it in the `boards` tab. Then it checks all known boards for matching roles. Add/delete names in `seed_companies.txt` any time.
+
+## Finding emails for more roles (free)
+For every new job that has no email in its listing, the run now tries, in order:
+1. **LinkedIn descriptions**: opens the public page of each LinkedIn job (up to `LINKEDIN_DESC_MAX`, default 60/run) and reads "mail your CV to...".
+2. **Apply links**: if the apply link is the company's own site or careers page (not a job board), opens it and looks for published hiring addresses.
+3. **Company website**: finds the company's site (from the listing, else a verified guess) and reads `/careers`, `/jobs`, `/contact`, `/about` for `careers@`, `jobs@`, `hr@`, `talent@`, `recruitment@` (same domain only).
+Results are remembered in the `company_contacts` tab, so each company is looked up once (`COMPANY_LOOKUP_MAX`, default 120/run). Rows filled this way say so in `why_quality`.

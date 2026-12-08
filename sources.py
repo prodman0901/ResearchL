@@ -52,10 +52,11 @@ def iso(ts):
     return str(ts or "")
 
 
-def job(source, title, company="", location="", posted="", url="", apply_url="", desc="", exp="", company_url=""):
+def job(source, title, company="", location="", posted="", url="", apply_url="", desc="", exp="", company_url="", website=""):
     return {"source": source, "title": str(title or "").strip(), "company": str(company or "").strip(),
             "company_url": company_url or "", "location": str(location or "").strip(), "posted": iso(posted),
-            "url": url or apply_url, "apply_url": apply_url or url, "desc": str(desc or ""), "exp": str(exp or "")}
+            "url": url or apply_url, "apply_url": apply_url or url, "desc": str(desc or ""), "exp": str(exp or ""),
+            "website": website or ""}
 
 
 # ---- Apify job boards -------------------------------------------------------------------------------
@@ -90,7 +91,7 @@ def naukri(title, location):
                                                        "jobAge": "1", "limit": JOB_LIMIT}):
         locs = ", ".join(l.get("label", "") for l in (r.get("locations") or []) if isinstance(l, dict))
         out.append(job("Naukri", r.get("title"), g(r, "company", "name"), locs, r.get("createdDate"), r.get("url"),
-                       "", g(r, "description", "full"), g(r, "experience", "text"), g(r, "company", "websiteUrl")))
+                       "", g(r, "description", "full"), g(r, "experience", "text"), "", g(r, "company", "websiteUrl")))
     return out
 
 
@@ -100,7 +101,7 @@ def indeed(title, location):
                                                        "datePosted": "1", "limit": JOB_LIMIT}):
         loc = ", ".join(x for x in (g(r, "location", "city"), g(r, "location", "countryCode")) if x)
         out.append(job("Indeed", r.get("title"), g(r, "employer", "name"), loc, r.get("datePublished"),
-                       r.get("url"), r.get("jobUrl"), g(r, "description", "text"), "", g(r, "employer", "companyPageUrl")))
+                       r.get("url"), r.get("jobUrl"), g(r, "description", "text"), "", g(r, "employer", "companyPageUrl"), g(r, "employer", "corporateWebsite")))
     return out
 
 
@@ -144,7 +145,7 @@ def jobspy_search(site, title, place):
     for r in df.where(df.notna(), None).to_dict("records"):
         out.append(job({"linkedin": "LinkedIn Jobs", "indeed": "Indeed", "naukri": "Naukri"}[site], r.get("title"),
                        r.get("company"), r.get("location"), str(r.get("date_posted") or ""), r.get("job_url"),
-                       r.get("job_url_direct"), r.get("description"), r.get("job_level") or "", r.get("company_url")))
+                       r.get("job_url_direct"), r.get("description"), r.get("job_level") or "", r.get("company_url"), r.get("company_url_direct")))
     return out
 
 
@@ -356,6 +357,175 @@ def discovered_board_jobs(spreadsheet, names):
         return [j for jobs in ex.map(fetch, boards) for j in jobs]
 
 
+# ---- Finding an email: LinkedIn descriptions + the company's own published hiring addresses ----------------------------------
+EMAIL_ANY = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+HIRING_LOCALS = {"careers", "career", "jobs", "job", "hr", "hiring", "talent", "recruitment", "recruiter", "recruiting",
+                 "recruit", "people", "join", "joinus", "work", "workwithus", "apply", "resume", "resumes", "cv",
+                 "talentacquisition", "ta", "humanresources", "peopleops", "jobsindia", "careersindia", "hrindia"}
+CONTACT_PAGES = ["", "/careers", "/jobs", "/contact", "/contact-us", "/about", "/about-us", "/join-us", "/company/careers"]
+THIRD_PARTY = re.compile(r"(gmail|yahoo|outlook|hotmail|example|sentry|wixpress|godaddy|domain)\.", re.I)
+LINKEDIN_DESC_MAX = int(os.getenv("LINKEDIN_DESC_MAX", "60"))        # LinkedIn pages fetched per run
+COMPANY_LOOKUP_MAX = int(os.getenv("COMPANY_LOOKUP_MAX", "120"))     # new companies looked up per run
+
+
+def page(url, timeout=7):
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=timeout, allow_redirects=True)
+        return r.text if r.status_code == 200 and "text" in r.headers.get("content-type", "text") else ""
+    except Exception:
+        return ""
+
+
+def deobfuscate(t):
+    t = re.sub(r"\s*[\[(]\s*at\s*[\])]\s*", "@", t, flags=re.I)
+    return re.sub(r"\s*[\[(]\s*dot\s*[\])]\s*", ".", t, flags=re.I)
+
+
+def fetch_linkedin_descriptions(jobs):
+    """Fill in missing descriptions for the LinkedIn jobs that already passed the filters (public guest page).
+    Slow and rate-limited, so capped; stops at the first block."""
+    import random, time
+    n = 0
+    for j in jobs:
+        if n >= LINKEDIN_DESC_MAX:
+            break
+        if j["source"] != "LinkedIn Jobs" or j["desc"]:
+            continue
+        m = re.search(r"(\d{7,})(?:\?.*)?$", j["url"] or "")
+        if not m:
+            continue
+        try:
+            r = requests.get(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{m.group(1)}",
+                             headers=HEADERS, timeout=15)
+        except Exception:
+            break
+        if r.status_code in (429, 999):
+            print("[info] LinkedIn description fetch rate-limited; stopping", file=sys.stderr)
+            break
+        n += 1
+        mm = re.search(r'show-more-less-html__markup[^>]*>(.*?)</div>', r.text, re.S)
+        if r.status_code == 200 and mm:
+            j["desc"] = strip_html(mm.group(1).replace("<br>", " \n "))
+        time.sleep(random.uniform(1.0, 2.5))
+    return n
+
+
+JOB_HOSTS = ("linkedin.", "naukri.", "indeed.", "iimjobs.", "instahyre.", "glassdoor.", "google.", "greenhouse.io", "lever.co",
+             "ashbyhq.com", "workable.com", "myworkdayjobs.com", "smartrecruiters.com", "bamboohr.com", "zohorecruit", "freshteam",
+             "recruitee.com", "breezy.hr", "keka.com", "darwinbox", "icims.com", "taleo.net", "jobvite.com", "wellfound.", "angel.co")
+
+
+def fetch_apply_pages(jobs):
+    """Open external apply links (the company's own site or a careers page, not a job board) and look for hiring
+    addresses. Fills j['desc'] with them and learns the company website when the apply page is the company's own."""
+    from urllib.parse import urlparse
+    todo = []
+    for j in jobs:
+        u = j.get("apply_url") or ""
+        host = urlparse(u).netloc.lower()
+        if not u or not host or any(h in host for h in ("linkedin.", "naukri.", "indeed.", "iimjobs.", "instahyre.")):
+            continue
+        if EMAIL_ANY.search(j["desc"][:3500]):
+            continue
+        todo.append((j, u, host))
+    def look(item):
+        j, u, host = item
+        html = page(u, timeout=8)
+        found = []
+        for e in EMAIL_ANY.findall(deobfuscate(html)):
+            e = e.lower().strip(".")
+            local = e.partition("@")[0].replace(".", "").replace("-", "").replace("_", "")
+            if local in HIRING_LOCALS and not THIRD_PARTY.search(e) and e not in found:
+                found.append(e)
+        return j, host, found
+    n = 0
+    with ThreadPoolExecutor(8) as ex:
+        for j, host, found in ex.map(look, todo[:150]):
+            if found:
+                j["desc"] = (j["desc"] + "\nApply page contact: " + ", ".join(found[:2])).strip()
+                n += 1
+            if not j.get("website") and not any(h in host for h in JOB_HOSTS):
+                j["website"] = re.sub(r"^(www|jobs|careers|career|apply|hire)\.", "", host)
+    print(f"Apply pages opened: {len(todo[:150])}, {n} had a hiring address")
+    return n
+
+
+def domain_of(url):
+    from urllib.parse import urlparse
+    h = urlparse(url if "//" in url else "//" + url).netloc.lower()
+    return h[4:] if h.startswith("www.") else h
+
+
+def guess_domain(name, website=""):
+    """The company's own domain: from the listing's website field, else a verified guess from its name."""
+    d = domain_of(website) if website else ""
+    if d and "linkedin." not in d and "naukri." not in d and "indeed." not in d:
+        return d
+    sl = slugs(name)
+    word = max(re.findall(r"[a-z0-9]{4,}", name.lower()) or [""], key=len)
+    for slug in list(dict.fromkeys(sl[:1] + ([re.sub(r"[^a-z0-9]", "", name.lower().split()[0])] if name.split() else []))):
+        if len(slug) < 3:
+            continue
+        for tld in (".com", ".in", ".co.in", ".ai", ".io", ".co"):
+            dom = slug + tld
+            html = page("https://" + dom, timeout=6)
+            if html and word and word in html.lower()[:30000]:
+                return dom
+    return ""
+
+
+def site_emails(domain):
+    """Hiring-type addresses published on the company's own site (same domain only), best first."""
+    found = []
+    for p in CONTACT_PAGES:
+        html = page(f"https://{domain}{p}") or page(f"https://www.{domain}{p}")
+        for e in EMAIL_ANY.findall(deobfuscate(html)):
+            e = e.lower().strip(".")
+            local, _, d = e.partition("@")
+            if (d == domain or d.endswith("." + domain)) and local.replace(".", "").replace("-", "").replace("_", "") in HIRING_LOCALS \
+                    and not THIRD_PARTY.search(e) and e not in found:
+                found.append(e)
+        if len(found) >= 2:
+            break
+    return found[:3]
+
+
+def company_contacts(spreadsheet, companies):
+    """companies: list of (name, website). Returns {name.lower(): [emails]}. Results (including 'none found') are
+    remembered in the 'company_contacts' tab so each company is only looked up once."""
+    if spreadsheet is None:
+        return {}
+    try:
+        tab = spreadsheet.worksheet("company_contacts")
+    except Exception:
+        tab = spreadsheet.add_worksheet("company_contacts", 3000, 4)
+        tab.update(range_name="A1", values=[["company", "domain", "emails", "checked"]])
+    known = {r[0].lower(): [e for e in (r[2] if len(r) > 2 else "").split(",") if e] for r in tab.get_all_values()[1:] if r and r[0]}
+    todo, seen = [], set()
+    for name, site in companies:
+        k = (name or "").strip().lower()
+        if k and k not in known and k not in seen and len(k) > 2:
+            seen.add(k); todo.append((name.strip(), site))
+    todo = todo[:COMPANY_LOOKUP_MAX]
+
+    def look(item):
+        name, site = item
+        try:
+            dom = guess_domain(name, site)
+            return name, dom, site_emails(dom) if dom else []
+        except Exception:
+            return name, "", []
+    if todo:
+        with ThreadPoolExecutor(8) as ex:
+            res = list(ex.map(look, todo))
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        tab.append_rows([[n, d, ", ".join(e), today] for n, d, e in res], value_input_option="RAW")
+        for n, d, e in res:
+            known[n.lower()] = e
+        print(f"Company contacts: looked up {len(todo)} companies, {sum(1 for _, _, e in res if e)} published a hiring address")
+    return known
+
+
 # ---- Entry point + filter ------------------------------------------------------------------------------------
 def collect_jobs(spreadsheet=None):
     """JOB_BACKEND=jobspy (default, free): scrape with python-jobspy; a board that keeps returning nothing
@@ -426,6 +596,9 @@ def probe():
     for site in ("linkedin", "indeed", "naukri"):
         r = jobspy_search(site, "product manager", "India")
         print(f"jobspy {site}: {len(r)} jobs" + (f"  e.g. {r[0]['title']} @ {r[0]['company']}" if r else "  (blocked or empty)"))
+    for name in ("Delhivery", "Arctic Wolf", "Meesho", "Kiwi Insurance", "GoKwik", "Nykaa", "Heizen", "Comet"):
+        dom = guess_domain(name)
+        print(f"contact lookup {name}: domain={dom or '-'} emails={site_emails(dom) if dom else []}")
     for name, fn in (("remotive", remotive), ("remoteok", remoteok), ("hn_hiring", hn_hiring)):
         r = fn()
         print(f"{name}: {len(r)} jobs, {sum(1 for j in r if keep_job(j))} matching")
