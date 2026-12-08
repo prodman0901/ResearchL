@@ -20,8 +20,8 @@ jobs:
           ENABLE_JOBS: "true"        # job boards + company career pages (see job_titles.txt, companies.txt)
           JOB_LIMIT: "25"            # results per board per search; lower it to cut cost
           ENABLE_X: "false"          # X/Twitter search (Apify actor is capped on the free plan)
-          MAX_EMAILS_PER_RUN: "15"
-          MAX_FOLLOWUPS_PER_RUN: "30"
+          MAX_EMAILS_PER_RUN: "100"
+          MAX_FOLLOWUPS_PER_RUN: "100"
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
           SMTP_USER: ${{ secrets.SMTP_USER }}

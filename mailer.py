@@ -1,5 +1,5 @@
 """Emails my resume to addresses found in job posts. Sends automatically; set DRY_RUN=true to only draft."""
-import imaplib, json, mimetypes, os, re, smtplib, ssl
+import imaplib, json, mimetypes, os, re, smtplib, ssl, time
 from datetime import datetime, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
@@ -7,14 +7,15 @@ from email.message import EmailMessage
 from roles import PHARMA_RE, ROLE_RE, excluded
 
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
-MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
+MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "100"))
 STATS = {"first": 0, "f1": 0, "f2": 0, "skipped": 0}   # read by tracker.log_run
 OPENAI = {"usd": 0.0}                                  # running OpenAI cost this run (gpt-4o-mini prices by default)
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = ROLE_RE
 PHARMA = PHARMA_RE
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
-MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
+MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "100"))
+SEND_DELAY = float(os.getenv("SEND_DELAY_SECS", "4"))   # pause between emails so it never goes out as a burst
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
@@ -247,7 +248,7 @@ def send_applications(spreadsheet, new_rows, header):
 
     def deliver(msg):
         if DRY_RUN: return "ok"
-        try: server.send_message(msg); return "ok"
+        try: server.send_message(msg); time.sleep(SEND_DELAY); return "ok"
         except Exception as e: return f"failed: {e}"[:200]
 
     try:
