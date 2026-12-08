@@ -52,11 +52,17 @@ def iso(ts):
     return str(ts or "")
 
 
+def _s(v):
+    """Text only: pandas gives NaN (a float) for missing values."""
+    return v.strip() if isinstance(v, str) else ""
+
+
 def job(source, title, company="", location="", posted="", url="", apply_url="", desc="", exp="", company_url="", website=""):
-    return {"source": source, "title": str(title or "").strip(), "company": str(company or "").strip(),
-            "company_url": company_url or "", "location": str(location or "").strip(), "posted": iso(posted),
-            "url": url or apply_url, "apply_url": apply_url or url, "desc": str(desc or ""), "exp": str(exp or ""),
-            "website": website or ""}
+    url, apply_url = _s(url), _s(apply_url)
+    return {"source": source, "title": _s(title), "company": _s(company),
+            "company_url": _s(company_url), "location": _s(location), "posted": iso(posted),
+            "url": url or apply_url, "apply_url": apply_url or url, "desc": _s(desc), "exp": _s(exp),
+            "website": _s(website)}
 
 
 # ---- Apify job boards -------------------------------------------------------------------------------
