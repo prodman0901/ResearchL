@@ -118,7 +118,7 @@ def iimjobs(titles):
 
 def instahyre(titles):
     out = []
-    for r in run_actor("getascraper/instahyre-jobs-scraper", {"keywords": titles, "maxItems": 40,
+    for r in run_actor("getascraper/instahyre-jobs-scraper", {"keywords": titles[:10], "maxItems": 40,
                                                                 "includeDetails": False}):
         locs = r.get("locations") or r.get("location") or ""
         locs = ", ".join(locs) if isinstance(locs, list) else str(locs)
