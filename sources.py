@@ -462,14 +462,14 @@ def guess_domain(name, website=""):
     if d and "linkedin." not in d and "naukri." not in d and "indeed." not in d:
         return d
     sl = slugs(name)
-    word = max(re.findall(r"[a-z0-9]{4,}", name.lower()) or [""], key=len)
+    words = re.findall(r"[a-z0-9]{4,}", SUFFIX_RE.sub(" ", name.lower())) or [""]
     for slug in list(dict.fromkeys(sl[:1] + ([re.sub(r"[^a-z0-9]", "", name.lower().split()[0])] if name.split() else []))):
         if len(slug) < 3:
             continue
         for tld in (".com", ".in", ".co.in", ".ai", ".io", ".co"):
             dom = slug + tld
             html = page("https://" + dom, timeout=6)
-            if html and word and word in html.lower()[:30000]:
+            if html and all(w in html.lower()[:30000] for w in words):
                 return dom
     return ""
 
