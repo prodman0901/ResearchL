@@ -35,3 +35,4 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 - **Company career pages** (`companies.txt`): Greenhouse / Lever / Ashby boards by name, or a plain careers URL. Only India/remote roles are kept. Add companies there.
 - **X/Twitter** (`x_queries.txt`): off by default (`ENABLE_X`), the Apify actor is capped on the free plan.
 - **Cost knobs:** `JOB_LIMIT` (results per board per search, default 25), `ENABLE_JOBS=false` to turn all of this off. Check the `daily_log` tab.
+- **Paced sending (keeps mail out of spam):** emails go out in batches of 20 (`BATCH_SIZE`), 6-14 s apart at random (`SEND_DELAY_MIN_SECS` / `SEND_DELAY_MAX_SECS`), with a 90 s rest and a fresh Gmail connection between batches (`BATCH_PAUSE_SECS`). `sent_log` is saved after every batch, so a stopped run never re-sends. 100 emails take about 20 minutes.

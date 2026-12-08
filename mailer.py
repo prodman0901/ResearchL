@@ -1,5 +1,5 @@
 """Emails my resume to addresses found in job posts. Sends automatically; set DRY_RUN=true to only draft."""
-import imaplib, json, mimetypes, os, re, smtplib, ssl, time
+import imaplib, json, mimetypes, os, random, re, smtplib, ssl, time
 from datetime import datetime, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
@@ -15,7 +15,11 @@ PM_HEAD = ROLE_RE
 PHARMA = PHARMA_RE
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "100"))
-SEND_DELAY = float(os.getenv("SEND_DELAY_SECS", "4"))   # pause between emails so it never goes out as a burst
+# Sending is paced like a person would: small batches, random gaps, a longer rest between batches.
+BATCH_SIZE = int(os.getenv("BATCH_SIZE", "20"))              # emails per batch
+DELAY_MIN = float(os.getenv("SEND_DELAY_MIN_SECS", "6"))     # random gap between emails inside a batch
+DELAY_MAX = float(os.getenv("SEND_DELAY_MAX_SECS", "14"))
+BATCH_PAUSE = float(os.getenv("BATCH_PAUSE_SECS", "90"))     # rest between batches
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
@@ -241,15 +245,37 @@ def send_applications(spreadsheet, new_rows, header):
     P = "DRY_RUN " if DRY_RUN else ""
     FIRST, F1, F2 = ("DRY_RUN" if DRY_RUN else "sent"), P + "followup1 sent", P + "followup2 sent"
     stats = {"first": 0, "f1": 0, "f2": 0}
-    server = None
-    if not DRY_RUN:
+    server, sent_n = None, 0
+
+    def connect():
+        nonlocal server
         server = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
         server.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"])
 
+    def save():
+        log.clear()
+        log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+
+    if not DRY_RUN:
+        connect()
+
     def deliver(msg):
+        nonlocal sent_n
         if DRY_RUN: return "ok"
-        try: server.send_message(msg); time.sleep(SEND_DELAY); return "ok"
-        except Exception as e: return f"failed: {e}"[:200]
+        try:
+            if sent_n and sent_n % BATCH_SIZE == 0:        # end of a batch: checkpoint, rest, fresh connection
+                save()
+                try: server.quit()
+                except Exception: pass
+                print(f"Batch of {BATCH_SIZE} sent; resting {BATCH_PAUSE:.0f}s ({sent_n} so far)")
+                time.sleep(BATCH_PAUSE)
+                connect()
+            server.send_message(msg)
+            sent_n += 1
+            time.sleep(random.uniform(DELAY_MIN, DELAY_MAX))
+            return "ok"
+        except Exception as e:
+            return f"failed: {e}"[:200]
 
     try:
         if not DRY_RUN:
@@ -301,9 +327,11 @@ def send_applications(spreadsheet, new_rows, header):
                 if res == "ok": stats["first"] += 1
             rows.append(rec)
     finally:
-        if server: server.quit()
-    log.clear()
-    log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+        try:
+            if server: server.quit()
+        except Exception:
+            pass
+    save()
     STATS.update(first=stats["first"], f1=stats["f1"], f2=stats["f2"])
     print(f"Mailer ({'DRY RUN' if DRY_RUN else 'LIVE'}): {stats['first']} first, {stats['f1']} follow-up 1, {stats['f2']} follow-up 2")
     return rows
