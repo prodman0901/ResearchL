@@ -1,12 +1,26 @@
-# Product Manager job hunt (India / remote). One LinkedIn search query per line.
+# Quality hiring posts for PM / founder's-office / intern roles: India, remote and abroad.
+# Queries mimic how real hiring managers write ("we're hiring", "I'm hiring", "DM me", "send your resume").
 # Keep queries SHORT: quoted phrases + a place. Long AND/OR/NOT queries return 0 results.
-# Noise (job seekers, non-PM, interns, wrong country) is filtered in code (tracker.py / mailer.py).
+# Noise is removed in code: tracker.py quality() score (QUALITY_MIN), mailer.py skip rules.
+# --- India ---
 "we are hiring" "product manager" India
-"we are hiring" "senior product manager" India
+"we're hiring" "senior product manager" India
 "we are hiring" "lead product manager" India
+"I'm hiring" "product manager"
 "hiring" "product manager" Bangalore
 "hiring" "product manager" Gurgaon
 "hiring" "product manager" Mumbai
-"hiring" "product manager" remote India
+"hiring" "product manager" Hyderabad
 "hiring" "PM-2"
 "product manager" "send your resume" India
+"product manager" "DM me" hiring
+# --- Remote / abroad ---
+"hiring" "product manager" remote
+"hiring" "senior product manager" remote
+"hiring" "product manager" Singapore
+"hiring" "product manager" Dubai
+# --- Founder's office / early stage / intern ---
+"hiring" "founder's office"
+"hiring" "chief of staff" startup India
+"hiring" "product intern"
+"hiring" "associate product manager" India

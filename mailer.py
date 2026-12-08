@@ -7,7 +7,7 @@ from email.message import EmailMessage
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
-PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I)
+PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|product intern|associate product|\bAPM\b|founder.?s.? office|chief of staff", re.I)
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
@@ -36,32 +36,16 @@ Best regards,
 # -----------------------------------------------------------------------------
 
 
-# ---- Candidate fact bank, taken from the resume. GPT may ONLY use these facts. ------
-CANDIDATE_FACTS = """
-LOKAL (Product Manager PM-2, May 2025-present) - owns P&L, roadmap, prioritization, growth of a 0-to-1 marketplace
-- Revenue up ~20x in 12 months to Rs 5.4 Cr/month; revenue per user 6x.
-- Monetization: launched in-call recharge; net talktime per user 5 to 14 min; share of revenue through in-call 29% to 39%.
-- Built Lokal's in-house payment orchestration product, used by multiple Lokal apps.
-- Pricing: dynamic pricing (+10% margin), V2 tiers (+10% net CPM), time-based packages (coins spent per user 211 to 394), LTV-cohort offers (+33% ARPU), GST A/B test (+18% new-user ARPU).
-- Retention and repeat revenue: post-consult flow (22% of repeat bookings), chat history (30% of revenue), Notify me (+28% bookings per user); D30+ revenue Rs 1.09 Cr to Rs 2.0 Cr.
-- Supply and demand: queue management (~13% of talktime and bookings), instant retry (+5% connectivity), Random v2 (+2 pp conversion).
-- AI/ML products on LLM and RAG: supply-side AI astrologer bot, user-side AI conversion bot, auto-refund, AI summary (talktime per consult +20%), hyper-personalised retargeting, voice notes (+20% talktime per booking).
-- Owned the full funnel from onboarding and profile to paid, including payments; iOS launch (payers earn Rs 148 vs Rs 95), ARPPU Rs 111 to Rs 156, payers per 100 new users 24 to 39, CAC down 25%, D7 retention 9% to 27%.
-- Experimentation: ran 23+ A/B tests, 22 positive, plus cohort analysis across the funnel.
-SPYNE.AI (Associate Product Manager, Mar 2024-Apr 2025)
-- Scaled an AI imaging SaaS platform from $3M to $5M+ ARR via AI inspection, inventory and Voice AI launches.
-- Built AI car inspection: manual effort down 70%, better SLA adherence and image quality.
-- Launched dealer inventory-management SaaS for 300+ US dealers; listing time down 60%.
-- Built sales and service voice agents with sentiment analysis; grew API adoption 25% and cut integration time 40%.
-- Managed global partnerships; ran discovery, demos and solutioning for Walmart, Myntra, Swiggy, Cars24.
-MELOOHA (Product Manager Intern, Jun 2023-Feb 2024)
-- Took a product from MVP to launch (incl. Shark Tank); owned PRDs, roadmap, prioritization.
-- Shipped Family feature and home-screen revamp (+27% DAU-to-conversion); free-to-paid +15%.
-- 500+ user interviews and competitive benchmarking; defined RAG evals; integrated payment gateways and planned go-to-market for 100+ countries.
-PROJECTS: Anaflux AI ETL (90% less manual mapping, 70% lower processing cost); Diylar AI BFSI voice agent for sales, support and loan processing (built for 1.5L+ loans/day, pilots across APAC and EMEA); Sahi English voice AI and avatar-based 1:1 English learning for Tier 2/3 users (reached product-market fit).
-SKILLS: P&L ownership, roadmap, GTM, pricing, monetization, payments, funnel/CRO, retention, A/B testing, SQL, BigQuery, Superset, Metabase, Amplitude, Firebase, MoEngage, Figma, Generative AI, LLM, RAG, Voice AI, AI agents, evals.
-EDUCATION: B.Tech Computer Science Engineering (CGPA 8.0); Google Data Analytics, AWS Cloud Architecting, Amplitude Analytics certifications.
-"""
+# ---- Candidate fact bank: profile.md (edit that file to add employers/projects). ----
+# GPT may ONLY use facts from it, and picks the entries that match each JD.
+def _load_facts():
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.getenv("PROFILE_PATH", os.path.join(here, "profile.md")), encoding="utf-8") as f:
+        # drop comment lines (# ...) but keep "## Employer" headings
+        return "\n".join(l for l in f.read().splitlines() if not re.match(r"#(?!#)", l))
+
+
+CANDIDATE_FACTS = _load_facts()
 
 # ---- Prompt used to write each email (edit freely) -------------------------
 SYSTEM_PROMPT = """You write short, high-impact job-application emails for a candidate.
@@ -70,9 +54,14 @@ Return ONLY JSON with these fields:
   "opening": 1-2 sentences, max 35 words. Name the role (and the company if known) and one
              specific thing from the post (product, problem, domain, tech) that interests the candidate.
   "bullets": the "Why me" bullets, 3 (max 4), each max 25 words,
+  "used": list of the employers/projects you drew on, e.g. ["Lokal", "Diylar"],
   "closing": one line, max 20 words: resume attached, happy to talk.
 
 Rules for "bullets":
+- First read the post and list its 3 main requirements. Then, in CANDIDATE FACTS, pick the employer/project
+  entries whose "Relevant for" tags best match them, and use ONLY those (e.g. payments/fintech JD -> Lokal
+  payments + Diylar; B2B SaaS/AI JD -> Spyne.ai; early-stage/0-to-1 JD -> Melooha/Sahi; growth/P&L/founder's
+  office JD -> Lokal P&L and pricing). Say what Yatharth did and the outcome, in the JD's own words.
 - Each bullet answers a specific requirement or theme in the post/JD. Mirror the JD's own words
   (e.g. fintech, payments, lending, AI, growth, B2B SaaS, marketplace, experimentation, SQL).
 - Lead with the outcome and the numbers, then the how. Crisp and punchy, no filler, no buzzwords.
@@ -82,14 +71,15 @@ Rules for "bullets":
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
 Reply {"skip": true, "reason": "<short reason>"} instead if ANY of these is true:
-  * the role is intern, trainee, fresher, associate or APM level, or is not product management;
-  * the post requires 7+ years of experience, or the role is Director, VP, Head or Principal level
-    (PM, PM-2 / Product Manager II and Senior PM roles needing up to ~6 years are a good fit);
-  * the role is clearly onsite/hybrid outside India and not remote;
+  * the role is not product management or product-adjacent (product intern, APM, associate PM, founder's
+    office, chief of staff, strategy, growth, business/P&L ownership are all fine; pure sales, engineering,
+    design, GIS, finance-only and similar are not);
+  * the post requires 9+ years of experience, or the role is Director, VP, Head or Principal level
+    (PM, PM-2 / Product Manager II, Senior and Lead PM roles are a good fit; remote and outside-India roles are fine);
   * the "product manager" role is pharma / therapy-area brand marketing, credit policy, investment
-    advisory or another domain the candidate has no background in (candidate: consumer tech,
-    marketplaces, monetization, payments, fintech, AI);
-  * the post is a list of many unrelated jobs and no single role is clearly a product manager role."""
+    advisory or another domain with no overlap with the candidate (consumer tech, marketplaces,
+    monetization, payments, fintech, AI);
+  * the post is a list of many unrelated jobs and no single role is clearly a fit."""
 
 USER_PROMPT = """CANDIDATE PROFILE
 Name: {my_name}

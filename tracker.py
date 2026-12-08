@@ -9,7 +9,8 @@ from google.oauth2.service_account import Credentials
 ACTOR = "harvestapi/linkedin-post-search"
 HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
-          "text", "likes", "comments", "shares", "post_url"]
+          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality"]
+POST_URL_COL = HEADER.index("post_url")
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # 10+ digits, optional +country code, spaces/dashes/dots/brackets allowed
@@ -29,22 +30,74 @@ MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
 
 HEAD = 300   # the role/title is almost always in the first lines of a hiring post
-RELEVANT_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I)
+QUALITY_MIN = int(os.getenv("QUALITY_MIN", "45"))   # 0-100; raise for stricter, lower for more posts
+PM_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|\bAPM\b|associate product|product intern"
+                   r"|product (lead|head|analyst)|founder'?s?['\u2019]? office|chief of staff|\bCoS\b"
+                   r"|product (&|and) strategy|business (head|lead)|strategy (lead|manager)", re.I)
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
                        r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)
-JUNIOR_RE = re.compile(r"associate product|\bAPM\b|\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b", re.I)
 NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform"
                       r"|pharma|therapy area|gynecolog|cardio-?diabet|\bderma\b|brand marketing|credit policy", re.I)
 
+# What the saved "good" posts have in common: a real person says "we're hiring / I'm hiring", names ONE
+# specific role + place + experience, and gives ONE clear way to apply. Spam is digests, lists, bots, bait.
+FIRST_PERSON_RE = re.compile(r"\b(we(?:'|\u2019)?re|we are|i(?:'|\u2019)?m|i am|our team is|my team is)\b.{0,40}\b(hiring|looking (for|to)|onboard|adding)"
+                             r"|come (work|build) with (me|us)|join (my|our) team|i(?:'|\u2019)?d love to hear", re.I)
+PLACE_RE = re.compile(r"bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata"
+                      r"|india|remote|hybrid|singapore|dubai|uae|london|\buk\b|europe|apac|usa|\bus\b|canada|berlin", re.I)
+EXP_RE = re.compile(r"\d+\s*(?:[-\u2013]\s*\d+)?\s*\+?\s*(?:yrs?|years?)|\bPM-?2\b|senior|lead|immediate joiner", re.I)
+APPLY_RE = re.compile(r"apply|dm\b|reach out|write to|send (your )?(cv|resume|profile)|mail|email|first comment|google form", re.I)
+DIGEST_RE = re.compile(r"roles i found|openings (i|we) found|jobs? (of|for) the day|follow (me )?(for|to)|every day|daily"
+                       r"|curated|top \d+|\d+ (jobs|roles|openings|startups|companies)|just raised|raised a \$|series [a-d]\b"
+                       r"|repost|share this with|check current openings|before they hit the job boards|\bjobs? (alert|update)", re.I)
+BAIT_RE = re.compile(r"comment (below )?(['\"]?interested|yes|\"?hi)|drop your (cv|resume|email)|dm me for|refer(ral)? (bonus|fee)", re.I)
+BOT_RE = re.compile(r"is looking for a .{3,60} in .{2,40}\n+.*(salary|apply here)", re.I | re.S)
+
+
+def role_type(head):
+    if re.search(r"\bintern(ship)?s?\b|\btrainee\b", head, re.I): return "Intern"
+    if re.search(r"founder'?s?['\u2019]? office|chief of staff|\bCoS\b", head, re.I): return "Founder's Office"
+    if re.search(r"associate product|\bAPM\b", head, re.I): return "APM"
+    if re.search(r"senior|\bsr\.?\b|lead|\bPM-?2\b|principal|group product|\bGPM\b", head, re.I): return "Senior/Lead PM"
+    if re.search(r"product manage|product owner", head, re.I): return "PM"
+    return "Other"
+
+
+def quality(post):
+    """(score 0-100, short reasons). Mirrors what good hiring posts look like."""
+    text = post.get("content") or ""
+    head, n = text[:HEAD], len(text)
+    pts, why = 0, []
+
+    def add(cond, p, label):
+        nonlocal pts
+        if cond:
+            pts += p; why.append(("+" if p > 0 else "") + f"{p} {label}")
+
+    add(FIRST_PERSON_RE.search(text), 20, "first-person hiring")
+    add(PM_RE.search(head), 20, "role in headline")
+    add(PLACE_RE.search(text), 10, "location")
+    add(EXP_RE.search(text), 10, "experience/level")
+    add(APPLY_RE.search(text), 10, "clear apply route")
+    add(EMAIL_RE.search(text), 5, "email")
+    add(200 <= n <= 3000, 10, "substantive")
+    add(n < 120, -25, "too thin")
+    add(len(re.findall(r"#\w+", text)) >= 8, -10, "hashtag-heavy")
+    add(len(URL_RE.findall(text)) >= 4, -20, "many links")
+    add(len(set(EMAIL_RE.findall(text))) > 3, -25, "many emails")
+    add(len(re.findall(r"^\s*(?:\d+[.)]|[\u2460-\u2473]|\U0001D7CF)", text, re.M)) >= 5, -15, "numbered list of roles")
+    add(DIGEST_RE.search(text), -30, "digest/roundup")
+    add(BAIT_RE.search(text), -25, "engagement bait")
+    add(BOT_RE.search(text) and not FIRST_PERSON_RE.search(text), -20, "job-bot template")
+    return max(0, min(100, pts)), "; ".join(why)
+
 
 def keep(post):
-    """Keep real PM hiring posts. Drop job seekers, junior roles, coaching ads and
-    job-board digests (posts that list many links or many emails)."""
+    """Keep quality hiring posts for PM / founder's-office / intern roles, any location (India, remote,
+    abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
     text = post.get("content") or ""
-    head = text[:HEAD]
-    return (bool(RELEVANT_RE.search(head)) and not SEEKER_RE.search(text)
-            and not JUNIOR_RE.search(head) and not NOISE_RE.search(text)
-            and len(URL_RE.findall(text)) < 6 and len(set(EMAIL_RE.findall(text))) <= 5)
+    return (bool(PM_RE.search(text[:HEAD])) and not SEEKER_RE.search(text)
+            and not NOISE_RE.search(text) and quality(post)[0] >= QUALITY_MIN)
 
 
 def load_keywords(path="keywords.txt"):
@@ -74,6 +127,7 @@ def to_row(keyword, p, now):
     # Field names are defensive: verify against a real item on first run.
     text = g(p, "content") or ""
     emails, phones, links = extract_contacts(text)
+    q, why = quality(p)
     reach = ("Email" if emails else "Call/WhatsApp" if phones
              else "Apply link" if links else "DM author on LinkedIn")
     return [now, keyword,
@@ -85,7 +139,7 @@ def to_row(keyword, p, now):
             g(p, "engagement", "likes", default=0),
             g(p, "engagement", "comments", default=0),
             g(p, "engagement", "shares", default=0),
-            g(p, "linkedinUrl")]
+            g(p, "linkedinUrl"), q, role_type(text[:HEAD]), why]
 
 
 def open_sheet():
@@ -95,7 +149,9 @@ def open_sheet():
     ws = gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
     first = ws.row_values(1)
     if first != HEADER:                      # make sure row 1 is always the header
-        if not any(c.strip() for c in first):
+        if first and first == HEADER[:len(first)]:
+            ws.update(range_name="A1", values=[HEADER])   # older header: just add the new columns
+        elif not any(c.strip() for c in first):
             ws.update(range_name="A1", values=[HEADER])   # empty/blank first row
         else:
             ws.insert_row(HEADER, 1)                      # data already there: push it down
@@ -105,7 +161,7 @@ def open_sheet():
 
 def main():
     ws = open_sheet()
-    seen = set(ws.col_values(HEADER.index("post_url") + 1))
+    seen = set(ws.col_values(POST_URL_COL + 1))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     new_rows, seen_text = [], set()
     for kw in load_keywords():
@@ -122,10 +178,11 @@ def main():
                 continue
             seen_text.add(key)
             row = to_row(kw, p, now)
-            url = row[-1]
+            url = row[POST_URL_COL]
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
-        print(f"{kw!r}: {len(posts)} relevant, {added} new")
+        print(f"{kw!r}: {len(posts)} kept, {added} new")
+    new_rows.sort(key=lambda r: -r[HEADER.index("quality")])   # best posts first in the sheet
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
