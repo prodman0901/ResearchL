@@ -27,3 +27,4 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
   `Emailed <date>` -> `Follow-up 1 sent` -> `Follow-up 2 sent (done)`, or `Replied`, `Skipped: <reason>`, `Send failed`.
   Posts with no email start as `To do: apply via link` / `DM author on LinkedIn` / `call/WhatsApp`; edit those by hand (e.g. `Applied`) and the script will not overwrite them.
 - **Daily cost and volume** (`daily_log` tab, one row per run): keywords run, posts fetched, roles kept, new roles added, emails sent, follow-ups, skipped, Apify cost, OpenAI cost (estimated from tokens at gpt-4o-mini prices; set `OPENAI_IN_PER_M` / `OPENAI_OUT_PER_M` if you change model), total in USD and approx INR (`USD_INR`, default 88).
+- **Never applied to:** intern/trainee/fresher/APM roles, engineering roles (engineer, developer, SDE, DevOps, QA, architect, data scientist, full-stack...) and pharma. A post whose headline names a Product Manager role is kept even if it mentions engineers.

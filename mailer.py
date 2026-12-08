@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from email.utils import make_msgid
 from email.message import EmailMessage
 
-from roles import JUNIOR_RE, ROLE_RE
+from roles import ROLE_RE, excluded
 
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
@@ -280,7 +280,7 @@ def send_applications(spreadsheet, new_rows, header):
         for nr in new_rows:
             emails = [e.strip() for e in nr[ix["emails"]].split(",") if e.strip()]
             if not emails or len(emails) > MAX_EMAILS_PER_POST or not PM_HEAD.search(nr[ix["text"]][:300]) \
-                    or JUNIOR_RE.search(nr[ix["text"]][:300]):
+                    or excluded(nr[ix["text"]]):
                 continue                      # digest posts / PM not in the headline: never emailed
             cands = [e for e in emails if not SKIP.search(e)]
             if not cands or stats["first"] >= MAX_PER_RUN: continue

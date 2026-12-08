@@ -33,3 +33,18 @@ def role_type(head):
             and re.search(r"product", h, re.I): return "Senior/Lead PM"
     if re.search(r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner", h, re.I): return "PM"
     return "Other"
+
+
+# Engineering / technical-IC roles: never applied to. Checked on the title zone (first 150 chars) so a PM post
+# that merely says "work with engineers" is fine; a headline that names a PM role overrides it.
+ENG_RE = re.compile(r"engineer|developer|\bSDE\b|programmer|dev ?ops|\bSRE\b|\bQA\b|\btester\b|architect"
+                    r"|data scientist|ml scientist|research scientist|full[- ]?stack|back-?end|front-?end", re.I)
+PRODUCT_TITLE_RE = re.compile(r"product manage|product owner|\bPM-?2\b|product (lead|head)", re.I)
+
+
+def excluded(text):
+    """True for junior roles (intern/APM/trainee) and engineering roles."""
+    if JUNIOR_RE.search(text[:300]):
+        return True
+    t = text[:150]
+    return bool(ENG_RE.search(t) and not PRODUCT_TITLE_RE.search(t))

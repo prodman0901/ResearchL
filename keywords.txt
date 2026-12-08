@@ -32,3 +32,9 @@
 "hiring" "AI" "product" lead India
 "hiring" "MD office"
 "hiring" "office of the CEO"
+# --- "looking for" phrasing (same roles) ---
+"we are looking for" "product manager" India
+"looking for" "senior product manager" India
+"looking to hire" "product manager"
+"looking for" "product manager" remote
+"looking for" "founder's office"
