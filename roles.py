@@ -11,15 +11,15 @@ PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|
 
 ROLE_RE = re.compile(
     r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b"
-    r"|product (lead|head|analyst|strateg|ops|operations)"
+    r"|product (lead|head|strateg|ops|operations)"
     r"|founder.?s.? office|chief of staff|\bCoS\b|\bstrateg|corporate development|\bcorp ?dev\b"
     r"|digital transformation|digital (head|lead|manager|strategy|product)|transformation (lead|head|manager)"
     r"|\bAI\b.{0,25}\b(lead|head|manager|strateg|transformation|product|program|specialist|consultant)"
     r"|(lead|head|manager|strateg|program)\b.{0,25}\bAI\b|\bGen ?AI\b.{0,25}\b(lead|manager|product|strateg)"
     r"|\bMD.?s? office|managing director.?s? office|office of the (MD|CEO|CTO|managing director)|\bCEO.?s? office"
-    r"|\bBizOps\b|business (operations|analyst)"
+    r"|\bBizOps\b|business operations"
     r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
-    r"|invest(ment|or relations)|venture|private equity|\bVC\b|equity research|\banalyst\b|program(me)? manager"
+    r"|invest(ment|or relations)|venture|private equity|\bVC\b|equity research|program(me)? manager"
     r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager", re.I)
 
 
@@ -48,11 +48,11 @@ PRODUCT_TITLE_RE = re.compile(r"product manage|product owner|\bPM-?2\b|product (
 # Sales-type roles: never applied to (title zone only, a PM headline overrides).
 SALES_RE = re.compile(r"\bsales\b|\bselling\b|account (executive|manager|director|owner)|business development|\bBD\b"
                       r"|\bBDM\b|\bBDR\b|\bSDR\b|relationship manager|channel (partner|sales|head|manager)|territory"
-                      r"|inside sales|field sales|tele-?sales|enterprise sales|\bpre-?sales\b|customer success|\bpartnerships?\b|\balliances?\b", re.I)
+                      r"|inside sales|field sales|tele-?sales|enterprise sales|\bpre-?sales\b|customer success|\bpartnerships?\b|\balliances?\b|\banalysts?\b", re.I)
 
 
 def excluded(text):
-    """True for junior roles (intern/APM/trainee), engineering roles and sales roles."""
+    """True for junior roles (intern/APM/trainee), engineering, sales and analyst roles."""
     if JUNIOR_RE.search(text[:300]):
         return True
     t = text[:150]

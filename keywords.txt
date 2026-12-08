@@ -20,7 +20,7 @@
 "hiring" "founder's office"
 # --- Adjacent roles: strategy, partnerships, consulting, investment ---
 "hiring" "strategy" manager India
-"hiring" "investment" "analyst" India
+"hiring" "investment" "manager" India
 "hiring" "consultant" "strategy" India
 "hiring" "growth" "product" startup India
 # --- AI, digital transformation, MD/CEO office ---
