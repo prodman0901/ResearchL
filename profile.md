@@ -10,7 +10,7 @@ SKILLS: P&L ownership, roadmap, GTM, pricing, monetization, payments, funnel/CRO
 ## LOKAL - Product Manager PM-2 (May 2025-present)
 Relevant for: consumer marketplace, P&L / business ownership, monetization, pricing, payments, growth, retention, experimentation, AI/LLM products, 0-to-1, founder's office style ownership
 - Owns P&L, roadmap, prioritization, growth of a 0-to-1 marketplace.
-- Revenue up ~20x in 12 months to Rs 5.4 Cr/month; revenue per user 6x.
+- Revenue up ~20x in 12 months to Rs 70 Cr ARR; revenue per user 6x. (Always quote it as Rs 70 Cr ARR, never as a monthly figure.)
 - Monetization: launched in-call recharge; net talktime per user 5 to 14 min; share of revenue through in-call 29% to 39%.
 - Built Lokal's in-house payment orchestration product, used by multiple Lokal apps. (payments, fintech, platform)
 - Pricing: dynamic pricing (+10% margin), V2 tiers (+10% net CPM), time-based packages (coins spent per user 211 to 394), LTV-cohort offers (+33% ARPU), GST A/B test (+18% new-user ARPU).
@@ -39,6 +39,9 @@ Relevant for: AI, fintech/BFSI, voice, edtech, data platforms
 - Anaflux AI ETL: 90% less manual mapping, 70% lower processing cost. (data platforms, AI)
 - Diylar AI BFSI voice agent for sales, support and loan processing; built for 1.5L+ loans/day, pilots across APAC and EMEA. (banking, lending, fintech, voice AI)
 - Sahi English: voice AI and avatar-based 1:1 English learning for Tier 2/3 users; reached product-market fit. (edtech, consumer AI)
+- Patent filed for a multimodal biometric system. (biometrics, identity, security, KYC, deep tech)
+- Know Your Companion (KYC app): app to identify and discover people around you and connect; 1000+ users in the first 2 weeks after launch. (consumer social, 0-to-1, growth, launch)
+- Scan2Fit: health and fitness app; built the MVP bringing all health tracking into one place. (health, fitness, consumer app, MVP, 0-to-1)
 
 ## MORE EXPERIENCE (Yatharth to share; add each employer/project here in the same shape)
 # Example:

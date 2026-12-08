@@ -19,7 +19,7 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 - **Quality score** (`tracker.py`, `quality()`): each post gets 0-100 and only posts >= `QUALITY_MIN` (default 45) reach the sheet, best first.
   Points for first-person hiring ("we're hiring", "I'm hiring"), role in the headline, location, experience/level, a clear apply route.
   Penalties for digests/roundups, many links or emails, numbered job lists, engagement bait, job-bot templates, very thin posts.
-  The `quality`, `role_type` (PM, Senior/Lead PM, APM, Intern, Founder's Office) and `why_quality` columns show the reasoning.
+  The `quality`, `role_type` (PM, Senior/Lead PM, Strategy, Partnerships/BD, Consulting, Investment, Founder's Office) and `why_quality` columns show the reasoning.
   Set repo variable `QUALITY_MIN` to tune (higher = stricter).
 - **Experience bank** (`profile.md`): every employer/project with "Relevant for" tags. For each post the email writer picks the matching entries
   and tailors the "Why me" bullets. Add new roles there; only numbers present in that file can appear in an email.

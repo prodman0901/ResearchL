@@ -1,4 +1,4 @@
-# Quality hiring posts for PM / founder's-office / intern roles: India, remote and abroad.
+# Quality hiring posts for product, strategy, founder's-office, partnerships, consulting, investment roles (no intern/APM).
 # Queries mimic how real hiring managers write ("we're hiring", "I'm hiring", "DM me", "send your resume").
 # Keep queries SHORT: quoted phrases + a place. Long AND/OR/NOT queries return 0 results.
 # Noise is removed in code: tracker.py quality() score (QUALITY_MIN), mailer.py skip rules.
@@ -19,13 +19,11 @@
 "hiring" "senior product manager" remote
 "hiring" "product manager" Singapore
 "hiring" "product manager" Dubai
-# --- Founder's office / early stage / intern ---
+# --- Founder's office / early stage ---
 "hiring" "founder's office"
 "hiring" "chief of staff" startup India
-"hiring" "product intern"
-"hiring" "associate product manager" India
 # --- Adjacent roles: strategy, partnerships, consulting, investment ---
-"hiring" "strategy" "associate" India
+"hiring" "strategy" manager India
 "hiring" "business development" "partnerships" India
 "hiring" "investment" "analyst" India
 "hiring" "consultant" "strategy" India

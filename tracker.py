@@ -3,7 +3,7 @@ import json, os, re, sys
 from datetime import datetime, timezone
 
 import gspread
-from roles import ROLE_RE, role_type
+from roles import JUNIOR_RE, ROLE_RE, role_type
 from apify_client import ApifyClient
 from google.oauth2.service_account import Credentials
 
@@ -86,7 +86,7 @@ def keep(post):
     """Keep quality hiring posts for product, strategy, founder's-office, partnerships, consulting and
     investment roles, any location (India, remote, abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
     text = post.get("content") or ""
-    return (bool(PM_RE.search(text[:HEAD])) and not SEEKER_RE.search(text)
+    return (bool(PM_RE.search(text[:HEAD])) and not JUNIOR_RE.search(text[:HEAD]) and not SEEKER_RE.search(text)
             and not NOISE_RE.search(text) and quality(post)[0] >= QUALITY_MIN)
 
 
