@@ -1,0 +1,12 @@
+Subject: Application for {role} - {my_name}
+
+Hi {first_name},
+
+I saw your LinkedIn post about the {role} opening and wanted to apply directly. I have {experience_line}
+
+My resume is attached. I'd be glad to share more or jump on a quick call whenever suits you.
+
+Thanks,
+{my_name}
+{my_phone}
+{my_linkedin}

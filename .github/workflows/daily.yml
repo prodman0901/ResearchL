@@ -1,0 +1,30 @@
+name: daily-linkedin-tracker
+on:
+  schedule: [{cron: "30 2 * * *"}]   # 02:30 UTC = 08:00 IST daily
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python tracker.py
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          ENABLE_MAILER: "true"
+          DRY_RUN: "true"            # change to "false" ONLY after you've checked the sent_log tab
+          MAX_EMAILS_PER_RUN: "15"
+          MAX_FOLLOWUPS_PER_RUN: "30"
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          MY_NAME: ${{ vars.MY_NAME }}
+          TARGET_ROLE: ${{ vars.TARGET_ROLE }}
+          EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
+          MY_PHONE: ${{ vars.MY_PHONE }}
+          MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
