@@ -8,6 +8,8 @@ from roles import JUNIOR_RE, ROLE_RE
 
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
+STATS = {"first": 0, "f1": 0, "f2": 0, "skipped": 0}   # read by tracker.log_run
+OPENAI = {"usd": 0.0}                                  # running OpenAI cost this run (gpt-4o-mini prices by default)
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = ROLE_RE
 PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm", re.I)
@@ -111,6 +113,10 @@ def ai_write(first, post_text, prof):
         messages=[{"role": "system", "content": SYSTEM_PROMPT},
                   {"role": "user", "content": USER_PROMPT.format(
                       first_name=first, post_text=post_text[:3000], facts=CANDIDATE_FACTS.strip(), **prof)}])
+    u = getattr(r, "usage", None)
+    if u:
+        OPENAI["usd"] += (u.prompt_tokens * float(os.getenv("OPENAI_IN_PER_M", "0.15"))
+                          + u.completion_tokens * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
     return json.loads(r.choices[0].message.content)
 
 
@@ -285,7 +291,7 @@ def send_applications(spreadsheet, new_rows, header):
                 write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to)
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
-                rec.update(status="skipped (not a fit)", body=w[1])
+                rec.update(status="skipped (not a fit)", body=w[1]); STATS["skipped"] += 1
             else:
                 msg = compose(to, w[0], w[1], resume)
                 res = deliver(msg)
@@ -297,5 +303,6 @@ def send_applications(spreadsheet, new_rows, header):
         if server: server.quit()
     log.clear()
     log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+    STATS.update(first=stats["first"], f1=stats["f1"], f2=stats["f2"])
     print(f"Mailer ({'DRY RUN' if DRY_RUN else 'LIVE'}): {stats['first']} first, {stats['f1']} follow-up 1, {stats['f2']} follow-up 2")
     return rows

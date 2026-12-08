@@ -27,6 +27,7 @@ def extract_contacts(text):
     links = sorted({u.rstrip(".,") for u in URL_RE.findall(text)
                     if "linkedin.com/posts" not in u and "linkedin.com/feed" not in u})
     return emails, phones, links
+RUN = {"apify_usd": 0.0, "fetched": 0, "kept": 0, "keywords": 0}   # filled during the run, logged at the end
 POSTED_LIMIT = os.getenv("POSTED_LIMIT", "24h")   # use "week" for the first backfill
 MAX_POSTS = int(os.getenv("MAX_POSTS", "30"))     # per keyword, caps cost
 
@@ -111,6 +112,10 @@ def fetch(keyword):
         "postedLimit": POSTED_LIMIT, "sortBy": "date",
     })
     ds = getattr(run, "default_dataset_id", None) or run["defaultDatasetId"]  # client >=2 returns an object
+    usd = getattr(run, "usage_total_usd", None)
+    if usd is None and isinstance(run, dict):
+        usd = run.get("usageTotalUsd")
+    RUN["apify_usd"] += float(usd or 0)
     return list(client.dataset(ds).iterate_items())
 
 
@@ -168,6 +173,35 @@ def sync_status(ws, log_rows):
     print(f"Status updated on {len(data)} rows")
 
 
+DAILY_HEADER = ["run_at_utc", "keywords", "posts_fetched", "roles_kept", "new_roles_added", "emails_sent",
+                "followups_sent", "skipped", "apify_usd", "openai_usd", "total_usd", "total_inr_approx"]
+
+
+def log_run(spreadsheet, new_roles):
+    """One row per run in the 'daily_log' tab: how many roles, what it cost."""
+    try:
+        try:
+            tab = spreadsheet.worksheet("daily_log")
+        except Exception:
+            tab = spreadsheet.add_worksheet("daily_log", 1000, len(DAILY_HEADER))
+            tab.update(range_name="A1", values=[DAILY_HEADER]); tab.freeze(rows=1)
+        try:
+            import mailer
+            ms, ai_usd = mailer.STATS, mailer.OPENAI["usd"]
+        except Exception:
+            ms, ai_usd = {}, 0.0
+        total = RUN["apify_usd"] + ai_usd
+        inr = float(os.getenv("USD_INR", "88"))
+        tab.append_row([datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), RUN["keywords"], RUN["fetched"],
+                        RUN["kept"], new_roles, ms.get("first", 0), ms.get("f1", 0) + ms.get("f2", 0),
+                        ms.get("skipped", 0), round(RUN["apify_usd"], 3), round(ai_usd, 4), round(total, 3),
+                        round(total * inr, 1)], value_input_option="RAW")
+        print(f"Run cost: Apify ${RUN['apify_usd']:.3f} + OpenAI ${ai_usd:.4f} = ${total:.3f}; "
+              f"{RUN['kept']} roles kept, {new_roles} new")
+    except Exception as e:
+        print(f"[warn] could not write daily_log: {e}", file=sys.stderr)
+
+
 def main():
     ws = open_sheet()
     seen = set(ws.col_values(POST_URL_COL + 1))
@@ -180,7 +214,9 @@ def main():
             print(f"[warn] {kw!r} failed: {e}", file=sys.stderr)
             continue
         added = 0
+        RUN["keywords"] += 1; RUN["fetched"] += len(posts)
         posts = [p for p in posts if keep(p)]
+        RUN["kept"] += len(posts)
         for p in posts:
             key = re.sub(r"\W+", "", (p.get("content") or "").lower())[:150]
             if key in seen_text:             # same text re-posted by someone else
@@ -198,6 +234,7 @@ def main():
         from mailer import send_applications
         rows = send_applications(ws.spreadsheet, new_rows, HEADER)
         sync_status(ws, rows)
+    log_run(ws.spreadsheet, len(new_rows))
     print(f"Appended {len(new_rows)} rows")
 
 
