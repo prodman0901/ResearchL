@@ -8,6 +8,7 @@ DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b|product intern|associate product|\bAPM\b|founder.?s.? office|chief of staff", re.I)
+PHARMA = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\\bderma\\b|b\\.?pharm", re.I)
 SKIP = re.compile(r"(no-?reply|donotreply|support@|info@|privacy@|abuse@|unsubscribe)", re.I)
 MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "30"))
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
@@ -70,15 +71,9 @@ Rules for "bullets":
   domains or years. If the JD asks for something no fact supports, simply do not mention it.
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
-Apply to ANY product management or product-related role (PM, senior/lead/director PM, APM, product intern,
-product owner, founder's office, chief of staff, strategy/growth/business roles near product), in any domain
-(lending, BFSI, credit cards, ecommerce, SaaS, AI, etc.), any seniority, any location (India, remote or abroad).
-Missing requirements are NOT a reason to skip: lead with the closest facts (payments, fintech, Diylar BFSI/loans,
-marketplace, AI) and never claim experience that is not in CANDIDATE FACTS.
-Reply {"skip": true, "reason": "<short reason>"} ONLY if:
-  * the role is pharma / therapy-area / medical brand marketing, or
-  * the role is not product management or product-related at all (pure sales, engineering, design, GIS, etc.),
-    or the post is a list of many unrelated jobs and no single role is a product role."""
+The post has already been judged relevant by code. Never refuse and never return a skip: always write the
+email. Missing requirements are not a reason to hold back: lead with the closest facts (payments, fintech, Diylar
+BFSI/loans, marketplace, AI) and never claim experience that is not in CANDIDATE FACTS."""
 
 USER_PROMPT = """CANDIDATE PROFILE
 Name: {my_name}
@@ -169,13 +164,11 @@ def greeting_name(author, to):
 
 
 def write_first(author, template, prof, post_text, to=""):
-    """(subject, body), or ("SKIP", reason) if the model says skip."""
+    """(subject, body). GPT only writes the text; relevance is decided in code."""
     first = greeting_name(author, to)
     if os.getenv("OPENAI_API_KEY"):
         try:
             d = ai_write(first, post_text, prof)
-            if d.get("skip"):
-                return ("SKIP", str(d.get("reason", "model skipped"))[:200])
             return render(first, d, prof)
         except Exception as e:
             print(f"[warn] OpenAI failed, using template: {e}")
@@ -269,7 +262,8 @@ def send_applications(spreadsheet, new_rows, header):
             to = cands[0]                     # one email per post, to the first address only
             if to.lower() in known: continue
             known.add(to.lower())
-            w = write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to)
+            w = ("SKIP", "pharma role") if PHARMA.search(nr[ix["text"]]) else \
+                write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to)
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
                 rec.update(status="skipped (not a fit)", body=w[1])
