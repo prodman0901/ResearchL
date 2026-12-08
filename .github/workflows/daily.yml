@@ -16,7 +16,7 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           ENABLE_MAILER: "true"
-          DRY_RUN: "true"            # change to "false" ONLY after you've checked the sent_log tab
+          DRY_RUN: "false"           # live: emails with resume.pdf attached go out automatically. Set "true" to only draft.
           MAX_EMAILS_PER_RUN: "15"
           MAX_FOLLOWUPS_PER_RUN: "30"
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

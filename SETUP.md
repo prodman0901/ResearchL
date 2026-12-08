@@ -12,8 +12,8 @@ APIFY_TOKEN, GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT_JSON,
 OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 
 ## Order
-1. Run with DRY_RUN="true" (default) for a few days; review the sent_log tab (body column).
-2. Set DRY_RUN to "false" in .github/workflows/daily.yml.
+1. Emails now send automatically with resume.pdf attached (DRY_RUN="false" in .github/workflows/daily.yml). Review the sent_log tab afterwards.
+2. To pause sending and only draft, set DRY_RUN to "true".
 
 ## Quality filter and your experience bank
 - **Quality score** (`tracker.py`, `quality()`): each post gets 0-100 and only posts >= `QUALITY_MIN` (default 45) reach the sheet, best first.

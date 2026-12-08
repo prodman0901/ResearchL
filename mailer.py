@@ -1,4 +1,4 @@
-"""Emails my resume to addresses found in job posts. Safe by default (DRY_RUN)."""
+"""Emails my resume to addresses found in job posts. Sends automatically; set DRY_RUN=true to only draft."""
 import imaplib, json, mimetypes, os, re, smtplib, ssl
 from datetime import datetime, timezone
 from email.utils import make_msgid
@@ -6,7 +6,7 @@ from email.message import EmailMessage
 
 from roles import JUNIOR_RE, ROLE_RE
 
-DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"
+DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "15"))
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = ROLE_RE
