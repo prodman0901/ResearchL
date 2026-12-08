@@ -1,10 +1,15 @@
-Subject: Application for {role} - {my_name}
+Subject: Application for {role} | {my_name}
 
 Hi {first_name},
 
-I saw your LinkedIn post about the {role} opening and wanted to apply directly. I have {experience_line}
+I saw your LinkedIn post about the {role} opening and would like to apply.
 
-My resume is attached. I'd be glad to share more or jump on a quick call whenever suits you.
+Why I'm a strong fit:
+• Owned P&L and roadmap of a 0-to-1 marketplace at Lokal: revenue up ~20x in 12 months to Rs 5.4 Cr/month.
+• Built monetization and payments products (in-call recharge, in-house payment orchestration): in-call share of revenue 29% to 39%.
+• Ran 23+ A/B tests (22 positive) and shipped LLM/RAG products that lifted talktime per consult by 20%.
+
+My resume is attached. Happy to talk whenever suits you.
 
 Thanks,
 {my_name}
