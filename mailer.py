@@ -86,6 +86,9 @@ Reply {"skip": true, "reason": "<short reason>"} instead if ANY of these is true
   * the post requires 7+ years of experience, or the role is Director, VP, Head or Principal level
     (PM, PM-2 / Product Manager II and Senior PM roles needing up to ~6 years are a good fit);
   * the role is clearly onsite/hybrid outside India and not remote;
+  * the "product manager" role is pharma / therapy-area brand marketing, credit policy, investment
+    advisory or another domain the candidate has no background in (candidate: consumer tech,
+    marketplaces, monetization, payments, fintech, AI);
   * the post is a list of many unrelated jobs and no single role is clearly a product manager role."""
 
 USER_PROMPT = """CANDIDATE PROFILE

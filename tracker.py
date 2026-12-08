@@ -33,7 +33,8 @@ RELEVANT_RE = re.compile(r"product manage|product owner|\bPM-?2\b|\bGPM\b", re.I
 SEEKER_RE = re.compile(r"open ?to ?work|looking for (a |my )?(new |next )?(role|job|opportunit)|hire me"
                        r"|if you(?:'re| are) hiring|open to opportunities|my portfolio", re.I)
 JUNIOR_RE = re.compile(r"associate product|\bAPM\b|\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b", re.I)
-NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform", re.I)
+NOISE_RE = re.compile(r"bootcamp|career coach|webinar|career mapping|job discovery platform"
+                      r"|pharma|therapy area|gynecolog|cardio-?diabet|\bderma\b|brand marketing|credit policy", re.I)
 
 
 def keep(post):
