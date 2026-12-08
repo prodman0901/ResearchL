@@ -27,3 +27,8 @@
 "hiring" "investment" "analyst" India
 "hiring" "consultant" "strategy" India
 "hiring" "growth" "product" startup India
+# --- AI, digital transformation, MD/CEO office ---
+"hiring" "digital transformation" India
+"hiring" "AI" "product" lead India
+"hiring" "MD office"
+"hiring" "office of the CEO"
