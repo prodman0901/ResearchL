@@ -19,7 +19,7 @@ jobs:
           DRY_RUN: "false"
           HOURLY_MAX: "8"            # emails per hour
           DAILY_MAX_TOTAL: "100"     # first emails + follow-ups in any 24 h (Gmail's own limit is ~500)
-          RAMP_START: "30"           # warm-up: day-1 cap, +10 per day until DAILY_MAX_TOTAL
+          RAMP_START: "50"           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
           RAMP_STEP: "10"
           MAX_PER_DOMAIN_24H: "2"    # max emails to one company's domain per 24 h
           SEND_WINDOW_IST: "0-24"    # e.g. "8-21" to send only during office hours

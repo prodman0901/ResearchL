@@ -21,7 +21,7 @@ MAX_FOLLOWUPS = int(os.getenv("MAX_FOLLOWUPS_PER_RUN", "100"))
 QUEUE = os.getenv("MAIL_MODE", "queue").lower() != "now"
 HOURLY_MAX = int(os.getenv("HOURLY_MAX", "8"))               # emails per hourly run
 DAILY_MAX_TOTAL = int(os.getenv("DAILY_MAX_TOTAL", "100"))   # first emails + follow-ups in any 24 h
-RAMP_START = int(os.getenv("RAMP_START", "30"))              # day-1 cap; grows by RAMP_STEP per day (warm-up)
+RAMP_START = int(os.getenv("RAMP_START", "50"))              # day-1 cap; grows by RAMP_STEP per day (warm-up)
 RAMP_STEP = int(os.getenv("RAMP_STEP", "10"))
 MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))   # never hit one company's inbox more than this
 SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST", "0-24")       # e.g. "8-21" to send only in office hours (IST)
