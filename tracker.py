@@ -84,8 +84,13 @@ def open_sheet():
     creds = Credentials.from_service_account_info(
         info, scopes=["https://www.googleapis.com/auth/spreadsheets"])
     ws = gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
-    if not ws.get_all_values():
-        ws.append_row(HEADER)
+    first = ws.row_values(1)
+    if first != HEADER:                      # make sure row 1 is always the header
+        if not any(c.strip() for c in first):
+            ws.update(range_name="A1", values=[HEADER])   # empty/blank first row
+        else:
+            ws.insert_row(HEADER, 1)                      # data already there: push it down
+        ws.freeze(rows=1)
     return ws
 
 
