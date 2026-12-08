@@ -23,3 +23,6 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
   Set repo variable `QUALITY_MIN` to tune (higher = stricter).
 - **Experience bank** (`profile.md`): every employer/project with "Relevant for" tags. For each post the email writer picks the matching entries
   and tailors the "Why me" bullets. Add new roles there; only numbers present in that file can appear in an email.
+- **Status column** (last column of the main sheet): every post shows where it stands. Emailed posts update automatically every run:
+  `Emailed <date>` -> `Follow-up 1 sent` -> `Follow-up 2 sent (done)`, or `Replied`, `Skipped: <reason>`, `Send failed`.
+  Posts with no email start as `To do: apply via link` / `DM author on LinkedIn` / `call/WhatsApp`; edit those by hand (e.g. `Applied`) and the script will not overwrite them.

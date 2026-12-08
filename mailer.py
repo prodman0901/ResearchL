@@ -179,6 +179,21 @@ def write_first(author, template, prof, post_text, to=""):
     return subject.removeprefix("Subject:").strip(), body.strip()
 
 
+def status_text(r):
+    """Human-readable status for the main tracker sheet, from a sent_log row."""
+    s, d = r.get("status", ""), (r.get("first_sent") or "")[:10]
+    if s == "replied": return "Replied"
+    if s == "stopped": return "Stopped (manual)"
+    if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
+    if s.endswith("followup2 sent"): return "Follow-up 2 sent (done)"
+    if s.endswith("followup1 sent"): return "Follow-up 1 sent"
+    if s == "sent": return f"Emailed {d}"
+    if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
+    if s.startswith("skipped"): return "Skipped: " + (r.get("body") or "not a fit")[:60]
+    if s.startswith("failed"): return "Send failed: " + s[7:60]
+    return s
+
+
 def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
 
@@ -283,3 +298,4 @@ def send_applications(spreadsheet, new_rows, header):
     log.clear()
     log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
     print(f"Mailer ({'DRY RUN' if DRY_RUN else 'LIVE'}): {stats['first']} first, {stats['f1']} follow-up 1, {stats['f2']} follow-up 2")
+    return rows

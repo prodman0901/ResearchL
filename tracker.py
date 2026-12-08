@@ -10,8 +10,9 @@ from google.oauth2.service_account import Credentials
 ACTOR = "harvestapi/linkedin-post-search"
 HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
-          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality"]
+          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status"]
 POST_URL_COL = HEADER.index("post_url")
+STATUS_COL = HEADER.index("status")
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # 10+ digits, optional +country code, spaces/dashes/dots/brackets allowed
@@ -129,7 +130,9 @@ def to_row(keyword, p, now):
             g(p, "engagement", "likes", default=0),
             g(p, "engagement", "comments", default=0),
             g(p, "engagement", "shares", default=0),
-            g(p, "linkedinUrl"), q, role_type(text[:HEAD]), why]
+            g(p, "linkedinUrl"), q, role_type(text[:HEAD]), why,
+            "Queued: email" if 0 < len(emails) <= 3 else "To do: manual (many emails)" if emails else "To do: call/WhatsApp" if phones
+            else "To do: apply via link" if links else "To do: DM author on LinkedIn"]
 
 
 def open_sheet():
@@ -147,6 +150,22 @@ def open_sheet():
             ws.insert_row(HEADER, 1)                      # data already there: push it down
         ws.freeze(rows=1)
     return ws
+
+
+def sync_status(ws, log_rows):
+    """Write each emailed post's status (Emailed / Follow-up / Replied / Skipped...) into the status column.
+    Posts without an email keep their 'To do' status, which you can edit by hand (e.g. 'Applied')."""
+    from mailer import status_text
+    from gspread.utils import rowcol_to_a1
+    by_url = {r["post_url"]: status_text(r) for r in log_rows if r.get("post_url")}
+    urls = ws.col_values(POST_URL_COL + 1)
+    cur = ws.col_values(STATUS_COL + 1)
+    cur += [""] * (len(urls) - len(cur))
+    data = [{"range": rowcol_to_a1(i + 1, STATUS_COL + 1), "values": [[by_url[u]]]}
+            for i, u in enumerate(urls) if i and u in by_url and cur[i] != by_url[u]]
+    if data:
+        ws.batch_update(data, value_input_option="RAW")
+    print(f"Status updated on {len(data)} rows")
 
 
 def main():
@@ -177,7 +196,8 @@ def main():
         ws.append_rows(new_rows, value_input_option="RAW")
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
         from mailer import send_applications
-        send_applications(ws.spreadsheet, new_rows, HEADER)
+        rows = send_applications(ws.spreadsheet, new_rows, HEADER)
+        sync_status(ws, rows)
     print(f"Appended {len(new_rows)} rows")
 
 
