@@ -70,6 +70,10 @@ Rules for "bullets":
   domains or years. If the JD asks for something no fact supports, simply do not mention it.
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
+Do NOT skip just because the domain differs (lending, BFSI, ecommerce, AI commerce, SaaS, etc.) or because some
+requirements are missing: if it is a real PM role within ~2 years of the candidate's experience, apply, lead with
+the closest facts (payments, fintech, Diylar BFSI/loans, marketplace, AI) and never claim experience that is not in
+CANDIDATE FACTS. Skip ONLY for the reasons below.
 Reply {"skip": true, "reason": "<short reason>"} instead if ANY of these is true:
   * the role is not product management or product-adjacent (product intern, APM, associate PM, founder's
     office, chief of staff, strategy, growth, business/P&L ownership are all fine; pure sales, engineering,
@@ -79,6 +83,8 @@ Reply {"skip": true, "reason": "<short reason>"} instead if ANY of these is true
   * the "product manager" role is pharma / therapy-area brand marketing, credit policy, investment
     advisory or another domain with no overlap with the candidate (consumer tech, marketplaces,
     monetization, payments, fintech, AI);
+  * the post says applications without a specific background "will not be considered" and the candidate
+    clearly lacks it (e.g. credit-card PM, secured-lending credit policy);
   * the post is a list of many unrelated jobs and no single role is clearly a fit."""
 
 USER_PROMPT = """CANDIDATE PROFILE
@@ -156,9 +162,22 @@ def compose(to, subject, body, resume=None, reply_to_id=None):
     return msg
 
 
-def write_first(author, template, prof, post_text):
+def greeting_name(author, to):
+    """First name for 'Hi X': the author, unless the address clearly belongs to someone else
+    (e.g. a recruiter posts and says 'reach out to vibhor.gupta@glance.com')."""
+    a = (author or "").split()[0].title() if author else ""
+    local = re.split(r"[^a-z]", to.split("@")[0].lower())
+    if a and a.lower() in local:
+        return a
+    cand = local[0] if "." in to.split("@")[0] and local and len(local[0]) >= 3 and local[0] not in {"hr", "careers", "jobs", "talent", "recruitment", "hiring"} else ""
+    if cand and not (a and to.split("@")[0].lower().startswith(a.lower()[:3])):
+        return cand.title()
+    return a or "there"
+
+
+def write_first(author, template, prof, post_text, to=""):
     """(subject, body), or ("SKIP", reason) if the model says skip."""
-    first = (author or "").split()[0].title() if author else "there"
+    first = greeting_name(author, to)
     if os.getenv("OPENAI_API_KEY"):
         try:
             d = ai_write(first, post_text, prof)
@@ -232,7 +251,7 @@ def send_applications(spreadsheet, new_rows, header):
             if r["status"] == FIRST and age >= FOLLOWUP1_DAYS: kind, text, key = "f1", FOLLOWUP_1, F1
             elif r["status"] == F1 and age >= FOLLOWUP2_DAYS: kind, text, key = "f2", FOLLOWUP_2, F2
             if not kind: continue
-            first = (r["author"] or "").split()[0].title() if r["author"] else "there"
+            first = greeting_name(r["author"], r["to"])
             msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
                           text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None)
             res = deliver(msg)
@@ -257,7 +276,7 @@ def send_applications(spreadsheet, new_rows, header):
             to = cands[0]                     # one email per post, to the first address only
             if to.lower() in known: continue
             known.add(to.lower())
-            w = write_first(nr[ix["author"]], template, prof, nr[ix["text"]])
+            w = write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to)
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
                 rec.update(status="skipped (not a fit)", body=w[1])
