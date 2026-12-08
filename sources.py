@@ -408,7 +408,7 @@ def keep_job(j, any_location=False):
     head = f"{title} {j['company']}"
     if not title or not ROLE_RE.search(title) or excluded(title):
         return False
-    if blocked_company(j["company"], title, j["url"], j["apply_url"], j["company_url"]):
+    if blocked_company(j["company"], title, j["url"], j["apply_url"], j["company_url"], j["desc"][:300]):
         return False
     if NONROLE_RE.search(title) and not STRICT_PM_RE.search(title):
         return False

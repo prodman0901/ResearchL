@@ -63,7 +63,9 @@ def excluded(text):
 # (a regex, e.g. "acme|globex").
 import os
 _extra = os.getenv("EXCLUDE_COMPANIES", "").strip()
-BLOCKED_RE = re.compile(r"\blokal\b|getlokalapp|\bspyne\b|spyne\.ai|\bmelooha\b" + (f"|{_extra}" if _extra else ""), re.I)
+# ...and astrology / astro startups (Lokal's own space): astro*, horoscope, kundli, jyotish, tarot, numerology, vastu.
+BLOCKED_RE = re.compile(r"\blokal\b|getlokalapp|\bspyne\b|spyne\.ai|\bmelooha\b"
+                        r"|\bastro(?!nom)\w*|horoscope|kundli|jyotish|\btarot\b|numerolog|\bvastu\b" + (f"|{_extra}" if _extra else ""), re.I)
 
 
 def blocked_company(*parts):
