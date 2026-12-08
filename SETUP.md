@@ -50,3 +50,7 @@ OPENAI_API_KEY, SMTP_USER (Gmail address to send from), SMTP_APP_PASSWORD
 - **Company career pages** are free (public Greenhouse/Lever/Ashby JSON and plain HTML).
 - **Still paid:** the LinkedIn *post* search (no free library for it): 23 searches x 20 posts.
 - **Probe:** run the manual `probe-sources` workflow to see which free sources work from GitHub's servers and which `companies.txt` boards exist. It costs nothing and touches no sheet.
+
+## Official sources and automatic company discovery
+- **Official public APIs:** Greenhouse / Lever / Ashby job boards, Hacker News "Who is hiring" (Algolia API), Remotive and RemoteOK feeds; plus Adzuna (India) and Jooble if you add free keys as repo secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_KEY` (optional; skipped when missing). LinkedIn, Indeed and Naukri have no public job-search API, so those use the free python-jobspy library.
+- **You don't pick companies.** `seed_companies.txt` holds ~140 company names; each daily run also takes every company seen in that day's jobs. The code finds each one's official Greenhouse/Lever/Ashby board and remembers it in the `boards` tab. Then it checks all known boards for matching roles. Add/delete names in `seed_companies.txt` any time.

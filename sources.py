@@ -290,8 +290,7 @@ def jooble(title):
 
 
 # ---- Auto-discovery of company career boards (Greenhouse / Lever / Ashby public APIs) -----------------------------------
-SUFFIX_RE = re.compile(r"\b(pvt|private|ltd|limited|llp|inc|llc|corp|corporation|technologies|technology|tech|labs|"
-                       r"solutions|services|india|software|systems|group|holdings)\b\.?", re.I)
+SUFFIX_RE = re.compile(r"\b(pvt|private|ltd|limited|llp|inc|llc|corp|corporation)\b\.?", re.I)   # legal suffixes only
 BOARD_URLS = {"greenhouse": "https://boards-api.greenhouse.io/v1/boards/{}/jobs",
               "lever": "https://api.lever.co/v0/postings/{}?mode=json",
               "ashby": "https://api.ashbyhq.com/posting-api/job-board/{}"}
