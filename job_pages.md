@@ -30,3 +30,16 @@ Checked = opened the page and read its links. Scraped = a scraper in this repo r
 | Wellfound | Blocks scraping; Apify only |
 | Welcome to the Jungle / Otta | Not built: its search is a private API I could not verify |
 | EURAXESS | Not built: research and academic posts, mostly not PM roles |
+
+
+## Status after browser/API scrapers (Dec 2026)
+| Country | Status |
+|---|---|
+| Norway, Sweden, Lithuania, Ireland, Finland | Working (plain requests) |
+| Austria | Working (Solr JSON, plain requests) |
+| Luxembourg, Denmark, Estonia, UK (Find a job) | Working via headless Chromium on the GitHub runner |
+| Netherlands | Page loads but jobs come from a search service whose key is issued to the page; not scraped |
+| Malta | Opens in a browser (2,235 jobs); list scraper not built yet |
+| Germany, startupjobs.com | Time out / captcha even in a browser; Adzuna DE covers Germany once the free key is set |
+| Latvia | Cloudflare block, also in a browser |
+| Cyprus, Slovakia, Romania, Poland, Portugal | Information pages, no job search |
