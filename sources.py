@@ -620,6 +620,12 @@ def collect_jobs(spreadsheet=None):
         if os.getenv("ENABLE_INTERNATIONAL", "true").lower() == "true":
             import portals
             jobs += portals.collect()
+        if os.getenv("ENABLE_ATS", "true").lower() == "true":     # official public feeds of company ATS boards
+            try:
+                import ats
+                jobs += ats.collect()
+            except Exception as e:
+                print(f"[warn] ats failed: {e}", file=sys.stderr)
         for t in titles:
             jobs += adzuna(t) + jooble(t)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
