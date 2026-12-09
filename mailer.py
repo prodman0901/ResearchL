@@ -307,6 +307,7 @@ def send_due(spreadsheet):
     check_replies(rows, {"sent", "followup1 sent"}); check_bounces(rows)
     now_utc = datetime.now(timezone.utc)
     stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
+    kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
     last24 = [(t, a) for t, a in stamps if t and now_utc - t < timedelta(hours=24)]
     ist_now = now_utc + timedelta(hours=5, minutes=30)
     day_start = ist_now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
@@ -320,6 +321,9 @@ def send_due(spreadsheet):
     domains = {}
     for _, a in last24:
         domains[a.split("@")[-1].lower()] = domains.get(a.split("@")[-1].lower(), 0) + 1
+    _ds = day_start
+    split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent", "followup1_sent", "followup2_sent")}
+    print(f"Sent today (IST) by type: first emails {split['first_sent']}, follow-up 1 {split['followup1_sent']}, follow-up 2 {split['followup2_sent']}")
     print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap}; this hour up to {max(room, 0)}")
     if not (lo <= ist_hour < hi) or room <= 0:
         print("Outside send window or at the daily cap: nothing sent this hour")
