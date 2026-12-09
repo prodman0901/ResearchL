@@ -451,9 +451,9 @@ def findajob_uk(ts):
         for t in ts[:4]:
             pg = b.new_page()
             try:
-                pg.goto("https://www.jobs.service.gov.uk/jobs/search?pageNumber=1", wait_until="domcontentloaded", timeout=40000)
-                pg.locator("input[type=text], input[type=search]").first.fill(t)
-                pg.keyboard.press("Enter"); pg.wait_for_load_state("domcontentloaded"); pg.wait_for_timeout(1500)
+                import urllib.parse as up
+                pg.goto("https://www.jobs.service.gov.uk/jobs/search?keywords=" + up.quote_plus(t) + "&pageNumber=1", wait_until="domcontentloaded", timeout=40000)
+                pg.wait_for_timeout(1500)
                 print("[uk] url", pg.url)
                 for _ in range(3):
                     for c in pg.evaluate(js):
