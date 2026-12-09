@@ -66,12 +66,20 @@ def job(source, title, company="", location="", posted="", url="", apply_url="",
 
 
 # ---- Apify job boards -------------------------------------------------------------------------------
+APIFY_DEAD = {"v": False}      # set when Apify says credit/limit is exhausted: skip every later call, carry on with free sources
+
+
 def run_actor(actor, run_input):
+    if APIFY_DEAD["v"] or not os.getenv("APIFY_TOKEN"):
+        return []
     client = ApifyClient(os.environ["APIFY_TOKEN"])
     try:
         run = client.actor(actor).call(run_input=run_input)
     except Exception as e:
         print(f"[warn] {actor} failed: {e}", file=sys.stderr)
+        if re.search(r"credit|limit|usage|402|403|payment|exceed|quota|insufficient", str(e), re.I):
+            APIFY_DEAD["v"] = True
+            print("[warn] Apify credit/limit exhausted: skipping Apify for the rest of this run; free sources continue", file=sys.stderr)
         return []
     usd = getattr(run, "usage_total_usd", None)
     if usd is None and isinstance(run, dict):
