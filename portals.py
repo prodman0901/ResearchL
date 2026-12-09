@@ -343,32 +343,38 @@ def workinluxembourg_browser(max_pages=61):
 
 
 def workindenmark_browser(ts):
-    """Denmark (Jobnet): search endpoint needs the browser's CSRF header; capture the page's own call per search term."""
+    """Denmark (Jobnet): the search endpoint needs the browser's x-csrf header, so call it from inside the loaded page."""
     import urllib.parse as up
     sp = _browser()
     if not sp:
         return []
+    js = """async (u) => { const r = await fetch(u, {headers: {'x-csrf': '1', 'content-type': 'application/json'}});
+                           return r.ok ? await r.json() : {status: r.status}; }"""
     out, seen = [], set()
     with sp() as pw:
         b = pw.chromium.launch()
-        for t in ts[:4]:
-            pg = b.new_page(); got = []
-            pg.on("response", lambda r, got=got: got.append(r) if "FindJob/Search" in r.url and r.status == 200 else None)
-            try:
-                pg.goto("https://workindenmark.jobnet.dk/find-job?SearchString=" + up.quote(t), wait_until="networkidle", timeout=40000)
-                pg.wait_for_timeout(2500)
-                d = got[-1].json() if got else {}
-            except Exception:
-                d = {}
-            pg.close()
-            for j in d.get("jobAds", []):
-                title = j.get("title") or j.get("occupation") or ""
-                url = j.get("jobAdUrl") or ""
-                if url in seen or not _keep_title(title):
-                    continue
-                seen.add(url)
-                out.append(S.job("Work in Denmark", title, j.get("hiringOrgName"), (j.get("municipality") or "") + ", Denmark",
-                                 S.strip_html(j.get("description") or "")[:2000], url, url, ""))
+        pg = b.new_page()
+        try:
+            pg.goto("https://workindenmark.jobnet.dk/find-job", wait_until="networkidle", timeout=40000)
+        except Exception:
+            pass
+        for t in ts[:5]:
+            for page in (1, 2, 3):
+                try:
+                    d = pg.evaluate(js, "/bff/FindJob/Search?resultsPerPage=50&pageNumber=%d&orderType=BestMatch&kmRadius=50&searchString=%s" % (page, up.quote(t)))
+                except Exception:
+                    d = {}
+                ads = d.get("jobAds") or []
+                for j in ads:
+                    title = j.get("title") or j.get("occupation") or ""
+                    url = j.get("jobAdUrl") or ""
+                    if not url or url in seen or not _keep_title(title):
+                        continue
+                    seen.add(url)
+                    out.append(S.job("Work in Denmark", title, j.get("hiringOrgName"), (j.get("municipality") or "") + ", Denmark",
+                                     S.strip_html(j.get("description") or "")[:2000], url, url, ""))
+                if len(ads) < 50:
+                    break
         b.close()
     return out
 
@@ -387,6 +393,8 @@ def workinaustria(ts):
             url = j.get("url") or j.get("link") or f"https://www.workinaustria.com/en/employees/jobs#{j.get('uid')}"
             if url in seen or not _keep_title(title):
                 continue
+            if url.startswith("/"):
+                url = "https://www.workinaustria.com" + url
             seen.add(url)
             out.append(S.job("Work in Austria", title, j.get("company") or j.get("employer") or "", "Austria",
                              S.strip_html(j.get("content") or "")[:2000], url, url, ""))
@@ -399,9 +407,9 @@ def workinestonia_browser(ts):
     sp = _browser()
     if not sp:
         return []
-    js = """() => [...document.querySelectorAll('a')].filter(a=>/see offer/i.test(a.innerText)).map(a=>{
+    js = r"""() => [...document.querySelectorAll('a')].filter(a=>/see offer/i.test(a.innerText)).map(a=>{
         let n=a, t='';
-        for(let i=0;i<4&&n;i++){ n=n.parentElement; t=n?n.innerText:''; if(t.split('\\n').filter(x=>x.trim()).length>=3) break; }
+        for(let i=0;i<4&&n;i++){ n=n.parentElement; t=n?n.innerText:''; if(t.split('\n').filter(x=>x.trim()).length>=3) break; }
         return {href:a.href, text:t}; })"""
     out, seen = [], set()
     with sp() as pw:
