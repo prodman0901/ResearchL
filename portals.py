@@ -414,11 +414,15 @@ def workinestonia_browser(ts):
     out, seen = [], set()
     with sp() as pw:
         b = pw.chromium.launch()
-        for t in ts[:4]:
+        for t in ts[:1]:
             pg = b.new_page()
             try:
-                pg.goto("https://workinestonia.com/job/?job-s=" + up.quote(t), wait_until="networkidle", timeout=40000)
-                pg.wait_for_timeout(3000)
+                pg.goto("https://workinestonia.com/job/", wait_until="networkidle", timeout=40000)
+                for _ in range(25):
+                    btn = pg.get_by_text(re.compile(r"^\s*load more\s*$", re.I)).first
+                    if not btn.count() or not btn.is_visible():
+                        break
+                    btn.click(); pg.wait_for_timeout(1200)
                 cards = pg.evaluate(js)
             except Exception:
                 cards = []
@@ -429,6 +433,43 @@ def workinestonia_browser(ts):
                     continue
                 seen.add(c["href"])
                 out.append(S.job("Work in Estonia", lines[0], lines[1], "Estonia", "", c["href"], c["href"], ""))
+        b.close()
+    return out
+
+
+def findajob_uk(ts):
+    """UK (GOV.UK Find a job). Blocks plain requests (403) but opens in a headless browser: fill the search box, read results."""
+    sp = _browser()
+    if not sp:
+        return []
+    js = r"""() => [...document.querySelectorAll('a[href*="/jobs/"]')].filter(a=>!/read more/i.test(a.innerText)&&/\/jobs\/[0-9a-f]{20,}/.test(a.href)).map(a=>{
+        let n=a.parentElement, t=''; for(let i=0;i<4&&n;i++){ t=n.innerText; if(t.split('\n').filter(x=>x.trim()).length>=3) break; n=n.parentElement; }
+        return {href:a.href, title:a.innerText.trim(), text:t}; })"""
+    out, seen = [], set()
+    with sp() as pw:
+        b = pw.chromium.launch()
+        for t in ts[:4]:
+            pg = b.new_page()
+            try:
+                pg.goto("https://www.jobs.service.gov.uk/jobs/search?pageNumber=1", wait_until="domcontentloaded", timeout=40000)
+                pg.locator("input[type=text], input[type=search]").first.fill(t)
+                pg.keyboard.press("Enter"); pg.wait_for_load_state("domcontentloaded"); pg.wait_for_timeout(1500)
+                print("[uk] url", pg.url)
+                for _ in range(3):
+                    for c in pg.evaluate(js):
+                        if c["href"] in seen or not _keep_title(c["title"]):
+                            continue
+                        seen.add(c["href"])
+                        lines = [x.strip() for x in c["text"].split("\n") if x.strip()]
+                        comp = lines[1] if len(lines) > 1 else ""
+                        out.append(S.job("Find a job UK", c["title"], comp.split(" - ")[0], "United Kingdom", "", c["href"], c["href"], ""))
+                    nxt = pg.get_by_role("link", name=re.compile(r"next", re.I)).first
+                    if not nxt.count():
+                        break
+                    nxt.click(); pg.wait_for_load_state("domcontentloaded"); pg.wait_for_timeout(1000)
+            except Exception as e:
+                print("[uk] err", e)
+            pg.close()
         b.close()
     return out
 
@@ -453,7 +494,7 @@ def indeed_country(name, title):
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
