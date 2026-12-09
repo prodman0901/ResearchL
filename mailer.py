@@ -192,16 +192,34 @@ def greeting_name(author, to):
     return a or "there"
 
 
-def write_first(author, template, prof, post_text, to=""):
-    """(subject, body). GPT only writes the text; relevance is decided in code."""
+OPENAI_DEAD = {"v": False}      # set once OpenAI reports no credit / quota: stop calling it, use the personalised template
+
+
+def _role_from_text(text, default):
+    import roles
+    head = (text or "").strip().split("\n")[0][:160]
+    m = roles.ROLE_RE.search(head)
+    if not m:
+        return default
+    return re.sub(r"\s+", " ", head.split(" at ")[0].split(" | ")[0].split(" - ")[0]).strip(" :-|") or default
+
+
+def write_first(author, template, prof, post_text, to="", company=""):
+    """(subject, body). GPT only writes the text; relevance is decided in code.
+    If OpenAI is unavailable or out of credit, a fixed template is filled with the first name, role and company."""
     first = greeting_name(author, to)
-    if os.getenv("OPENAI_API_KEY"):
+    if os.getenv("OPENAI_API_KEY") and not OPENAI_DEAD["v"]:
         try:
             d = ai_write(first, post_text, prof)
             return render(first, d, prof)
         except Exception as e:
             print(f"[warn] OpenAI failed, using template: {e}")
-    subject, _, body = template.format(first_name=first, **prof).partition("\n")
+            if re.search(r"quota|billing|insufficient|credit|429|rate.?limit|exceeded", str(e), re.I):
+                OPENAI_DEAD["v"] = True
+    role = _role_from_text(post_text, prof["role"])
+    comp = (company or "").strip() or "your company"
+    subject, _, body = template.format(first_name=first, role=role, company=comp,
+                                       **{k: v for k, v in prof.items() if k != "role"}).partition("\n")
     return subject.removeprefix("Subject:").strip(), body.strip()
 
 
@@ -442,7 +460,7 @@ def send_applications(spreadsheet, new_rows, header):
             if to.lower() in known: continue
             known.add(to.lower())
             w = ("SKIP", "pharma role") if PHARMA.search(nr[ix["text"]]) else \
-                write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to)
+                write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to, nr[ix["company"]] if "company" in ix else "")
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
                 rec.update(status="skipped (not a fit)", body=w[1]); STATS["skipped"] += 1

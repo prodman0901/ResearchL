@@ -1,8 +1,8 @@
-Subject: Application for {role} | {my_name}
+Subject: Application: {role} | {my_name}
 
 Hi {first_name},
 
-I saw your LinkedIn post about the {role} opening and would like to apply.
+I came across the {role} opening at {company} and would like to apply.
 
 Why I'm a strong fit:
 • Owned P&L and roadmap of a 0-to-1 marketplace at Lokal: revenue up ~20x in 12 months to Rs 5.4 Cr/month.
@@ -10,6 +10,8 @@ Why I'm a strong fit:
 • Ran 23+ A/B tests (22 positive) and shipped LLM/RAG products that lifted talktime per consult by 20%.
 
 My resume is attached. Happy to talk whenever suits you.
+
+If this isn't the right fit, just reply and I won't follow up.
 
 Thanks,
 {my_name}
