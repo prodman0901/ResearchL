@@ -1,5 +1,3 @@
-# Titles searched on the international portals (countries.txt lists where). One per line.
-# No associate / APM titles (excluded by policy).
 product manager
 senior product manager
 technical product manager
@@ -7,6 +5,5 @@ digital product manager
 AI product manager
 product owner
 platform product manager
+B2B SaaS product manager
 growth product manager
-product lead
-group product manager

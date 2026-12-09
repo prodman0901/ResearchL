@@ -6,9 +6,11 @@ lead product manager
 group product manager
 head of product
 product owner
-founder's office
-chief of staff
-strategy manager
+growth product manager
+B2B SaaS product manager
+platform product manager
+digital product manager
+technical product manager
 digital transformation
 AI product manager
 MD office

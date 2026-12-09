@@ -1,5 +1,5 @@
 """One definition of 'a role worth applying to', shared by tracker.py and mailer.py.
-Product roles plus the adjacent ones: strategy, founder's office, consulting, investment,
+Product roles plus the adjacent ones: consulting, investment,
 business/growth. Pharma is excluded separately (mailer.PHARMA / tracker.NOISE_RE)."""
 import re
 
@@ -12,10 +12,10 @@ PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|
 ROLE_RE = re.compile(
     r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b"
     r"|product (lead|head|strateg|ops|operations)"
-    r"|founder.?s.? office|chief of staff|\bCoS\b|\bstrateg|corporate development|\bcorp ?dev\b"
-    r"|digital transformation|digital (head|lead|manager|strategy|product)|transformation (lead|head|manager)"
-    r"|\bAI\b.{0,25}\b(lead|head|manager|strateg|transformation|product|program|specialist|consultant)"
-    r"|(lead|head|manager|strateg|program)\b.{0,25}\bAI\b|\bGen ?AI\b.{0,25}\b(lead|manager|product|strateg)"
+    r"|corporate development|\bcorp ?dev\b"
+    r"|digital transformation|digital (head|lead|manager|product)|transformation (lead|head|manager)"
+    r"|\bAI\b.{0,25}\b(lead|head|manager|transformation|product|program|specialist|consultant)"
+    r"|(lead|head|manager|program)\b.{0,25}\bAI\b|\bGen ?AI\b.{0,25}\b(lead|manager|product)"
     r"|\bMD.?s? office|managing director.?s? office|office of the (MD|CEO|CTO|managing director)|\bCEO.?s? office"
     r"|\bBizOps\b|business operations"
     r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
@@ -25,13 +25,12 @@ ROLE_RE = re.compile(
 
 def role_type(head):
     h = head
-    if re.search(r"founder.?s.? office|chief of staff|\bCoS\b", h, re.I): return "Founder's Office"
     if re.search(r"invest(ment|or relations)|venture|private equity|\bVC\b|equity research", h, re.I): return "Investment"
     if re.search(r"\bconsultan|\bconsulting\b", h, re.I): return "Consulting"
     if re.search(r"\bMD.?s? office|managing director.?s? office|office of the|\bCEO.?s? office", h, re.I): return "MD/CEO Office"
     if re.search(r"digital transformation|transformation (lead|head|manager)|digital (head|lead|manager|strategy)", h, re.I): return "Digital Transformation"
     if re.search(r"\bAI\b|\bGen ?AI\b", h) and not re.search(r"product manage", h, re.I): return "AI"
-    if re.search(r"\bstrateg|corporate development|corp ?dev|bizops|business (head|lead|operations)", h, re.I): return "Strategy"
+    if re.search(r"corporate development|corp ?dev|bizops|business (head|lead|operations)", h, re.I): return "Business Ops"
     if re.search(r"senior|\bsr\.?\b|lead|\bPM-?2\b|principal|group product|\bGPM\b|\bAVP\b", h, re.I) \
             and re.search(r"product", h, re.I): return "Senior/Lead PM"
     if re.search(r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner", h, re.I): return "PM"

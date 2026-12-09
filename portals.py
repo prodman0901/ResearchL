@@ -303,6 +303,128 @@ def workinfinland(max_pages=20):
     return out
 
 
+def _browser():
+    try:
+        from playwright.sync_api import sync_playwright
+        return sync_playwright
+    except Exception:
+        return None
+
+
+def workinluxembourg_browser(max_pages=61):
+    """Luxembourg: the site's own XHR needs headers a plain request lacks, so load each list page in a headless browser
+    and read the JSON it fetches. Titles are filtered by role."""
+    sp = _browser()
+    if not sp:
+        return []
+    out = []
+    with sp() as pw:
+        b = pw.chromium.launch()
+        for p in range(max_pages):
+            pg = b.new_page(); got = []
+            pg.on("response", lambda r, got=got: got.append(r) if "/api/job-boards/offers" in r.url and r.status == 200 else None)
+            try:
+                pg.goto(f"https://jobs.workinluxembourg.com/offers?page={p}", wait_until="networkidle", timeout=40000)
+                pg.wait_for_timeout(1500)
+                d = got[0].json() if got else {}
+            except Exception:
+                d = {}
+            pg.close()
+            for j in d.get("content", []):
+                t = j.get("titles") or {}
+                title = t.get("en") or t.get("fr") or t.get("de") or ""
+                if _keep_title(title):
+                    url = f"https://jobs.workinluxembourg.com/offers/{j.get('id')}"
+                    out.append(S.job("Work in Luxembourg", title, j.get("exhibitorName"), "Luxembourg", "", url, url, ""))
+            if not d or p + 1 >= d.get("totalPages", p + 1):
+                break
+        b.close()
+    return out
+
+
+def workindenmark_browser(ts):
+    """Denmark (Jobnet): search endpoint needs the browser's CSRF header; capture the page's own call per search term."""
+    import urllib.parse as up
+    sp = _browser()
+    if not sp:
+        return []
+    out, seen = [], set()
+    with sp() as pw:
+        b = pw.chromium.launch()
+        for t in ts[:4]:
+            pg = b.new_page(); got = []
+            pg.on("response", lambda r, got=got: got.append(r) if "FindJob/Search" in r.url and r.status == 200 else None)
+            try:
+                pg.goto("https://workindenmark.jobnet.dk/find-job?SearchString=" + up.quote(t), wait_until="networkidle", timeout=40000)
+                pg.wait_for_timeout(2500)
+                d = got[-1].json() if got else {}
+            except Exception:
+                d = {}
+            pg.close()
+            for j in d.get("jobAds", []):
+                title = j.get("title") or j.get("occupation") or ""
+                url = j.get("jobAdUrl") or ""
+                if url in seen or not _keep_title(title):
+                    continue
+                seen.add(url)
+                out.append(S.job("Work in Denmark", title, j.get("hiringOrgName"), (j.get("municipality") or "") + ", Denmark",
+                                 S.strip_html(j.get("description") or "")[:2000], url, url, ""))
+        b.close()
+    return out
+
+
+def workinaustria(ts):
+    """Austria. The site's Solr JSON endpoint works with plain requests."""
+    out, seen = [], set()
+    for t in ts[:4]:
+        r = _get("https://api.workinaustria.com/en/employees/jobs", params={
+            "tx_solr[action]": "results", "tx_solr[controller]": "Search", "tx_solr[cuid]": "38222",
+            "type": "7383", "tx_solr[page]": "1", "tx_solr[q]": t})
+        for j in ((r.json() if r else {}).get("searchResults") or []):
+            if j.get("type") != "tx_jobs_domain_model_job":
+                continue
+            title = j.get("title") or ""
+            url = j.get("url") or j.get("link") or f"https://www.workinaustria.com/en/employees/jobs#{j.get('uid')}"
+            if url in seen or not _keep_title(title):
+                continue
+            seen.add(url)
+            out.append(S.job("Work in Austria", title, j.get("company") or j.get("employer") or "", "Austria",
+                             S.strip_html(j.get("content") or "")[:2000], url, url, ""))
+    return out
+
+
+def workinestonia_browser(ts):
+    """Estonia: list is script-drawn; read the rendered cards (location / title / company, 'SEE OFFER' link)."""
+    import urllib.parse as up
+    sp = _browser()
+    if not sp:
+        return []
+    js = """() => [...document.querySelectorAll('a')].filter(a=>/see offer/i.test(a.innerText)).map(a=>{
+        let n=a, t='';
+        for(let i=0;i<4&&n;i++){ n=n.parentElement; t=n?n.innerText:''; if(t.split('\\n').filter(x=>x.trim()).length>=3) break; }
+        return {href:a.href, text:t}; })"""
+    out, seen = [], set()
+    with sp() as pw:
+        b = pw.chromium.launch()
+        for t in ts[:4]:
+            pg = b.new_page()
+            try:
+                pg.goto("https://workinestonia.com/job/?job-s=" + up.quote(t), wait_until="networkidle", timeout=40000)
+                pg.wait_for_timeout(3000)
+                cards = pg.evaluate(js)
+            except Exception:
+                cards = []
+            pg.close()
+            for c in cards:
+                lines = [x.strip() for x in c["text"].split("\n") if x.strip() and not re.match(r"see offer|estonia$", x.strip(), re.I)]
+                if len(lines) < 2 or c["href"] in seen or not _keep_title(lines[0]):
+                    continue
+                seen.add(c["href"])
+                out.append(S.job("Work in Estonia", lines[0], lines[1], "Estonia", "", c["href"], c["href"], ""))
+        b.close()
+    return out
+
+
 def indeed_country(name, title):
     """Indeed in that country via the free python-jobspy library (Indeed runs a site per country)."""
     try:
@@ -322,8 +444,8 @@ def indeed_country(name, title):
 
 def collect():
     ts, cs, jobs = titles(), countries(), []
-    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia, (ts,)), (workinlithuania, ()),
+    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
