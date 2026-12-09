@@ -199,6 +199,110 @@ def ycombinator():
     return out
 
 
+# ---- National "Work in ..." job boards (found by inspecting each site; plain requests, no browser) ------------------------
+def _keep_title(t):
+    import roles
+    return bool(t) and bool(roles.ROLE_RE.search(t))
+
+
+def arbeidsplassen(ts):
+    """Norway (NAV). Server-rendered list: /stillinger/stilling/<id>."""
+    import html as h
+    out, seen = [], set()
+    for t in ts[:3]:
+        r = _get("https://arbeidsplassen.nav.no/stillinger", params={"q": t})
+        for href, inner in (re.findall(r'<a[^>]+href="(/stillinger/stilling/[0-9a-f-]{36})"[^>]*>(.*?)</a>', r.text, re.S) if r else []):
+            title = h.unescape(S.strip_html(inner)).strip()
+            url = "https://arbeidsplassen.nav.no" + href
+            if url in seen or not _keep_title(title):
+                continue
+            seen.add(url)
+            out.append(S.job("Arbeidsplassen NO", title, "", "Norway", "", url, url, ""))
+    return out
+
+
+def workinsweden(ts):
+    """Sweden. Server-rendered search: /jobs/?s=<term>, job pages /jobs/<slug>-<id>/."""
+    import html as h
+    out, seen = [], set()
+    for t in ts[:4]:
+        r = _get("https://jobs.workinsweden.com/jobs/", params={"s": t})
+        for href, inner in (re.findall(r'<a[^>]+href="(https://jobs\.workinsweden\.com/jobs/[a-z0-9-]+-\d+/)"[^>]*>(.*?)</a>', r.text, re.S) if r else []):
+            title = h.unescape(S.strip_html(inner)).strip()
+            if href in seen or not _keep_title(title):
+                continue
+            seen.add(href)
+            out.append(S.job("Work in Sweden", title, "", "Sweden", "", href, href, ""))
+    return out
+
+
+def workinestonia(ts):
+    """Estonia. workinestonia.com/job/ lists vacancies from cv.ee; company and title are in the cv.ee link."""
+    out, seen = [], set()
+    for t in ts[:4]:
+        r = _get("https://workinestonia.com/job/", params={"job-s": t})
+        for m in (re.finditer(r'https://cv\.ee/vacancy/(\d+)/([a-z0-9-]+)/([a-z0-9-]+)', r.text) if r else []):
+            url = m.group(0)
+            title = m.group(3).replace("-", " ").title()
+            if url in seen or not _keep_title(title):
+                continue
+            seen.add(url)
+            out.append(S.job("Work in Estonia", title, m.group(2).replace("-", " ").title(), "Estonia", "", url, url, ""))
+    return out
+
+
+def workinlithuania(max_pages=15):
+    """Lithuania. JSON feed behind jobs.workinlithuania.com (CVbankas); no server-side search, so read recent pages and filter."""
+    out = []
+    for p in range(1, max_pages + 1):
+        r = _get("https://jobs.workinlithuania.com/api/job-offers", params={"sort": "-created_at", "page": p})
+        d = r.json() if r else {}
+        for j in d.get("data", []):
+            name = j.get("name") or ""
+            title = name.split("|")[0].strip()
+            if _keep_title(title):
+                out.append(S.job("Work in Lithuania", title, S.g(j, "company", "name"), (j.get("location") or "") + ", Lithuania",
+                                 "", j.get("slug"), j.get("slug"), ""))
+        if p >= (d.get("meta") or {}).get("last_page", p):
+            break
+    return out
+
+
+def jobsireland(max_pages=8):
+    """Ireland (JobsIreland). JSON feed /api/jobs; reads the most recent pages and filters by title."""
+    out = []
+    for p in range(max_pages):
+        r = _get("https://jobsireland.ie/api/jobs", params={"limit": 100, "offset": p * 100})
+        d = r.json() if r else {}
+        rows = d.get("data", [])
+        for j in rows:
+            title = j.get("positionTitle") or ""
+            if _keep_title(title):
+                url = f"https://jobsireland.ie/search-jobs/description?id={j.get('id', '')}"
+                loc = ", ".join(x for x in (S.g(j, "location", "CITY"), S.g(j, "location", "COUNTY"), "Ireland") if x)
+                out.append(S.job("JobsIreland", title, j.get("companyName"), loc, "", url, url, ""))
+        if not rows or (p + 1) * 100 >= d.get("totalCount", 0):
+            break
+    return out
+
+
+def workinfinland(max_pages=20):
+    """Finland (Work in Finland). JSON feed /api/jobs/; reads recent pages and filters by title."""
+    out = []
+    for p in range(1, max_pages + 1):
+        r = _get("https://www.workinfinland.com/api/jobs/", params={"limit": 50, "page": p})
+        d = r.json() if r else {}
+        for j in d.get("jobs", []):
+            title = j.get("title") or ""
+            emp = j.get("employer")
+            company = emp.get("name") if isinstance(emp, dict) else (emp or "")
+            if _keep_title(title):
+                out.append(S.job("Work in Finland", title, company, "Finland", "", j.get("externalUrl"), j.get("externalUrl"), ""))
+        if p >= d.get("totalPages", p):
+            break
+    return out
+
+
 def indeed_country(name, title):
     """Indeed in that country via the free python-jobspy library (Indeed runs a site per country)."""
     try:
@@ -218,7 +322,9 @@ def indeed_country(name, title):
 
 def collect():
     ts, cs, jobs = titles(), countries(), []
-    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ()), (ycombinator, ())):
+    for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (workinluxembourg, ()), (ycombinator, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia, (ts,)), (workinlithuania, ()),
+                   (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
         except Exception as e:
