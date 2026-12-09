@@ -279,6 +279,9 @@ def main():
             posts = fetch(kw)
         except Exception as e:  # one bad keyword shouldn't kill the run
             print(f"[warn] {kw!r} failed: {e}", file=sys.stderr)
+            if re.search(r"monthly usage|credit|limit|402|payment|quota|insufficient", str(e), re.I):
+                print("[warn] Apify credit exhausted: skipping the remaining post searches; job boards continue", file=sys.stderr)
+                break
             continue
         added = 0
         RUN["keywords"] += 1; RUN["fetched"] += len(posts)
