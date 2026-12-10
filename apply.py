@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import formfill
 
 LIVE = os.getenv("APPLY_LIVE", "false").lower() == "true"
-MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN", "15"))
+MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN", "40"))
 BOARD_ONLY = re.compile(r"linkedin\.|naukri\.|indeed\.|iimjobs\.|instahyre\.|glassdoor\.|shine\.|bayt\.|gulftalent\.|cutshort\.|hirist\.|weworkremotely|ycombinator|remoteok|remotive|adzuna|jooble", re.I)
 LOG_H = ["when", "company", "role", "link", "result", "reason"]
 ASSIST_H = ["company", "role", "link", "why not auto", "added"]
@@ -22,10 +22,46 @@ def tab(sp, name, header):
         t = sp.add_worksheet(name, 3000, len(header)); t.update(range_name="A1", values=[header]); return t
 
 
+def external_apply_link(browser, url):
+    pg = browser.new_page()
+    try:
+        pg.goto(url, wait_until="domcontentloaded", timeout=30000); pg.wait_for_timeout(2500)
+        for h in pg.eval_on_selector_all("a[href^='http']", "e=>e.filter(a=>/apply|company site|employer|company website/i.test(a.innerText+a.title)).map(a=>a.href)"):
+            if not BOARD_ONLY.search(h):
+                return h
+    except Exception:
+        pass
+    finally:
+        pg.close()
+    return ""
+
+
+def find_emails(link):
+    """Emails published on a job listing page (mailto links and visible text). Generic mailboxes are ignored."""
+    import requests, tracker, mailer, sources
+    try:
+        r = requests.get(link, headers={"User-Agent": "Mozilla/5.0 (compatible; job-search-script)"}, timeout=15)
+        if r.status_code != 200:
+            return []
+        txt = r.text
+    except Exception:
+        return []
+    found = re.findall(r"mailto:([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", txt, re.I) + tracker.extract_contacts(sources.strip_html(txt)[:60000])[0]
+    out = []
+    for e in found:
+        e = e.lower()
+        if e not in out and not mailer.SKIP.search(e) and not re.search(r"(example|sentry|wixpress|godaddy|domain)\.", e):
+            out.append(e)
+    return out[:3]
+
+
 def attempt(browser, url, who):
     """-> (result, reason) where result is 'applied', 'dry-run ok' or 'fallback'."""
-    if BOARD_ONLY.search(url):
-        return "fallback", "job-board link (apply on the board)"
+    if BOARD_ONLY.search(url):                    # public listing page: look for the employer's own "apply on company site" link
+        ext = external_apply_link(browser, url)
+        if not ext:
+            return "fallback", "job-board link (apply on the board)"
+        url = ext
     pg = browser.new_page()
     try:
         pg.goto(formfill.apply_url(url), wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
@@ -73,6 +109,29 @@ def run(sp):
         link = next((l.strip() for l in r[ix["apply_links"]].split(",") if l.strip().startswith("http")), "")
         if link and link not in done:
             todo.append((n, link, r[ix["company"]], (r[ix["text"]].split("|")[0] or "").strip()[:80]))
+    # Step A: open each job listing page; if it publishes a contact email, queue an email application instead
+    from concurrent.futures import ThreadPoolExecutor
+    scan = todo[:60]
+    with ThreadPoolExecutor(8) as ex:
+        found = list(ex.map(lambda t: find_emails(t[1]), scan))
+    new_rows, cells, hit = [], [], set()
+    from gspread.utils import rowcol_to_a1
+    for (n, link, comp, role), ems in zip(scan, found):
+        if not ems:
+            continue
+        r = (rows[n - 1] + [""] * len(h))[:len(h)]
+        r[ix["emails"]] = ", ".join(ems); r[ix["reach_via"]] = "Email"; r[ix["contact_found"]] = "yes"
+        r[ix["status"]] = "Queued: email"; r[ix["why_quality"]] = "email found on job listing page"
+        new_rows.append(r); hit.add(n)
+        for k in ("emails", "reach_via", "contact_found", "status", "why_quality"):
+            cells.append({"range": rowcol_to_a1(n, ix[k] + 1), "values": [[r[ix[k]]]]})
+    if new_rows:
+        os.environ.setdefault("MAIL_MODE", "queue")
+        import mailer
+        mailer.send_applications(sp, new_rows, h)
+        ws.batch_update(cells)
+    print(f"Listing pages scanned: {len(scan)}; {len(new_rows)} published a contact email and were queued for email")
+    todo = [t for t in todo if t[0] not in hit]
     print(f"Apply candidates: {len(todo)} (live={LIVE}, cap {MAX_PER_RUN} tries)")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     res = {"applied": 0, "dry-run ok": 0, "fallback": 0}
@@ -80,9 +139,7 @@ def run(sp):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         for n, link, comp, role in todo:
-            if BOARD_ONLY.search(link):
-                result, why = "fallback", "job-board link (apply on the board)"
-            elif tries >= MAX_PER_RUN:
+            if tries >= MAX_PER_RUN:
                 continue                                  # over today's try cap: leave for the next run
             else:
                 tries += 1; result, why = attempt(b, link, who)

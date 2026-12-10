@@ -4,7 +4,7 @@ on:
     inputs:
       mode: {description: "run = try the sheet's apply links; demo = dry run on a few live jobs", default: "run"}
       live: {description: "true = actually submit applications (default false = fill only, nothing is sent)", default: "false"}
-      max_tries: {description: "most forms to try this run", default: "15"}
+      max_tries: {description: "most forms to try this run", default: "40"}
 concurrency: {group: sheet, cancel-in-progress: false}
 jobs:
   apply:
@@ -27,8 +27,15 @@ jobs:
           MY_CITY: ${{ vars.MY_CITY }}
           MY_COMPANY: ${{ vars.MY_COMPANY }}
           RESUME_PATH: resume.pdf
+          MAIL_MODE: queue
+          DRY_RUN: "false"
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+          TARGET_ROLE: ${{ vars.TARGET_ROLE }}
+          EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
           APPLY_LIVE: ${{ inputs.live || 'false' }}
-          APPLY_MAX_PER_RUN: ${{ inputs.max_tries || '15' }}
+          APPLY_MAX_PER_RUN: ${{ inputs.max_tries || '40' }}
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.mode != 'demo' }}
         with: {name: assisted_apply, path: assisted_apply.csv}
