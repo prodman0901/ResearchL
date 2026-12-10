@@ -82,7 +82,7 @@ def freshteam(slug):
         return []
     out, seen = [], set()
     for href, inner in (_re.findall(r'<a[^>]+href="(/jobs/[^"?#]+)"[^>]*>(.*?)</a>', r.text, _re.S) if r.status_code == 200 else []):
-        title = _h.unescape(S.strip_html(inner)).strip().split("\n")[0].strip()
+        title = _re.sub(r"^\d+-?", "", href.rstrip("/").rsplit("/", 1)[-1]).replace("-", " ").title()
         if href in seen or not roles.ROLE_RE.search(title):
             continue
         seen.add(href)
