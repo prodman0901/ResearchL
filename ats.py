@@ -41,6 +41,14 @@ def one(slug):
         if roles.ROLE_RE.search(j.get("title") or ""):
             out.append(S.job("Ashby", j["title"], slug.title(), j.get("location") or "", S.strip_html(j.get("descriptionPlain") or j.get("descriptionHtml") or "")[:2000],
                              j.get("jobUrl"), j.get("jobUrl"), ""))
+    # SmartRecruiters: official public postings API (paged, 100 at a time)
+    d = _get(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100")
+    for j in (d or {}).get("content", []):
+        if roles.ROLE_RE.search(j.get("name") or ""):
+            loc = j.get("location") or {}
+            url = f"https://jobs.smartrecruiters.com/{slug}/{j.get('id')}"
+            out.append(S.job("SmartRecruiters", j["name"], (j.get("company") or {}).get("name") or slug.title(),
+                             ", ".join(x for x in (loc.get("city"), loc.get("country", "").upper()) if x), "", url, url, ""))
     return out
 
 
