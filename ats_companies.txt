@@ -724,3 +724,9 @@ yes
 yes-bank
 yubi
 zaggle
+razorpaysoftwareprivatelimited
+groww
+freshworks
+openfinancial
+cred
+paytm

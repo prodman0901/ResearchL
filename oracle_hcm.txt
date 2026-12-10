@@ -1,0 +1,7 @@
+# host|company  (Oracle Recruiting Cloud career sites; site numbers are tried automatically)
+jpmc.fa.oraclecloud.com|JPMorgan Chase
+eofe.fa.us2.oraclecloud.com|BNY
+fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com|Nokia
+ibqbjb.fa.ocs.oraclecloud.com|Honeywell
+hcbt.fa.em2.oraclecloud.com|Kotak Mahindra Bank
+iaaviz.fa.ocs.oraclecloud.com|Icertis

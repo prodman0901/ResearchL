@@ -131,3 +131,14 @@ citi|wd5|2
 barclays|wd3|External_Career_Site_Barclays
 blackrock|wd1|BlackRock_Professional
 broadridge|wd5|Careers
+micron|wd1|External
+statestreet|wd1|Global
+ntrs|wd1|northerntrust
+manulife|wd3|MFCJH_Jobs
+spgi|wd5|SPGI_Careers
+fis|wd5|SearchJobs
+postman|wd108|careers
+browserstack|wd3|External
+ptc|wd1|PTC
+ghr|wd1|Lateral-US
+ghr|wd1|AllBoACareers

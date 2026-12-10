@@ -9,7 +9,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; job-search-script)"}
 EIGHTFOLD = [  # (host, domain) of the company's Eightfold career site; wrong ones simply return nothing
     ("apply.careers.microsoft.com", "microsoft.com"), ("aexp.eightfold.ai", "aexp.com"), ("paypal.eightfold.ai", "paypal.com"),
     ("explore.jobs.netflix.net", "netflix.com"), ("jobs.nutanix.com", "nutanix.com"), ("careers.micron.com", "micron.com"),
-    ("careers.qualcomm.com", "qualcomm.com"), ("eightfold.ai", "wellsfargo.com"), ("fmr.eightfold.ai", "fmr.com"),
+    ("careers.qualcomm.com", "qualcomm.com"), ("netapp.eightfold.ai", "netapp.com"), ("eightfold.ai", "wellsfargo.com"), ("fmr.eightfold.ai", "fmr.com"),
     ("careers.wellsfargo.com", "wellsfargo.com"), ("vanguard.eightfold.ai", "vanguard.com"), ("hpe.eightfold.ai", "hpe.com"),
     ("walmart.eightfold.ai", "walmart.com"), ("starbucks.eightfold.ai", "starbucks.com"), ("capitalone.eightfold.ai", "capitalone.com"),
 ]
@@ -67,9 +67,37 @@ def microsoft():
     return list({j["url"]: j for j in out}.values())
 
 
+def oracle_hcm():
+    """Oracle Recruiting Cloud career sites (JPMorgan, BNY, Nokia, Honeywell, Kotak ...): the site's own public requisitions API."""
+    out = []
+    try:
+        lines = [l.strip().split("|") for l in open("oracle_hcm.txt") if "|" in l and not l.startswith("#")]
+    except OSError:
+        return out
+    for host, comp in lines:
+        done = False
+        for site in ("CX_1001", "CX_1", "CX_2001", "CX_1002", "CX"):
+            for q in ("product manager", "product owner"):
+                d = _j(f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions", params={
+                    "onlyData": "true", "expand": "requisitionList.secondaryLocations",
+                    "finder": f'findReqs;siteNumber={site},facetsList=LOCATIONS,limit=25,keyword="{q}",sortBy=POSTING_DATES_DESC'})
+                items = ((d or {}).get("items") or [{}])[0].get("requisitionList") or []
+                if d is not None:
+                    done = True
+                for j in items:
+                    t = j.get("Title") or ""
+                    if roles.ROLE_RE.search(t):
+                        url = f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{j.get('Id')}"
+                        out.append(S.job("Oracle HCM", t, comp, j.get("PrimaryLocation") or "", "", url, url, ""))
+            if done:
+                print(f"oracle hcm ok: {host} site={site}")
+                break
+    return list({j["url"]: j for j in out}.values())
+
+
 def collect():
     jobs = []
-    for fn in (amazon, eightfold, microsoft):
+    for fn in (amazon, eightfold, microsoft, oracle_hcm):
         try:
             got = fn()
         except Exception as e:
