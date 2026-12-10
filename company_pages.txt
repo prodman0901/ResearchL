@@ -161,3 +161,126 @@ Databricks|https://www.databricks.com/company/careers
 Confluent|https://www.confluent.io/careers/
 Rubrik|https://www.rubrik.com/company/careers
 Nutanix|https://www.nutanix.com/company/careers
+Amadeus|https://amadeus.com/en/careers
+Sabre|https://careers.sabre.com/
+Ciena|https://careers.ciena.com/
+DAZN|https://careers.dazn.com/
+eClinicalWorks|https://www.eclinicalworks.com/careers/
+Hitachi Energy|https://www.hitachienergy.com/careers
+Philips|https://www.careers.philips.com/global/en
+Lennox|https://www.lennox.com/careers
+Lowe's|https://talent.lowes.com/
+Medtronic|https://www.medtronic.com/en-us/our-company/careers.html
+Merck|https://jobs.merck.com/
+Saviynt|https://saviynt.com/company/careers
+SEI Investments|https://careers.seic.com/
+SES|https://www.ses.com/careers
+Silicon Labs|https://www.silabs.com/about-us/careers
+Albertsons|https://www.albertsonscompanies.com/careers.html
+American Airlines|https://jobs.aa.com/
+Arctic Wolf|https://arcticwolf.com/company/careers/
+Candescent|https://www.candescent.com/careers/
+DigiKey|https://www.digikey.com/en/resources/careers
+London Stock Exchange Group|https://www.lseg.com/en/careers
+Synopsys|https://www.synopsys.com/careers.html
+Proofpoint|https://www.proofpoint.com/us/company/careers
+Wolters Kluwer|https://www.wolterskluwer.com/en/careers
+Boeing|https://jobs.boeing.com/
+Renault Group|https://www.renaultgroup.com/en/talent/
+Airbus|https://www.airbus.com/en/careers
+Schneider Electric|https://www.se.com/ww/en/about-us/careers/overview.jsp
+Siemens|https://jobs.siemens.com/
+ABB|https://global.abb/group/en/careers
+Bosch|https://www.bosch.in/careers/
+Continental|https://jobs.continental.com/
+Volvo Group|https://www.volvogroup.com/en/careers.html
+Mercedes-Benz|https://group.mercedes-benz.com/careers/
+Stellantis|https://careers.stellantis.com/
+Caterpillar|https://careers.caterpillar.com/
+John Deere|https://jobs.deere.com/
+Collins Aerospace|https://careers.rtx.com/global/en/collins-aerospace
+Nasdaq|https://www.nasdaq.com/about/careers
+Societe Generale|https://careers.societegenerale.com/
+MUFG|https://careers.mufg.com/
+Nomura|https://www.nomura.com/careers/
+Jefferies|https://www.jefferies.com/careers/
+Munich Re|https://www.munichre.com/en/careers.html
+Chubb|https://careers.chubb.com/
+AIG|https://www.aig.com/careers
+Liberty Mutual|https://jobs.libertymutualgroup.com/
+MetLife|https://jobs.metlife.com/
+Prudential|https://jobs.prudential.com/
+Stripe|https://stripe.com/jobs
+Wise|https://wise.jobs/
+Rippling|https://www.rippling.com/careers
+Deel|https://www.deel.com/careers/
+Remote|https://remote.com/careers
+Airwallex|https://www.airwallex.com/careers
+Motive|https://gomotive.com/company/careers/
+Samsara|https://www.samsara.com/company/careers
+Whatfix|https://www.whatfix.com/careers/
+Observe.AI|https://www.observe.ai/careers
+Harness|https://www.harness.io/company/careers
+Cohesity|https://www.cohesity.com/company/careers/
+Zscaler|https://www.zscaler.com/careers
+CrowdStrike|https://www.crowdstrike.com/careers/
+CyberArk|https://www.cyberark.com/careers/
+Sophos|https://www.sophos.com/en-us/company/careers
+Snyk|https://snyk.io/careers/
+AstraZeneca|https://careers.astrazeneca.com/
+Eli Lilly|https://careers.lilly.com/
+Novartis|https://www.novartis.com/careers
+Roche|https://careers.roche.com/global/en
+GSK|https://www.gsk.com/en-gb/careers/
+Takeda|https://jobs.takeda.com/
+Biogen|https://www.biogen.com/careers.html
+Bayer|https://career.bayer.com/
+Vanguard|https://www.vanguardjobs.com/
+The Hartford|https://careers.thehartford.com/
+Lloyds Banking Group|https://www.lloydsbankinggroup.com/careers.html
+Citizens Financial Group|https://jobs.citizensbank.com/
+McDonald's|https://careers.mcdonalds.com/
+Marriott International|https://careers.marriott.com/
+Mattel|https://corporate.mattel.com/careers
+SplashBI|https://www.splashbi.com/careers/
+Infor|https://careers.infor.com/
+Sonatype|https://www.sonatype.com/careers
+JAGGAER|https://www.jaggaer.com/careers/
+BlackBerry|https://www.blackberry.com/us/en/company/careers
+Align Technology|https://jobs.aligntech.com/
+Warner Bros Discovery|https://careers.wbd.com/
+Sanofi|https://jobs.sanofi.com/
+Bristol Myers Squibb|https://careers.bms.com/
+FedEx|https://careers.fedex.com/
+Hyundai Mobis|https://careers.mobis.com/
+ArcelorMittal|https://corporate.arcelormittal.com/careers
+Ashland|https://careers.ashland.com/
+Astera Labs|https://www.asteralabs.com/careers/
+Applied Materials|https://amat.wd1.myworkdayjobs.com/External
+Cohere Health|https://www.coherehealth.com/careers
+Blackbaud|https://careers.blackbaud.com/
+Marsh McLennan|https://careers.marshmclennan.com/
+Arthur J Gallagher|https://jobs.ajg.com/
+Charles Schwab|https://www.schwabjobs.com/
+Deutsche Börse|https://careers.deutsche-boerse.com/
+Capital Group|https://www.capitalgroup.com/careers
+BSE|https://www.bseindia.com/
+National Stock Exchange of India|https://www.nseindia.com/
+CDSL|https://www.cdslindia.com/
+NSDL|https://nsdl.co.in/
+CAMS|https://www.camsonline.com/
+KFin Technologies|https://www.kfintech.com/
+360 ONE|https://www.360.one/
+Nuvama|https://www.nuvama.com/
+Motilal Oswal|https://www.motilaloswal.com/
+IIFL Capital Services|https://www.iiflcapital.com/
+Anand Rathi|https://www.anandrathi.com/
+Edelweiss Financial Services|https://www.edelweissfin.com/
+JM Financial|https://www.jmfl.com/
+HDFC Securities|https://www.hdfcsec.com/
+Sharekhan|https://www.sharekhan.com/
+Fino Payments Bank|https://www.finobank.com/
+Jio Financial Services|https://www.jfs.in/
+General Mills|https://careers.generalmills.com/
+Mars|https://careers.mars.com/
+Southwest Airlines|https://careers.southwest.com/
