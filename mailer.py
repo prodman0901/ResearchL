@@ -173,7 +173,7 @@ def profile():
     return {"my_name": os.environ.get("MY_NAME", ""), "role": os.environ.get("TARGET_ROLE", "open"),
             "experience_line": os.environ.get("EXPERIENCE_LINE", "relevant experience for this role."),
             "locations": os.environ.get("TARGET_LOCATIONS", "India (Bangalore, Delhi NCR, Mumbai) or remote"),
-            "my_phone": os.environ.get("MY_PHONE", ""), "my_linkedin": os.environ.get("MY_LINKEDIN", "")}
+            "my_phone": os.environ.get("MY_PHONE", ""), "my_linkedin": (os.environ.get("MY_LINKEDIN", "") or "https://in.linkedin.com/in/yatharth-jain-8951278334")}
 
 
 
