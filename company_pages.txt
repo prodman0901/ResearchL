@@ -1,0 +1,163 @@
+Amazon|https://www.amazon.jobs/en/search?country%5B%5D=IND
+Microsoft|https://careers.microsoft.com/v2/global/en/locations/india.html
+Google|https://www.google.com/about/careers/applications/
+Apple|https://jobs.apple.com/
+Meta|https://www.metacareers.com/
+Walmart Global Tech|https://careers.walmart.com/
+Target|https://corporate.target.com/careers
+Tesco|https://www.tesco-careers.com/
+Adobe|https://careers.adobe.com/
+Salesforce|https://careers.salesforce.com/
+Oracle|https://www.oracle.com/in/corporate/careers/
+IBM|https://www.ibm.com/in-en/careers/search
+Cisco|https://careers.cisco.com/
+ServiceNow|https://careers.servicenow.com/
+Atlassian|https://www.atlassian.com/company/careers
+Intuit|https://careers.intuit.com/
+Qualcomm|https://careers.qualcomm.com/
+NVIDIA|https://www.nvidia.com/en-in/about-nvidia/careers/
+Intel|https://jobs.intel.com/
+SAP|https://jobs.sap.com/
+Dell Technologies|https://jobs.dell.com/
+HP|https://jobs.hp.com/
+Broadcom|https://www.broadcom.com/company/careers
+AMD|https://careers.amd.com/
+Micron|https://careers.micron.com/
+Texas Instruments|https://careers.ti.com/
+Ericsson|https://jobs.ericsson.com/
+Nokia|https://careers.nokia.com/
+Honeywell|https://careers.honeywell.com/
+GE HealthCare|https://careers.gehealthcare.com/
+JPMorgan Chase|https://careers.jpmorgan.com/
+Goldman Sachs|https://www.goldmansachs.com/careers/
+Morgan Stanley|https://www.morganstanley.com/people-opportunities/
+Citi|https://citi.wd5.myworkdayjobs.com/2
+Barclays|https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays
+Deutsche Bank|https://careers.db.com/
+HSBC|https://www.hsbc.com/careers
+Wells Fargo|https://www.wellsfargojobs.com/en/jobs/?country=India
+Bank of America|https://careers.bankofamerica.com/
+UBS|https://www.ubs.com/global/en/careers.html
+BNY|https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers
+State Street|https://careers.statestreet.com/
+BlackRock|https://blackrock.wd1.myworkdayjobs.com/BlackRock_Professional
+Fidelity Investments|https://jobs.fidelity.com/
+Franklin Templeton|https://www.franklintempletoncareers.com/
+American Express|https://www.americanexpress.com/en-us/careers/
+BNP Paribas|https://group.bnpparibas/en/careers
+Standard Chartered|https://www.sc.com/en/global-careers/
+Northern Trust|https://www.northerntrust.com/about-us/careers
+Swiss Re|https://www.swissre.com/careers.html
+Aon|https://jobs.aon.com/
+Allianz|https://careers.allianz.com/
+AXA|https://careers.axa.com/
+Manulife|https://careers.manulife.com/
+S&P Global|https://careers.spglobal.com/
+MSCI|https://careers.msci.com/
+Morningstar|https://careers.morningstar.com/
+CRISIL|https://www.crisil.com/en/home/careers.html
+Arcesium|https://www.arcesium.com/careers
+Broadridge|https://broadridge.wd5.myworkdayjobs.com/Careers
+FIS|https://careers.fisglobal.com/
+Fiserv|https://www.careers.fiserv.com/
+SS&C Technologies|https://www.ssctech.com/careers
+Moody's|https://careers.moodys.com/
+FactSet|https://www.factset.com/careers
+HDFC Bank|https://www.hdfc.bank.in/careers
+ICICI Bank|https://careers.icici.bank.in/
+Axis Bank|https://www.axis.bank.in/Careers
+Kotak Mahindra Bank|https://www.kotak.com/en/about-us/careers.html
+IDFC FIRST Bank|https://careers.idfcfirst.bank.in/
+IndusInd Bank|https://www.indusind.com/in/en/careers.html
+YES BANK|https://www.yesbank.in/about-us/careers
+Federal Bank|https://www.federalbank.co.in/careers
+RBL Bank|https://www.rblbank.com/careers
+SBI|https://sbi.co.in/web/careers
+Bank of Baroda|https://bankofbaroda.bank.in/career
+AU Small Finance Bank|https://www.aubank.in/careers
+Bandhan Bank|https://bandhanbank.com/careers
+Bajaj Finance|https://www.bajajfinserv.in/careers
+Tata Capital|https://www.tatacapital.com/careers.html
+Aditya Birla Capital|https://www.adityabirlacapital.com/careers
+L&T Finance|https://www.ltfinance.com/careers
+Mahindra Finance|https://www.mahindrafinance.com/careers
+Muthoot Finance|https://www.muthootfinance.com/
+Shriram Finance|https://www.shriramfinance.in/
+SBI Life|https://www.sbilife.co.in/
+HDFC Life|https://www.hdfclife.com/
+ICICI Prudential|https://www.iciciprulife.com/
+Axis Max Life|https://www.axismaxlife.com/
+Tata AIA|https://www.tataaia.com/
+Bajaj Allianz|https://www.bajajallianz.com/
+ACKO|https://www.acko.com/careers/
+Policybazaar|https://www.policybazaar.com/careers/
+PhonePe|https://www.phonepe.com/careers/job-openings/
+Razorpay|https://razorpay.com/jobs/
+Paytm|https://paytm.com/careers/
+CRED|https://careers.cred.club/
+Groww|https://groww.in/careers
+Zerodha|https://zerodha.com/careers/
+Upstox|https://upstox.com/careers/
+Angel One|https://www.angelone.in/careers
+INDmoney|https://www.indmoney.com/careers
+Navi|https://navi.turbohire.co/dashboardv2?orgId=3e818601-0baa-429c-b6f8-4b21903ae0e6&type=0
+Slice|https://www.sliceit.com/careers
+Juspay|https://juspay.io/careers
+Cashfree Payments|https://www.cashfree.com/careers/
+Pine Labs|https://www.pinelabs.com/careers
+PayU|https://careers.payu.com/
+KreditBee|https://www.kreditbee.in/careers
+Lendingkart|https://www.lendingkart.com/careers/
+M2P Fintech|https://m2pfintech.com/
+Perfios|https://www.perfios.com/
+Zaggle|https://www.zaggle.in/
+BillDesk|https://www.billdesk.com/
+Open Financial Technologies|https://open.money/
+Yubi|https://www.go-yubi.com/
+Fibe|https://www.fibe.in/
+Moneyview|https://moneyview.in/
+Flipkart|https://www.flipkartcareers.com/
+Myntra|https://careers.myntra.com/
+Swiggy|https://careers.swiggy.com/
+Zomato|https://www.zomato.com/careers
+Meesho|https://www.meesho.io/jobs
+Zepto|https://www.zepto.com/s/careers
+Dream11|https://www.dream11.com/careers
+Nykaa|https://www.nykaa.com/careers
+BookMyShow|https://in.bookmyshow.com/careers
+Jio|https://careers.jio.com/
+InMobi|https://www.inmobi.com/company/careers
+ShareChat|https://sharechat.com/careers
+Games24x7|https://www.games24x7.com/careers
+Ola|https://www.olacabs.com/careers/
+Uber|https://www.uber.com/us/en/careers/
+Urban Company|https://www.urbancompany.com/careers
+NoBroker|https://www.nobroker.in/careers
+Cars24|https://www.cars24.com/careers/
+Porter|https://porter.in/
+BigBasket|https://www.bigbasket.com/
+Zoho|https://www.zoho.com/careers.html
+Freshworks|https://www.freshworks.com/company/careers/
+Postman|https://www.postman.com/company/careers/
+BrowserStack|https://www.browserstack.com/careers
+Darwinbox|https://www.darwinbox.com/careers
+HighRadius|https://www.highradius.com/careers/
+Icertis|https://www.icertis.com/company/careers/
+Druva|https://www.druva.com/about/careers
+Mindtickle|https://www.mindtickle.com/company/careers/
+Avalara|https://careers.avalara.com/
+PubMatic|https://pubmatic.com/careers/
+Tekion|https://www.tekion.com/careers
+Zeta|https://www.zeta.tech/in/careers/
+Amdocs|https://www.amdocs.com/careers
+PTC|https://www.ptc.com/en/careers
+NICE|https://www.nice.com/careers
+BMC Software|https://www.bmc.com/careers.html
+Pegasystems|https://www.pega.com/about/careers
+Informatica|https://www.informatica.com/careers.html
+NetApp|https://careers.netapp.com/
+Snowflake|https://careers.snowflake.com/
+Databricks|https://www.databricks.com/company/careers
+Confluent|https://www.confluent.io/careers/
+Rubrik|https://www.rubrik.com/company/careers
+Nutanix|https://www.nutanix.com/company/careers
