@@ -218,6 +218,7 @@ def add_jobs(seen, seen_text, now, spreadsheet=None):
     for r in rows:
         by[r[-1].split(":")[0]] = by.get(r[-1].split(":")[0], 0) + 1
     print(f"Jobs: {len(jobs)} fetched, {len(rows)} new matching roles {by}")
+    print(f"Emails found: {sum(1 for r in rows if r[6])} of {len(rows)} new job rows have an email")
     return rows
 
 

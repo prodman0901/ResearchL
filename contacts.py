@@ -120,7 +120,27 @@ def import_book(spreadsheet):
     print(f"Apollo import: {len(raw) - 1} rows read, {len(new)} new contacts added, {len(raw) - 1 - len(new)} skipped (duplicate / no email)")
 
 
+def stats(spreadsheet):
+    """Rows scraped today (UTC) and how many have an email, by source."""
+    rows = spreadsheet.sheet1.get_all_values()
+    h = rows[0]; ix = {c: i for i, c in enumerate(h)}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    tot, em, by = 0, 0, {}
+    for r in rows[1:]:
+        r = r + [""] * len(h)
+        if not r[ix["scraped_at"]].startswith(today):
+            continue
+        tot += 1
+        src = r[ix["source"]] or "?"
+        d = by.setdefault(src, [0, 0]); d[0] += 1
+        if r[ix["emails"]].strip():
+            em += 1; d[1] += 1
+    print(f"Today ({today} UTC): {tot} rows added, {em} with an email")
+    for k, (a, b) in sorted(by.items(), key=lambda kv: -kv[1][1])[:25]:
+        print(f"  {k}: {a} rows, {b} with email")
+
+
 if __name__ == "__main__":
     import tracker
     sp = tracker.open_sheet().spreadsheet
-    {"export": export, "import": import_book}[sys.argv[1]](sp)
+    {"export": export, "import": import_book, "stats": stats}[sys.argv[1]](sp)
