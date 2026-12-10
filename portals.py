@@ -607,6 +607,15 @@ LOCAL_BOARDS = [  # (name, country, search URL with {q}, regex a job link must m
     ("StepStone", "Germany", "https://www.stepstone.de/jobs/{slug}", r"/stellenangebote--"),
     ("The Hub", "Nordics", "https://thehub.io/jobs?search={q}", r"/jobs/[0-9a-f]{20,}"),
     ("Built In", "United States", "https://builtin.com/jobs?search={q}", r"/job/"),
+    ("Dice", "United States", "https://www.dice.com/jobs?q={q}", r"/job-detail/"),
+    ("HelloWork", "France", "https://www.hellowork.com/fr-fr/emploi/recherche.html?k={q}", r"/fr-fr/emplois/\d+"),
+    ("Pracuj.pl", "Poland", "https://www.pracuj.pl/praca/{q};kw", r"/praca/.+,oferta,\d+"),
+    ("InfoJobs", "Spain", "https://www.infojobs.net/jobsearch/search-results/list.xhtml?keyword={q}", r"/of-i[0-9a-f]{10,}"),
+    ("XING", "Germany", "https://www.xing.com/jobs/search?keywords={q}", r"/jobs/[a-z0-9-]+-\d+"),
+    ("Job Bank", "Canada", "https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring={q}", r"/jobsearch/jobposting/\d+"),
+    ("Tecnoempleo", "Spain", "https://www.tecnoempleo.com/ofertas-trabajo/?te={q}", r"/rf-[0-9a-f]+"),
+    ("EnglishJobs", "Germany", "https://englishjobs.de/jobs?q={q}", r"/jobs/[^/]+"),
+    ("IamExpat", "Netherlands", "https://www.iamexpat.nl/career/jobs-netherlands?search={q}", r"/career/jobs-netherlands/[^/]+/[^/]+"),
 ]
 
 
