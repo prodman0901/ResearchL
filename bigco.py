@@ -51,9 +51,25 @@ def eightfold():
     return out
 
 
+def microsoft():
+    out = []
+    for q in ("product manager", "product owner", "technical program manager"):
+        for start in (0, 10, 20):
+            d = _j("https://apply.careers.microsoft.com/api/pcsx/search", params={"domain": "microsoft.com", "query": q, "location": "India", "start": start, "sort_by": "distance"})
+            pos = ((d or {}).get("data") or {}).get("positions") or []
+            if not pos:
+                break
+            for j in pos:
+                t = j.get("name") or ""
+                if roles.ROLE_RE.search(t):
+                    url = f"https://apply.careers.microsoft.com/careers/job/{j.get('id')}"
+                    out.append(S.job("Microsoft Careers", t, "Microsoft", ", ".join(j.get("locations") or []), "", url, url, ""))
+    return list({j["url"]: j for j in out}.values())
+
+
 def collect():
     jobs = []
-    for fn in (amazon, eightfold):
+    for fn in (amazon, eightfold, microsoft):
         try:
             got = fn()
         except Exception as e:
