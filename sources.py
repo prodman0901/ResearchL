@@ -596,6 +596,12 @@ def company_contacts(spreadsheet, companies):
         for n, d, e in res:
             known[n.lower()] = e
         print(f"Company contacts: looked up {len(todo)} companies, {sum(1 for _, _, e in res if e)} published a hiring address")
+    try:                                              # contacts you imported from Apollo come first
+        import contacts
+        for k, e in contacts.book_emails(spreadsheet).items():
+            known[k] = e + [x for x in known.get(k, []) if x not in e]
+    except Exception as ex:
+        print(f"[warn] contact book unavailable: {ex}", file=sys.stderr)
     return known
 
 
