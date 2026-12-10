@@ -72,6 +72,8 @@ def quality(post):
     add(EXP_RE.search(text), 10, "experience/level")
     add(APPLY_RE.search(text), 10, "clear apply route")
     add(EMAIL_RE.search(text), 5, "email")
+    add(re.search(r"visa sponsor|sponsorship (available|provided|offered)|we sponsor|relocation (support|assistance|package)|will sponsor|blue card|skilled worker visa", text, re.I)
+        and not re.search(r"no (visa )?sponsorship|unable to sponsor|cannot sponsor|without sponsorship", text, re.I), 10, "visa/relocation support")
     add(200 <= n <= 3000, 10, "substantive")
     add(n < 120, -25, "too thin")
     add(len(re.findall(r"#\w+", text)) >= 8, -10, "hashtag-heavy")

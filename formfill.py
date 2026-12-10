@@ -14,14 +14,20 @@ def me():
     parts = name.split()
     return {"name": name, "first": parts[0] if parts else "", "last": " ".join(parts[1:]) if len(parts) > 1 else (parts[0] if parts else ""),
             "email": os.environ.get("SMTP_USER", os.environ.get("MY_EMAIL", "")), "phone": os.environ.get("MY_PHONE", ""),
-            "linkedin": os.environ.get("MY_LINKEDIN", ""), "city": os.environ.get("MY_CITY", ""),
-            "company": os.environ.get("MY_COMPANY", ""), "resume": os.environ.get("RESUME_PATH", "resume.pdf")}
+            "linkedin": os.environ.get("MY_LINKEDIN", ""), "city": os.environ.get("MY_CITY", "") or "India",
+            "company": os.environ.get("MY_COMPANY", "") or "Lokal",
+            "title": os.environ.get("MY_TITLE", "Product Manager 2"), "exp": os.environ.get("MY_EXP_YEARS", "4"),
+            "notice": os.environ.get("MY_NOTICE", "15 days"), "ctc": os.environ.get("MY_CTC", "31 LPA"),
+            "ectc": os.environ.get("MY_EXPECTED_CTC", "42 LPA"), "resume": os.environ.get("RESUME_PATH", "resume.pdf")}
 
 
 FIELDS = [  # (regex on label/name/placeholder, key)
     (r"first.?name|given.?name", "first"), (r"last.?name|sur.?name|family.?name", "last"),
     (r"full.?name|^name$|your name|legal name", "name"), (r"e-?mail", "email"), (r"phone|mobile|contact number|whatsapp", "phone"),
     (r"linkedin", "linkedin"), (r"current (location|city)|^location|city", "city"), (r"current (company|employer)|employer", "company"),
+    (r"expected (ctc|salary|compensation)|desired (salary|compensation)", "ectc"), (r"current (ctc|salary|compensation)", "ctc"),
+    (r"notice period|available to start|when can you (start|join)", "notice"), (r"(total |years of )?(work )?experience|years of", "exp"),
+    (r"current (job )?(title|role|position)", "title"),
 ]
 
 

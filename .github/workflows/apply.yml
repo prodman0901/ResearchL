@@ -26,6 +26,11 @@ jobs:
           MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
           MY_CITY: ${{ vars.MY_CITY }}
           MY_COMPANY: ${{ vars.MY_COMPANY }}
+          MY_TITLE: "Product Manager 2"
+          MY_EXP_YEARS: "4"
+          MY_NOTICE: "15 days"
+          MY_CTC: "31 LPA"
+          MY_EXPECTED_CTC: "42 LPA"
           RESUME_PATH: resume.pdf
           MAIL_MODE: queue
           DRY_RUN: "false"

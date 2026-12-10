@@ -43,3 +43,4 @@ jobs:
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
           MY_PHONE: ${{ vars.MY_PHONE }}
           MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
+          WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
