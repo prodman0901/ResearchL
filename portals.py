@@ -246,6 +246,52 @@ def bigco_sites(ts):
     return out
 
 
+def turbohire_browser():
+    """TurboHire career pages (Navi, ...): open the page and read the job list the page itself loads. turbohire_orgs.txt = page URLs."""
+    import json as _j
+    out = []
+    try:
+        urls = [l.strip() for l in open("turbohire_orgs.txt") if l.strip().startswith("http")]
+    except OSError:
+        return out
+    sp = _browser()
+    if not sp or not urls:
+        return out
+    try:
+        with sp() as pw:
+            b = pw.chromium.launch()
+            for u in urls:
+                got = []
+                pg = b.new_page()
+                def on(r, got=got):
+                    if "filteredjobs" in r.url:
+                        try:
+                            got.append(r.json())
+                        except Exception:
+                            pass
+                pg.on("response", on)
+                try:
+                    pg.goto(u, timeout=60000); pg.wait_for_timeout(9000)
+                except Exception:
+                    pass
+                comp = (pg.title() or "").strip() or u.split("//")[1].split(".")[0].title()
+                for d in got:
+                    for j in d.get("Result") or []:
+                        t = j.get("JobTitle") or ""
+                        if not _keep_title(t):
+                            continue
+                        loc = ""
+                        try:
+                            loc = ", ".join(x.get("Address", "") for x in _j.loads(j.get("Location") or "[]"))
+                        except Exception:
+                            pass
+                        out.append(S.job("TurboHire", t, comp, loc, j.get("PublishedDate") or "", u, u, ""))
+                pg.close()
+    except Exception as e:
+        print(f"[warn] turbohire: {e}", file=sys.stderr)
+    return out
+
+
 def workinsweden(ts):
     """Sweden. Server-rendered search: /jobs/?s=<term>, job pages /jobs/<slug>-<id>/."""
     import html as h
@@ -561,7 +607,7 @@ def indeed_country(name, title):
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (turbohire_browser, ()), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)

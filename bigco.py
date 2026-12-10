@@ -9,7 +9,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; job-search-script)"}
 EIGHTFOLD = [  # (host, domain) of the company's Eightfold career site; wrong ones simply return nothing
     ("apply.careers.microsoft.com", "microsoft.com"), ("aexp.eightfold.ai", "aexp.com"), ("paypal.eightfold.ai", "paypal.com"),
     ("explore.jobs.netflix.net", "netflix.com"), ("jobs.nutanix.com", "nutanix.com"), ("careers.micron.com", "micron.com"),
-    ("careers.qualcomm.com", "qualcomm.com"), ("netapp.eightfold.ai", "netapp.com"), ("eightfold.ai", "wellsfargo.com"), ("fmr.eightfold.ai", "fmr.com"),
+    ("careers.qualcomm.com", "qualcomm.com"), ("netapp.eightfold.ai", "netapp.com"), ("johndeere.eightfold.ai", "deere.com"), ("astrazeneca.eightfold.ai", "astrazeneca.com"), ("eightfold.ai", "wellsfargo.com"), ("fmr.eightfold.ai", "fmr.com"),
     ("careers.wellsfargo.com", "wellsfargo.com"), ("vanguard.eightfold.ai", "vanguard.com"), ("hpe.eightfold.ai", "hpe.com"),
     ("walmart.eightfold.ai", "walmart.com"), ("starbucks.eightfold.ai", "starbucks.com"), ("capitalone.eightfold.ai", "capitalone.com"),
 ]
