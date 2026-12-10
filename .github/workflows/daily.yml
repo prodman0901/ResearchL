@@ -1,7 +1,9 @@
 name: daily-linkedin-tracker
 on:
   schedule: [{cron: "30 2 * * *"}]   # 02:30 UTC = 08:00 IST daily
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      paid_boards: {description: "Also run the Apify-only boards (iimjobs, Instahyre, Shine, GulfTalent)", default: "false"}
 concurrency: {group: sheet, cancel-in-progress: false}
 jobs:
   run:
@@ -24,6 +26,7 @@ jobs:
           JOB_LIMIT: "25"            # results per board per search
           JOB_BACKEND: "jobspy"      # free scraping library; Apify is used only if a board is blocked (APIFY_FALLBACK)
           APIFY_FALLBACK: "true"
+          ENABLE_PAID_BOARDS: ${{ inputs.paid_boards || 'false' }}
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}    # optional, free: developer.adzuna.com
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           JOOBLE_KEY: ${{ secrets.JOOBLE_KEY }}          # optional, free: jooble.org/api/about

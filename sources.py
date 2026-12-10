@@ -203,6 +203,25 @@ def jobspy_search(site, title, place):
     return out
 
 
+def bayt_free(titles):
+    """Bayt (Middle East) through python-jobspy: free, replaces the paid Apify actor."""
+    out = []
+    try:
+        from jobspy import scrape_jobs
+    except Exception:
+        return out
+    for t in titles[:3]:
+        try:
+            df = scrape_jobs(site_name=["bayt"], search_term=t, results_wanted=JOB_LIMIT, verbose=0)
+        except Exception as e:
+            print(f"[warn] jobspy bayt {t!r}: {str(e)[:120]}", file=sys.stderr)
+            continue
+        for r in df.where(df.notna(), None).to_dict("records"):
+            out.append(job("Bayt", r.get("title"), r.get("company"), r.get("location"), str(r.get("date_posted") or ""),
+                           r.get("job_url"), r.get("job_url_direct"), r.get("description"), "", r.get("company_url"), r.get("company_url_direct")))
+    return out
+
+
 # ---- X (Twitter): optional, the Apify actor is capped on the free plan -----------------------------------------
 def x_posts(query):
     out = []
@@ -609,12 +628,15 @@ def collect_jobs(spreadsheet=None):
                     use_apify = backend == "apify" or backend == "both" or (site in blocked and fallback)
                     if use_apify and not got:
                         jobs += apify_fn[site](t, "Remote" if place == "Remote" else "India")
-        if os.getenv("ENABLE_PAID_BOARDS", "true").lower() == "true":   # no free library for these two
+        try:
+            jobs += bayt_free(titles)                                            # free replacement for the paid Bayt actor
+        except Exception as e:
+            print(f"[warn] bayt_free failed: {e}", file=sys.stderr)
+        if os.getenv("ENABLE_PAID_BOARDS", "false").lower() == "true":    # Apify-only boards: off by default, free sources first
             jobs += iimjobs(titles)
             jobs += instahyre(titles)
             jobs += shine(titles)
             jobs += gulftalent(titles)
-            jobs += bayt(titles)
     if os.getenv("ENABLE_OFFICIAL_APIS", "true").lower() == "true":
         jobs += remotive() + remoteok() + hn_hiring()
         if os.getenv("ENABLE_INTERNATIONAL", "true").lower() == "true":
