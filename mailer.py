@@ -111,7 +111,10 @@ RECRUITER
 First name: {first_name}
 
 LINKEDIN POST
-{post_text}"""
+{post_text}
+
+REGION TONE (style only; never change facts)
+{tone}"""
 # -----------------------------------------------------------------------------
 
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
@@ -123,6 +126,16 @@ def numbers_ok(bullet):
     return all(n in FACT_NUMS for n in NUM_RE.findall(bullet))
 
 
+def _tone_text(post_text):
+    import tone
+    key = tone.detect(post_text)
+    t = tone.hint(key) or "Tone: professional and concise."
+    auth = os.environ.get("WORK_AUTH_LINE", "").strip()
+    if auth and key != "default":
+        t += f" Mention once, briefly and truthfully: {auth}"
+    return t
+
+
 def ai_write(first, post_text, prof):
     """Returns the model's JSON as a dict."""
     from openai import OpenAI
@@ -131,7 +144,8 @@ def ai_write(first, post_text, prof):
         response_format={"type": "json_object"},
         messages=[{"role": "system", "content": SYSTEM_PROMPT},
                   {"role": "user", "content": USER_PROMPT.format(
-                      first_name=first, post_text=post_text[:3000], facts=CANDIDATE_FACTS.strip(), **prof)}])
+                      first_name=first, post_text=post_text[:3000], facts=CANDIDATE_FACTS.strip(),
+                      tone=_tone_text(post_text), **prof)}])
     u = getattr(r, "usage", None)
     if u:
         OPENAI["usd"] += (u.prompt_tokens * float(os.getenv("OPENAI_IN_PER_M", "0.15"))
@@ -218,7 +232,13 @@ def write_first(author, template, prof, post_text, to="", company=""):
                 OPENAI_DEAD["v"] = True
     role = _role_from_text(post_text, prof["role"])
     comp = (company or "").strip() or "your company"
-    subject, _, body = template.format(first_name=first, role=role, company=comp,
+    import tone
+    region = tone.detect(post_text)
+    opening = tone.opening(region, role, comp)
+    auth = os.environ.get("WORK_AUTH_LINE", "").strip()          # e.g. "I am based in India and would need employer sponsorship."
+    if auth and region != "default":
+        opening += " " + auth
+    subject, _, body = template.format(first_name=first, role=role, company=comp, opening=opening,
                                        **{k: v for k, v in prof.items() if k != "role"}).partition("\n")
     return subject.removeprefix("Subject:").strip(), body.strip()
 
