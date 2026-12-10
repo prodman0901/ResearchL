@@ -1,0 +1,551 @@
+Accenture
+Capgemini
+Amazon
+Deloitte
+IBM
+EY Global Delivery Services
+JPMorganChase
+Microsoft
+Oracle
+Concentrix
+Google
+PwC Acceleration Centers
+HSBC
+Wells Fargo
+Hewlett Packard Enterprise
+Dell Technologies
+DXC Technology
+Standard Chartered
+Nokia
+Optum
+Bosch Global Software Technologies
+Citi
+Apple
+Bank of America
+IQVIA
+Cisco
+KPMG Global Services
+SAP
+Deutsche Bank
+Adobe
+Barclays
+American Express
+Qualcomm
+Schneider Electric
+Ericsson
+Honeywell
+State Street
+HP
+Siemens
+JLL
+Morgan Stanley
+Salesforce
+GlobalLogic
+Vodafone
+Ford Motor Company
+S&P Global
+Shell
+BNY
+A.P. Moller - Maersk
+FIS
+Atos
+Intel Corporation
+NatWest Group
+Marriott International
+BT Group
+Samsung Electronics
+Goldman Sachs
+Walmart Global Tech
+Thomson Reuters
+ANZ
+Publicis Sapient
+Alstom
+ADP
+Amdocs
+EPAM Systems
+Uber
+Novartis
+UBS
+R1 RCM
+Broadcom
+Carelon Global Solutions India
+HARMAN International
+Mercedes-Benz Research and Development India
+AMD
+Nagarro
+Northern Trust
+Unilever
+Philips
+Fidelity Investments
+CBRE
+Aon
+NielsenIQ
+LSEG (London Stock Exchange Group)
+DBS Bank
+Fiserv
+Target
+Caterpillar Inc.
+Verizon
+Societe Generale Global Solution Centre
+Fujitsu
+Synechron
+Flex
+GSK
+PayPal
+ZF Group
+Sopra Steria
+PepsiCo
+LG Electronics
+LinkedIn
+ServiceNow
+Commonwealth Bank
+GE HealthCare
+OpenText
+Broadridge
+ZS Associates
+Airbus
+Boeing
+Synopsys
+WTW
+Mastercard
+Renault Nissan Technology & Business Centre India
+Visa
+MetLife
+NVIDIA
+Johnson Controls
+Conduent
+Novo Nordisk
+FactSet
+SLB
+Micron Technology
+Siemens Healthineers
+Emerson
+Freshworks
+Nomura
+Nielsen
+Thermo Fisher Scientific
+Sanofi
+Marsh McLennan
+Synchrony
+Morningstar
+Infor
+TE Connectivity
+Blue Yonder
+HERE Technologies
+Amadeus
+Juniper Networks
+BlackRock
+Volvo Group
+Kantar
+Unisys
+bp
+DP World
+Eli Lilly
+Lowe's India
+NetApp
+Eaton
+Guidehouse
+Bayer
+Applied Materials
+Clarivate
+SS&C Technologies
+Tesco Bengaluru
+John Deere
+eClinicalWorks
+Procter & Gamble
+Netcracker
+Temenos
+Atlassian
+Epsilon
+First American
+Qatar Airways
+Texas Instruments
+TransUnion
+Cotiviti
+Stellantis
+Lenovo
+Revolut
+Dassault Systèmes
+NXP Semiconductors
+Akamai Technologies
+UKG
+Allstate India
+Orange Business
+NAB
+HighRadius
+Infineon Technologies
+Intuit
+Mercer
+Merck Group
+T-Systems International
+Ameriprise Financial Services, LLC
+Qualitest
+athenahealth
+ICE
+Fidelity International
+Electronic Arts
+Chubb
+Baker Hughes
+Bristol Myers Squibb
+Bain & Company
+Zscaler
+Gartner
+Rockwell Automation
+Swiss Re
+Nutanix
+Worldline
+General Mills
+Volkswagen Group Technology Solutions India
+Hitachi Vantara
+RealPage
+Ness Digital Engineering
+Principal Financial Group
+StoneRiver
+Autodesk
+Cummins Inc.
+Expedia Group
+MSCI
+Tavant
+AB InBev
+Cvent
+Visteon
+Manhattan Associates
+Lumen Technologies
+Wabtec
+Allianz Technology
+Red Hat
+Thales
+Chetu
+Mr. Cooper
+Telstra
+Mavenir
+Finastra
+Huron
+Moody's
+Palo Alto Networks
+Sprinklr
+Xebia
+Pegasystems
+Diebold Nixdorf
+TIAA
+Stryker
+BMC Software
+Cimpress
+Arcesium
+Tekion
+Informatica
+o9 Solutions
+CSG International
+NICE
+Warner Bros. Discovery
+Guardian Life
+Evernorth Health Services
+Signify
+Teradata
+Ecolab
+Light & Wonder
+Chegg
+Sun Life
+Rackspace Technology
+Avalara
+NCR Atleos
+Hudl
+Voya India
+Zeta
+Enphase Energy
+STMicroelectronics
+Fareportal
+GlobalData Academia
+Macquarie Group
+Agilysys
+NCR Voyix
+Sony India Software Centre
+LKQ
+Colgate-Palmolive
+e2open
+WPP
+Ipsos
+Trellix
+Rippling
+Syncfusion
+Computacenter
+Entain
+Veradigm
+Clean Harbors
+Rakuten India
+FICO
+Keysight Technologies
+Yardi
+PowerSchool
+Numerator
+Delta Air Lines
+Commvault
+CDK Global
+Cohesity
+DAZN
+MathWorks
+Samsung SDS
+Zebra Technologies
+Aptean Food & Beverage
+F5
+Azentio
+Media.net
+Altera Digital Health India
+Tide
+Indeed
+Zinnia
+Motorola Solutions
+Cornerstone OnDemand
+Phenom
+Icertis
+Providence India
+Qualys
+Anthology
+ConnectWise
+Innovaccer
+ZoomInfo
+The D. E. Shaw Group
+Dun & Bradstreet
+Equifax
+Mobileum
+MRI Software
+Deutsche Telekom Digital Labs
+Omnicom Global Solutions
+Gallagher Center of Excellence
+Ivanti
+Landis+Gyr
+Worldpay
+Chain-Sys
+Zeta Global
+Ellucian
+Twilio
+Western Union
+HighLevel
+Netradyne
+Kore.ai
+Q2
+GE Vernova
+Meditab Software
+Institutional Shareholder Services
+Wayfair
+UPS Supply Chain Solutions
+GoTo Group
+Civica Education Operations
+Sinch
+New Relic
+Bottomline
+dunnhumby
+Gupshup
+Impact Analytics
+BOLD
+Cloudera
+Greenway Health
+SHL
+Solartis
+Precisely
+Progress Software
+Confluent
+Newfold Digital
+Accordion
+Solera
+Aurus
+CareStack
+SymphonyAI
+IG Group
+Coinbase
+WiseTech Global
+ThoughtSpot
+FNZ Ireland (IPSI)
+Backbase
+Arcadia
+Simplify Healthcare
+Xperi
+Deliveroo
+ChargePoint
+Druva
+IDP Education Digital Campus
+PubMatic
+RxLogix
+TraceLink
+Bloomberg
+FULL Creative
+CommerceIQ
+NEC Corporation
+Remote
+6sense
+SOTI
+Poshmark
+FourKites
+Fastenal India
+nference
+Biz2X
+HackerRank
+JumpCloud
+Forage
+Loyalty Juggernaut
+Plivo
+blackNgreen
+SalezShark
+Avathon
+Scale AI
+ION Investment Group
+Eventbrite
+Acabes International
+3M
+Abacus.AI
+Abbott
+ABC Fitness
+adidas
+Agilent Technologies
+Agoda
+Airbnb
+Aker Solutions
+Altair
+Alvarez & Marsal
+American Airlines
+Analog Devices
+Arista Networks
+Ashland
+Assent
+AstraZeneca
+Avaya
+Avery Dennison
+AXA
+Baxter
+BNP Paribas
+BorgWarner
+Cargill
+Carlsberg
+Carrier
+Check Point Software
+Chevron
+Citizens Financial Group
+Clariant
+CMA CGM
+CME Group
+CNH
+Collins Aerospace
+Comcast
+Continental
+Corning
+Costco
+Cubic
+Dai-ichi Life
+Daikin
+Daimler Truck
+DAMAC Group
+Databricks
+Deepwatch
+DHL
+Dover
+DuPont
+eBay
+Eisai
+Euronet Worldwide
+Evonik
+Experian
+ExxonMobil
+Festo
+Flowserve
+Forvia
+Foxconn
+Fulcrum Digital
+GlobalFoundries
+HCA Healthcare
+HEINEKEN
+Henkel
+Hexagon
+Hitachi Energy
+Huawei
+Hyundai Mobis
+Hyundai Motor
+IKEA (Ingka Group)
+Intuitive
+Invesco
+JAGGAER
+Kimberly-Clark
+KLA
+Kraft Heinz
+L'Oréal
+Lam Research
+LeadIQ
+Lennox International
+Lloyds Banking Group
+Logitech
+Lubrizol
+Magna International
+Makino
+MANN+HUMMEL
+Map My Crop
+Markem-Imaje
+Marvell
+McDonald's
+MediaTek
+Medtronic
+Meta
+Meta Platforms
+METRO Global Solution Centre
+Microchip Technology
+Mindcrest
+MUFG
+Nestle
+Nestlé
+Netflix
+Netgear
+Panasonic
+Pfizer
+Pratt & Whitney
+Ramboll
+Reckitt
+Redwood Software
+Renesas
+Riverbed
+Roche
+Saab
+SABIC
+Sabre
+Safran
+Sandoz
+Schaeffler
+Scribd
+Self Financial
+Sonatype
+Southwest Airlines
+Synaptics
+Syngenta
+T-Mobile US
+TechnipFMC
+The Cigna Group
+The Standard
+The Walt Disney Company
+TomTom
+Toyo Engineering
+Toyota
+Trimble
+Valeo
+Vanguard
+Verint
+Western Digital
+Whirlpool
+Workday
+XMOS
+Yamaha Motor
+Yum! Brands
+ZF LIFETEC
+Zimmer Biomet
+Zurich Insurance
+Abercrombie & Fitch
+Nordex
+BMS
+T-Mobile
+BASF
+ArcelorMittal
+Dover (PSG)
+JPMorgan Chase
+L'Oreal
+Rolls-Royce
+Carlsberg Group
+SAP Labs
+Best Buy
+Heineken
+Rapid7
