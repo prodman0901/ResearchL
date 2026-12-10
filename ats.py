@@ -82,6 +82,7 @@ def workday():
                                   data=_json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q}), timeout=20)
                 if r.status_code != 200:
                     break
+                print(f"workday ok: {tenant}.{wd}/{site} total={r.json().get('total')}")
                 for j in r.json().get("jobPostings", []):
                     if roles.ROLE_RE.search(j.get("title") or ""):
                         url = f"https://{tenant}.{wd}.myworkdayjobs.com/{site}{j.get('externalPath', '')}"
@@ -138,6 +139,11 @@ def collect():
     with ThreadPoolExecutor(12) as ex:
         res = list(ex.map(one, sl))
     jobs = [j for r in res for j in r]
+    try:
+        import bigco
+        jobs += bigco.collect()
+    except Exception as e:
+        print(f"[warn] bigco failed: {e}", file=sys.stderr)
     try:
         jobs += workday()
     except Exception as e:
