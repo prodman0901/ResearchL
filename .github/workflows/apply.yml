@@ -5,7 +5,7 @@ on:
       mode: {description: "run = try the sheet's apply links; demo = dry run on a few live jobs", default: "run"}
       live: {description: "true = actually submit applications (default false = fill only, nothing is sent)", default: "false"}
       max_tries: {description: "most forms to try this run", default: "40"}
-concurrency: {group: sheet, cancel-in-progress: false}
+concurrency: {group: "${{ inputs.mode == 'demo' && 'apply-demo' || 'sheet' }}", cancel-in-progress: false}
 jobs:
   apply:
     runs-on: ubuntu-latest
