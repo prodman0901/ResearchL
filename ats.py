@@ -49,7 +49,49 @@ def one(slug):
             url = f"https://jobs.smartrecruiters.com/{slug}/{j.get('id')}"
             out.append(S.job("SmartRecruiters", j["name"], (j.get("company") or {}).get("name") or slug.title(),
                              ", ".join(x for x in (loc.get("city"), loc.get("country", "").upper()) if x), "", url, url, ""))
+    d = _get(f"https://apply.workable.com/api/v1/widget/accounts/{slug}")           # Workable: public widget feed
+    for j in (d or {}).get("jobs", []):
+        if roles.ROLE_RE.search(j.get("title") or ""):
+            url = j.get("url") or j.get("shortlink") or ""
+            out.append(S.job("Workable", j["title"], (d or {}).get("name") or slug.title(),
+                             ", ".join(x for x in (j.get("city"), j.get("country")) if x), S.strip_html(j.get("description") or "")[:2000], url, url, ""))
+    d = _get(f"https://{slug}.recruitee.com/api/offers/")                           # Recruitee: public offers API
+    for j in (d or {}).get("offers", []):
+        if roles.ROLE_RE.search(j.get("title") or ""):
+            url = j.get("careers_url") or ""
+            out.append(S.job("Recruitee", j["title"], j.get("company_name") or slug.title(), j.get("location") or "",
+                             S.strip_html(j.get("description") or "")[:2000], url, url, ""))
     out += keka(slug) + freshteam(slug)
+    return out
+
+
+def workday():
+    """Workday career sites: the public JSON the page itself loads. Lines of workday_companies.txt: tenant|wdN|site."""
+    import roles, json as _json
+    out = []
+    try:
+        lines = [l.strip() for l in open("workday_companies.txt") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return out
+    def one_wd(line):
+        tenant, wd, site = line.split("|")
+        got = []
+        for q in ("product manager", "product owner"):
+            try:
+                r = requests.post(f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs", headers={**UA, "Content-Type": "application/json"},
+                                  data=_json.dumps({"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q}), timeout=20)
+                if r.status_code != 200:
+                    break
+                for j in r.json().get("jobPostings", []):
+                    if roles.ROLE_RE.search(j.get("title") or ""):
+                        url = f"https://{tenant}.{wd}.myworkdayjobs.com/{site}{j.get('externalPath', '')}"
+                        got.append(S.job("Workday", j["title"], tenant.title(), j.get("locationsText") or "", "", url, url, ""))
+            except Exception:
+                break
+        return got
+    with ThreadPoolExecutor(8) as ex:
+        for g in ex.map(one_wd, lines):
+            out += g
     return out
 
 
@@ -96,5 +138,9 @@ def collect():
     with ThreadPoolExecutor(12) as ex:
         res = list(ex.map(one, sl))
     jobs = [j for r in res for j in r]
+    try:
+        jobs += workday()
+    except Exception as e:
+        print(f"[warn] workday failed: {e}", file=sys.stderr)
     print(f"portal ats (greenhouse/lever/ashby): {len(jobs)} jobs from {sum(1 for r in res if r)} of {len(sl)} companies")
     return jobs
