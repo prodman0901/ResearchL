@@ -19,13 +19,13 @@ ROLE_RE = re.compile(
     r"|\bMD.?s? office|managing director.?s? office|office of the (MD|CEO|CTO|managing director)|\bCEO.?s? office"
     r"|\bBizOps\b|business operations"
     r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
-    r"|invest(ment|or relations)|venture|private equity|\bVC\b|equity research|program(me)? manager"
+    r"|invest(ment|or relations)|venture|\bM&A\b|mergers (and|&) acquisitions|corporate development|private equity|\bVC\b|equity research|program(me)? manager"
     r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager", re.I)
 
 
 def role_type(head):
     h = head
-    if re.search(r"invest(ment|or relations)|venture|private equity|\bVC\b|equity research", h, re.I): return "Investment"
+    if re.search(r"invest(ment|or relations)|venture|\bM&A\b|corporate development|private equity|\bVC\b|equity research", h, re.I): return "Investment"
     if re.search(r"\bconsultan|\bconsulting\b", h, re.I): return "Consulting"
     if re.search(r"\bMD.?s? office|managing director.?s? office|office of the|\bCEO.?s? office", h, re.I): return "MD/CEO Office"
     if re.search(r"digital transformation|transformation (lead|head|manager)|digital (head|lead|manager|strategy)", h, re.I): return "Digital Transformation"
