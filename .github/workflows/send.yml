@@ -30,6 +30,7 @@ jobs:
           SEND_WINDOW_IST: "0-24"    # e.g. "8-21" to send only during office hours
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SENDERS: ${{ secrets.SENDERS }}          # optional extra accounts: a@gmail.com:apppassword;b@gmail.com:apppassword
           MY_NAME: ${{ vars.MY_NAME }}
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}

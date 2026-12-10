@@ -474,6 +474,48 @@ def findajob_uk(ts):
     return out
 
 
+LOCAL_BOARDS = [  # (name, country, search URL with {q}, regex a job link must match)
+    ("Reed", "United Kingdom", "https://www.reed.co.uk/jobs/{slug}-jobs", r"/jobs/[^/]+/\d+"),
+    ("Totaljobs", "United Kingdom", "https://www.totaljobs.com/jobs/{slug}", r"/job/[^/]+/"),
+    ("IrishJobs", "Ireland", "https://www.irishjobs.ie/jobs/{slug}", r"/job/[^/]+/"),
+    ("StepStone", "Germany", "https://www.stepstone.de/jobs/{slug}", r"/stellenangebote--"),
+    ("The Hub", "Nordics", "https://thehub.io/jobs?search={q}", r"/jobs/[0-9a-f]{20,}"),
+    ("Built In", "United States", "https://builtin.com/jobs?search={q}", r"/job/"),
+]
+
+
+def local_boards(ts):
+    """Local portals that open in a headless browser without a human check. Boards that show a captcha / 'verify you are human'
+    page (SEEK, Pracuj, InfoJobs, JobStreet, NodeFlair, Landing.jobs, APEC ...) are not touched."""
+    import urllib.parse as up
+    sp = _browser()
+    if not sp:
+        return []
+    out, seen = [], set()
+    with sp() as pw:
+        b = pw.chromium.launch()
+        for name, country, tmpl, pat in LOCAL_BOARDS:
+            for t in ts[:2]:
+                pg = b.new_page()
+                try:
+                    pg.goto(tmpl.format(q=up.quote_plus(t), slug=re.sub(r"\W+", "-", t.lower()).strip("-")), wait_until="domcontentloaded", timeout=35000)
+                    pg.wait_for_timeout(4000)
+                    if re.search(r"verify|security verification|human|captcha", pg.inner_text("body")[:300], re.I):
+                        pg.close(); break                       # human check: skip this board
+                    items = pg.eval_on_selector_all("a[href]", "e=>e.map(a=>[a.href, a.innerText.trim()])")
+                except Exception:
+                    items = []
+                pg.close()
+                for href, text in items:
+                    title = (text.split("\n")[0] if text else "").strip()
+                    if not re.search(pat, href) or not title or href in seen or not _keep_title(title):
+                        continue
+                    seen.add(href)
+                    out.append(S.job(name, title, "", country, "", href, href, ""))
+        b.close()
+    return out
+
+
 def indeed_country(name, title):
     """Indeed in that country via the free python-jobspy library (Indeed runs a site per country)."""
     try:
@@ -494,7 +536,7 @@ def indeed_country(name, title):
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)

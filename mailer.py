@@ -37,7 +37,7 @@ BATCH_PAUSE = float(os.getenv("BATCH_PAUSE_SECS", "90"))     # rest between batc
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
-              "author", "subject", "body", "post_url", "message_id"]
+              "author", "subject", "body", "post_url", "message_id", "sender"]
 
 # ---- Generic follow-ups (same for everyone). Edit freely. -------------------
 FOLLOWUP_1 = """Hi {first_name},
@@ -177,11 +177,24 @@ def profile():
 
 
 
-def compose(to, subject, body, resume=None, reply_to_id=None):
+def senders():
+    """Sending accounts: SMTP_USER first, then any in SENDERS ('a@gmail.com:apppass;b@gmail.com:apppass')."""
+    out = [{"user": os.environ["SMTP_USER"], "pw": os.environ["SMTP_APP_PASSWORD"]}]
+    for pair in re.split(r"[;\n,]+", os.environ.get("SENDERS", "")):
+        if ":" in pair:
+            u, pw = pair.split(":", 1)
+            u, pw = u.strip(), pw.strip().replace(" ", "")
+            if "@" in u and pw and u.lower() not in {o["user"].lower() for o in out}:
+                out.append({"user": u, "pw": pw})
+    return out
+
+
+def compose(to, subject, body, resume=None, reply_to_id=None, sender=None):
     msg = EmailMessage()
+    sender = sender or os.environ["SMTP_USER"]
     msg["Subject"] = subject
-    msg["From"], msg["To"] = os.environ["SMTP_USER"], to
-    msg["Message-ID"] = make_msgid(domain=os.environ["SMTP_USER"].split("@")[-1])
+    msg["From"], msg["To"] = sender, to
+    msg["Message-ID"] = make_msgid(domain=sender.split("@")[-1])
     if reply_to_id:
         msg["In-Reply-To"] = msg["References"] = reply_to_id
     msg.set_content(body.strip() + "\n")
@@ -271,11 +284,11 @@ def days_since(ts):
         return -1
 
 
-def check_replies(rows, active):
+def check_replies(rows, active, user=None, pw=None):
     """Mark rows 'replied' if the address has written back. Live mode only."""
     try:
         m = imaplib.IMAP4_SSL("imap.gmail.com")
-        m.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
+        m.login(user or os.environ["SMTP_USER"], pw or os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
         for r in rows:
             if r["status"] in active:
                 d = datetime.strptime(r["first_sent"][:10], "%Y-%m-%d").strftime("%d-%b-%Y")
@@ -294,11 +307,11 @@ def parse_ts(ts):
         return None
 
 
-def check_bounces(rows):
+def check_bounces(rows, user=None, pw=None):
     """Mark addresses that bounced (mailer-daemon replies, last 7 days) so nothing more is sent to them."""
     try:
         m = imaplib.IMAP4_SSL("imap.gmail.com")
-        m.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
+        m.login(user or os.environ["SMTP_USER"], pw or os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
         d = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%d-%b-%Y")
         typ, data = m.search(None, f'(FROM "mailer-daemon" SINCE {d})')
         bad = set()
@@ -324,7 +337,11 @@ def send_due(spreadsheet):
     lo, hi = (int(x) for x in SEND_WINDOW_IST.split("-"))
     if DRY_RUN:
         print(f"DRY RUN: {len(queued)} emails queued, nothing sent"); return rows
-    check_replies(rows, {"sent", "followup1 sent"}); check_bounces(rows)
+    accts = senders(); primary = accts[0]["user"].lower()
+    own = lambda r: (r.get("sender") or primary).lower()
+    for a in accts:                                                  # each mailbox checks the replies/bounces of its own emails
+        mine = [r for r in rows if own(r) == a["user"].lower()]
+        check_replies(mine, {"sent", "followup1 sent"}, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
     now_utc = datetime.now(timezone.utc)
     stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
     kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
@@ -336,21 +353,34 @@ def send_due(spreadsheet):
         ramp_days = max(0, (ist_now.date() - datetime.strptime(RAMP_START_DATE, "%Y-%m-%d").date()).days)
     except ValueError:
         ramp_days = 0
-    cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * ramp_days)          # warm-up ramp, per IST calendar day
-    room = min(HOURLY_MAX, cap - len(today))
+    cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * ramp_days)          # warm-up ramp, per sending account per IST day
+    sent_by = {a["user"].lower(): 0 for a in accts}
+    for r in rows:
+        for c in ("first_sent", "followup1_sent", "followup2_sent"):
+            t = parse_ts(r[c])
+            if t and t >= day_start:
+                sent_by[own(r)] = sent_by.get(own(r), 0) + 1
+    hour_by = {u: 0 for u in sent_by}
+    left = lambda u: min(HOURLY_MAX - hour_by[u], cap - sent_by[u])         # what this account may still send this hour
+    room = sum(max(left(u), 0) for u in sent_by)
     domains = {}
     for _, a in last24:
         domains[a.split("@")[-1].lower()] = domains.get(a.split("@")[-1].lower(), 0) + 1
     _ds = day_start
     split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent", "followup1_sent", "followup2_sent")}
     print(f"Sent today (IST) by type: first emails {split['first_sent']}, follow-up 1 {split['followup1_sent']}, follow-up 2 {split['followup2_sent']}")
-    print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap}; this hour up to {max(room, 0)}")
+    print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap} per account x {len(accts)} account(s); this hour up to {max(room, 0)}")
     if not (lo <= ist_hour < hi) or room <= 0:
         print("Outside send window or at the daily cap: nothing sent this hour")
         save_log(log, rows); return rows
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
-    server = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
-    server.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"])
+    servers, pw_of = {}, {a["user"].lower(): a["pw"] for a in accts}
+
+    def conn(u):
+        if u not in servers:
+            sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
+            sv.login(next(a["user"] for a in accts if a["user"].lower() == u), pw_of[u]); servers[u] = sv
+        return servers[u]
     sent = 0
     try:
         jobs = []
@@ -361,22 +391,30 @@ def send_due(spreadsheet):
         jobs += [("first", r) for r in queued]
         for kind, r in jobs:
             if sent >= room: break
+            if kind == "first":                                    # new emails go out from the account with the most room left
+                u = max(sent_by, key=left)
+            else:                                                  # follow-ups stay with the account that sent the first email
+                u = own(r)
+            if u not in sent_by or left(u) <= 0:
+                continue
             if blocked_company(r["to"], r["author"], r["subject"]):
                 r["status"] = "skipped (own employer)"; continue
             dom = r["to"].split("@")[-1].lower()
             if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
             if kind == "first":
-                msg = compose(r["to"], r["subject"], r["body"], resume)
+                msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
             else:
                 first = greeting_name(r["author"], r["to"])
                 text = FOLLOWUP_1 if kind == "f1" else FOLLOWUP_2
                 msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
-                              text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None)
+                              text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
             try:
-                server.send_message(msg)
+                conn(u).send_message(msg)
             except Exception as e:
                 r["status"] = f"failed: {e}"[:200]; continue
+            sent_by[u] += 1; hour_by[u] += 1
             if kind == "first":
+                r["sender"] = u
                 r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
             elif kind == "f1":
                 r["status"], r["followup1_sent"] = "followup1 sent", now()
@@ -386,9 +424,11 @@ def send_due(spreadsheet):
             if sent % 3 == 0: save_log(log, rows)
             time.sleep(random.uniform(GAP_MIN, GAP_MAX))
     finally:
-        try: server.quit()
-        except Exception: pass
+        for sv in servers.values():
+            try: sv.quit()
+            except Exception: pass
     save_log(log, rows)
+    print("Sent today by account: " + ", ".join(f"{u} {n}" for u, n in sent_by.items()))
     print(f"Hourly send: {sent} emails ({len([r for r in rows if r['status'] == 'queued'])} still queued)")
     STATS["first"] = sent
     return rows
