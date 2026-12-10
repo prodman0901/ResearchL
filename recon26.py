@@ -10,4 +10,4 @@ import html
 txt=re.sub(r"<script.*?</script>|<style.*?</style>","",t,flags=re.S); txt=html.unescape(re.sub(r"<[^>]+>","\n",txt))
 lines=[l.strip() for l in txt.split("\n") if 2<len(l.strip())<60]
 print("LIVE text",len(lines),flush=True)
-for l in lines[:400]: print("LIVE |",l,flush=True)
+print("FLEX "+" ;; ".join(lines),flush=True)
