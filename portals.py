@@ -221,6 +221,31 @@ def arbeidsplassen(ts):
     return out
 
 
+def bigco_sites(ts):
+    """Wells Fargo and Apple career sites (server-rendered lists, India filter), several result pages each."""
+    import html as h
+    out, seen = [], set()
+    specs = [("Wells Fargo", "https://www.wellsfargojobs.com", "https://www.wellsfargojobs.com/en/jobs/",
+              lambda t, pg: {"search": t, "country": "India", "pagesize": 20, "page": pg}, r'href="(/en/jobs/r-\d+/[^"]+)"[^>]*>(.*?)</a>'),
+             ("Apple", "https://jobs.apple.com", "https://jobs.apple.com/en-in/search",
+              lambda t, pg: {"location": "india-INDC", "search": t, "page": pg}, r'href="(/en-in/details/\d+/[^"?]+)[^"]*"[^>]*>(.*?)</a>')]
+    for name, base, url0, params, rx in specs:
+        for t in ("product manager", "product owner", "technical program manager")[:3]:
+            for pg in (1, 2, 3):
+                r = _get(url0, params=params(t, pg))
+                items = re.findall(rx, r.text, re.S) if r else []
+                if not items:
+                    break
+                for href, inner in items:
+                    title = h.unescape(S.strip_html(inner)).strip()
+                    url = base + href
+                    if url in seen or not title or not _keep_title(title):
+                        continue
+                    seen.add(url)
+                    out.append(S.job(name, title, name, "India", "", url, url, ""))
+    return out
+
+
 def workinsweden(ts):
     """Sweden. Server-rendered search: /jobs/?s=<term>, job pages /jobs/<slug>-<id>/."""
     import html as h
@@ -536,7 +561,7 @@ def indeed_country(name, title):
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
