@@ -292,6 +292,61 @@ def turbohire_browser():
     return out
 
 
+def free_job_apis(ts):
+    """Free public job APIs/feeds: Arbeitnow (Germany/DACH), Sweden's official JobTech API, and remote boards
+    (Remotive, RemoteOK, Himalayas, Jobicy, Working Nomads, We Work Remotely). Titles are filtered by role."""
+    import html as h
+    out = []
+
+    def add(src, title, comp, loc, url, desc="", posted=""):
+        title = h.unescape(S.strip_html(title or "")).strip()
+        if title and url and _keep_title(title):
+            out.append(S.job(src, title, comp or "", loc or "", posted, url, url, S.strip_html(desc or "")[:1500]))
+
+    def jget(url, **kw):
+        try:
+            r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; job-search-script)", "Accept": "application/json"}, timeout=25, **kw)
+            return r.json() if r.status_code == 200 else None
+        except Exception:
+            return None
+    for pg in range(1, 6):
+        d = jget("https://www.arbeitnow.com/api/job-board-api", params={"page": pg}) or {}
+        for j in d.get("data", []):
+            add("Arbeitnow DE", j.get("title"), j.get("company_name"), j.get("location"), j.get("url"), j.get("description"))
+    for q in ("product manager", "product owner", "produktmanager"):
+        d = jget("https://jobsearch.api.jobtechdev.se/search", params={"q": q, "limit": 100}) or {}
+        for j in d.get("hits", []):
+            add("JobTech SE", j.get("headline"), (j.get("employer") or {}).get("name"), (j.get("workplace_address") or {}).get("municipality") or "Sweden",
+                j.get("webpage_url"), (j.get("description") or {}).get("text"), j.get("publication_date"))
+    d = jget("https://remotive.com/api/remote-jobs", params={"search": "product"}) or {}
+    for j in d.get("jobs", []):
+        add("Remotive", j.get("title"), j.get("company_name"), j.get("candidate_required_location") or "Remote", j.get("url"), j.get("description"), j.get("publication_date"))
+    d = jget("https://remoteok.com/api") or []
+    for j in d if isinstance(d, list) else []:
+        if isinstance(j, dict) and j.get("position"):
+            add("RemoteOK", j.get("position"), j.get("company"), j.get("location") or "Remote", j.get("url"), j.get("description"), j.get("date"))
+    d = jget("https://himalayas.app/jobs/api", params={"limit": 100, "q": "product"}) or {}
+    for j in d.get("jobs", []):
+        add("Himalayas", j.get("title"), j.get("companyName"), ", ".join(j.get("locationRestrictions") or []) or "Remote", j.get("applicationLink") or j.get("guid"), j.get("description"), j.get("pubDate"))
+    d = jget("https://jobicy.com/api/v2/remote-jobs", params={"count": 50, "tag": "product manager"}) or {}
+    for j in d.get("jobs", []):
+        add("Jobicy", j.get("jobTitle"), j.get("companyName"), j.get("jobGeo") or "Remote", j.get("url"), j.get("jobDescription"), j.get("pubDate"))
+    d = jget("https://www.workingnomads.com/api/exposed_jobs/") or []
+    for j in d if isinstance(d, list) else []:
+        add("Working Nomads", j.get("title"), j.get("company_name"), j.get("location") or "Remote", j.get("url"), j.get("description"), j.get("pub_date"))
+    try:
+        r = requests.get("https://weworkremotely.com/categories/remote-product-jobs.rss", headers={"User-Agent": "Mozilla/5.0"}, timeout=25)
+        for it in re.findall(r"<item>(.*?)</item>", r.text, re.S):
+            t = re.search(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", it, re.S)
+            l = re.search(r"<link>(.*?)</link>", it, re.S)
+            if t and l:
+                comp, _, role = t.group(1).partition(":")
+                add("We Work Remotely", role or comp, comp if role else "", "Remote", l.group(1).strip())
+    except Exception:
+        pass
+    return list({j["url"]: j for j in out}.values())
+
+
 def workinsweden(ts):
     """Sweden. Server-rendered search: /jobs/?s=<term>, job pages /jobs/<slug>-<id>/."""
     import html as h
@@ -607,7 +662,7 @@ def indeed_country(name, title):
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (turbohire_browser, ()), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (turbohire_browser, ()), (free_job_apis, (ts,)), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
