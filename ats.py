@@ -136,7 +136,7 @@ def freshteam(slug):
 
 def collect():
     sl = slugs()
-    with ThreadPoolExecutor(12) as ex:
+    with ThreadPoolExecutor(24) as ex:
         res = list(ex.map(one, sl))
     jobs = [j for r in res for j in r]
     try:
