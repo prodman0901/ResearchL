@@ -284,3 +284,44 @@ Jio Financial Services|https://www.jfs.in/
 General Mills|https://careers.generalmills.com/
 Mars|https://careers.mars.com/
 Southwest Airlines|https://careers.southwest.com/
+GitLab|https://about.gitlab.com/jobs/
+Automattic|https://automattic.com/work-with-us/
+Zapier|https://zapier.com/jobs
+Buffer|https://buffer.com/journey
+Doist|https://doist.com/careers/
+37signals|https://37signals.com/jobs/
+Toggl|https://toggl.com/jobs/
+DuckDuckGo|https://duckduckgo.com/hiring
+Canonical|https://canonical.com/careers
+Mozilla|https://www.mozilla.org/en-US/careers/
+Grafana Labs|https://grafana.com/about/careers/
+PostHog|https://posthog.com/careers
+Supabase|https://supabase.com/careers
+ClickHouse|https://clickhouse.com/company/careers
+n8n|https://n8n.io/careers/
+Tailscale|https://tailscale.com/careers
+Netlify|https://www.netlify.com/careers/
+Sentry|https://sentry.io/careers/
+Sourcegraph|https://sourcegraph.com/jobs
+1Password|https://1password.com/careers/
+Bitwarden|https://bitwarden.com/careers/
+Chainguard|https://www.chainguard.dev/careers
+OpenZeppelin|https://www.openzeppelin.com/careers
+Coinbase|https://www.coinbase.com/careers
+Oyster|https://www.oysterhr.com/careers
+Multiplier|https://www.multiplier.ai/careers
+SafetyWing|https://safetywing.com/careers
+Toptal|https://www.toptal.com/careers
+Upwork|https://www.upwork.com/careers
+Contra|https://contra.com/careers
+Help Scout|https://www.helpscout.com/company/careers/
+Mural|https://www.mural.co/careers
+Aha|https://www.aha.io/company/careers
+HighLevel|https://www.gohighlevel.com/careers
+YipitData|https://www.yipitdata.com/careers
+TRM Labs|https://www.trmlabs.com/careers
+BJAK|https://www.bjak.my/careers
+ClickUp|https://clickup.com/careers
+Shopify|https://www.shopify.com/careers
+Airbnb|https://careers.airbnb.com/
+Canva|https://www.canva.com/careers/
