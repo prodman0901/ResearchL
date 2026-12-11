@@ -1,5 +1,5 @@
 """Sends dev-project outreach from tab dev_leads. OFF unless DEV_SEND=true and DEV_SENDERS (a separate Gmail) + DEV_NAME + DEV_PORTFOLIO are set.
-Account order: job accounts first (spare quota only, and only when no job email is queued), then the dedicated 4th account DEV_SENDERS. Follow-ups on days 1,3,7,14,30; reply or bounce stops the chain.
+Account order: job accounts first (spare quota only, and only when no job email is queued), then the dedicated 4th account DEV_SENDERS. Follow-ups on days 1,3,7,14,30; reply or bounce stops the chain."""
 import os, random, re, smtplib, ssl, sys, time
 from datetime import datetime, timedelta, timezone
 import mailer
