@@ -207,7 +207,7 @@ def portal_tenders():
     """Government tender portals (tender_portals.csv): open each portal's notice list, follow software / IT / digital notices and take the
     contact address printed on the notice (procurement or project office). Best effort: portals that need a login or JavaScript give nothing."""
     import csv
-    from urllib.parse import urljoin
+    from urllib.parse import urljoin, urlparse
     kw = re.compile(r"software|logiciel|informati|sistema|plataforma|plateforme|num[eé]rique|desarrollo de|aplicaci|aplica[cç][aã]o|\bTIC\b|Softwareentwicklung|information system|digital|\bICT\b|\bIT\b|web ?(site|portal)|application|e-?gov|portal|ERP|database|cloud|data (management|analytics)|automation|artificial intelligence|\bAI\b|mobile app|system (development|design|implementation)|consultanc", re.I)
     junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
     out = []
@@ -226,11 +226,29 @@ def portal_tenders():
         except Exception:
             return res
         links = []
+        host = urlparse(row["Portal_URL"]).netloc
+
+        def harvest(page_html, base):
+            for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', page_html, re.S | re.I):
+                t = clean(m.group(2))
+                if 15 < len(t) < 250 and kw.search(t) and not re.search(r"login|register|sign ?in|contact us|privacy|cookie", t, re.I):
+                    links.append((urljoin(base, m.group(1)), t))
+        harvest(html_, row["Portal_URL"])
+        # second level: category / notice / procurement list pages on the same site (e.g. 'Specific Procurement Notices', 'Request for Proposals')
+        subs = []
         for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', html_, re.S | re.I):
-            t = clean(m.group(2))
-            if 15 < len(t) < 250 and kw.search(t) and not re.search(r"login|register|sign ?in|contact us|privacy|cookie", t, re.I):
-                links.append((urljoin(row["Portal_URL"], m.group(1)), t))
-        for url, title in list(dict.fromkeys(links))[:12]:
+            u = urljoin(row["Portal_URL"], m.group(1)); t = clean(m.group(2))
+            if urlparse(u).netloc == host and u != row["Portal_URL"] and re.search(r"notice|tender|procure|proposal|rfp|rfq|bid|opportunit|expression|invitation|call for|consult", t + " " + u, re.I) \
+                    and not re.search(r"login|register|\.pdf|\.docx?|/view/|/download", u, re.I) and u not in subs:
+                subs.append(u)
+        for u in subs[:8]:
+            try:
+                pg2 = requests.get(u, headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
+                if pg2.status_code == 200:
+                    harvest(pg2.text, u)
+            except Exception:
+                pass
+        for url, title in list(dict.fromkeys(links))[:30]:
             em = []
             try:
                 if url.lower().split("?")[0].endswith((".pdf", ".doc", ".docx")):
