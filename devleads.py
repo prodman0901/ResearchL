@@ -652,9 +652,34 @@ def save(spreadsheet, leads):
     return new
 
 
+def reenrich(spreadsheet, limit=300):
+    """Rows saved earlier without an email: try the company site again; a found address turns the row into 'queued'."""
+    ws = spreadsheet.worksheet(TAB)
+    vals = ws.get_all_values()
+    idx = {h: i for i, h in enumerate(HEADER)}
+    todo = []
+    for n, v in enumerate(vals[1:], start=2):
+        v = v + [""] * len(HEADER)
+        if v[idx["status"]] == "no email" and v[idx["company"]] and not v[idx["source"]].startswith(("Tender", "Alert")):
+            todo.append((n, {"company": v[idx["company"]], "email": "", "site": ""}))
+    todo = todo[:limit]
+    enrich([t[1] for t in todo], limit=limit)
+    from gspread.utils import rowcol_to_a1
+    ups = []
+    for n, l in todo:
+        if l["email"]:
+            ups.append({"range": f"A{n}:B{n}", "values": [[l["email"], "queued"]]})
+    for i in range(0, len(ups), 100):
+        ws.batch_update(ups[i:i + 100])
+    print(f"DEV re-enrich: {len(todo)} rows tried, {len(ups)} now have an email")
+
+
 if __name__ == "__main__":
     import gspread, tracker
     from google.oauth2.service_account import Credentials
     ws = tracker.open_sheet()
     sp = ws.spreadsheet
-    save(sp, collect(sys.argv[1] if len(sys.argv) > 1 else "all"))
+    grp = sys.argv[1] if len(sys.argv) > 1 else "all"
+    save(sp, collect(grp))
+    if grp in ("posts", "all"):
+        reenrich(sp)
