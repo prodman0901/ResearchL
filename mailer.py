@@ -382,67 +382,95 @@ def send_due(spreadsheet):
         print("Outside send window or at the daily cap: nothing sent this hour")
         save_log(log, rows); return rows
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
-    servers, pw_of = {}, {a["user"].lower(): a["pw"] for a in accts}
+    pw_of = {a["user"].lower(): a["pw"] for a in accts}
+    import threading
+    lock = threading.Lock()
+    order = [a["user"].lower() for a in accts]
 
-    def conn(u):
-        if u not in servers:
+    def assigned(r):
+        """Pre-assigned sending account for a new email, by role type (ROLE_ACCOUNTS='PM=0;Investment=1;Consulting=2', numbers = position
+        in the account list, 0 = SMTP_USER). Default: product roles -> account 0, investment/business ops -> 1, everything else -> 2."""
+        from roles import role_type
+        role = re.sub(r"^application:\s*", "", r["subject"], flags=re.I).split("|")[0]
+        rt = role_type(role)
+        cfg = {k.strip(): int(v) for k, v in (p.split("=") for p in os.getenv("ROLE_ACCOUNTS", "").split(";") if "=" in p)}
+        default = {"PM": 0, "Senior/Lead PM": 0, "Investment": 1, "Business Ops": 1}
+        idx = cfg.get(rt, default.get(rt, 2)) % len(order)
+        return order[idx]
+
+    firsts, fups = [], {u: [] for u in order}
+    for r in rows:                                       # follow-ups first (they are time-sensitive), always from the account that sent the first email
+        age = days_since(r["first_sent"])
+        if r["status"] == "sent" and age >= FOLLOWUP1_DAYS: fups.setdefault(own(r), []).append(("f1", r))
+        elif r["status"] == "followup1 sent" and age >= FOLLOWUP2_DAYS: fups.setdefault(own(r), []).append(("f2", r))
+    todo = {u: list(fups.get(u, [])) for u in order if u in sent_by}
+    spill = []
+    for r in queued:                                     # each new email goes to its pre-assigned account
+        u = assigned(r)
+        if u in todo and len(todo[u]) < max(left(u), 0):
+            todo[u].append(("first", r))
+        else:
+            spill.append(r)
+    if os.getenv("ROLE_SPILLOVER", "true").lower() != "false":   # an account that is full / unavailable: its leftovers go to accounts with spare room
+        for r in spill:
+            cand = [u for u in todo if len(todo[u]) < max(left(u), 0)]
+            if not cand: break
+            todo[max(cand, key=lambda x: left(x) - len(todo[x]))].append(("first", r))
+    sent_total = [0]
+    dead = set()
+
+    def worker(u):
+        sv = None
+        try:
             sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
-            sv.login(next(a["user"] for a in accts if a["user"].lower() == u), pw_of[u]); servers[u] = sv
-        return servers[u]
-    sent = 0
-    try:
-        jobs = []
-        for r in rows:                                   # follow-ups first (they are time-sensitive)
-            age = days_since(r["first_sent"])
-            if r["status"] == "sent" and age >= FOLLOWUP1_DAYS: jobs.append(("f1", r))
-            elif r["status"] == "followup1 sent" and age >= FOLLOWUP2_DAYS: jobs.append(("f2", r))
-        jobs += [("first", r) for r in queued]
-        for kind, r in jobs:
-            if sent >= room: break
-            if kind == "first":                                    # new emails go out from the account with the most room left
-                if not sent_by: break
-                u = max(sent_by, key=left)
-            else:                                                  # follow-ups stay with the account that sent the first email
-                u = own(r)
-            if u not in sent_by or left(u) <= 0:
-                continue
-            if blocked_company(r["to"], r["author"], r["subject"]):
-                r["status"] = "skipped (own employer)"; continue
-            dom = r["to"].split("@")[-1].lower()
-            if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue          # too many to one company today
-            if kind == "first":
-                msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
-            else:
-                first = greeting_name(r["author"], r["to"])
-                text = FOLLOWUP_1 if kind == "f1" else FOLLOWUP_2
-                msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
-                              text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
-            try:
-                conn(u).send_message(msg)
-            except (smtplib.SMTPAuthenticationError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, OSError) as e:
-                # this account cannot log in / connect: leave the email queued, take the account out for this run, other accounts carry on
-                print(f"[warn] sending account {u.split('@')[0][:3]}***@{u.split('@')[-1]} unavailable: {str(e)[:120]}")
-                sent_by.pop(u, None); hour_by.pop(u, None); servers.pop(u, None)
-                continue
-            except Exception as e:
-                r["status"] = f"failed: {e}"[:200]; continue
-            sent_by[u] += 1; hour_by[u] += 1
-            if kind == "first":
-                r["sender"] = u
-                r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
-            elif kind == "f1":
-                r["status"], r["followup1_sent"] = "followup1 sent", now()
-            else:
-                r["status"], r["followup2_sent"] = "followup2 sent", now()
-            sent += 1; domains[dom] = domains.get(dom, 0) + 1
-            if sent % 3 == 0: save_log(log, rows)
-            time.sleep(random.uniform(GAP_MIN, GAP_MAX))
-    finally:
-        for sv in servers.values():
+            sv.login(u, pw_of[u])
+        except Exception as e:
+            print(f"[warn] sending account {u.split('@')[0][:3]}***@{u.split('@')[-1]} cannot log in: {str(e)[:120]}")
+            dead.add(u); return                              # its emails stay queued
+        try:
+            for kind, r in todo[u]:
+                with lock:
+                    if left(u) <= 0: break
+                    if blocked_company(r["to"], r["author"], r["subject"]):
+                        r["status"] = "skipped (own employer)"; continue
+                    dom = r["to"].split("@")[-1].lower()
+                    if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue
+                if kind == "first":
+                    msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
+                else:
+                    first = greeting_name(r["author"], r["to"])
+                    text = FOLLOWUP_1 if kind == "f1" else FOLLOWUP_2
+                    msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
+                                  text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
+                try:
+                    sv.send_message(msg)
+                except (smtplib.SMTPAuthenticationError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, OSError) as e:
+                    print(f"[warn] sending account {u.split('@')[0][:3]}***@{u.split('@')[-1]} stopped: {str(e)[:120]}")
+                    dead.add(u); return
+                except Exception as e:
+                    with lock: r["status"] = f"failed: {e}"[:200]
+                    continue
+                with lock:
+                    sent_by[u] += 1; hour_by[u] += 1; sent_total[0] += 1
+                    if kind == "first":
+                        r["sender"] = u
+                        r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
+                    elif kind == "f1":
+                        r["status"], r["followup1_sent"] = "followup1 sent", now()
+                    else:
+                        r["status"], r["followup2_sent"] = "followup2 sent", now()
+                    domains[dom] = domains.get(dom, 0) + 1
+                    if sent_total[0] % 3 == 0: save_log(log, rows)
+                time.sleep(random.uniform(GAP_MIN, GAP_MAX))        # each account paces itself, all accounts run at the same time
+        finally:
             try: sv.quit()
             except Exception: pass
+    threads = [threading.Thread(target=worker, args=(u,)) for u in todo if todo[u]]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    sent = sent_total[0]
     save_log(log, rows)
-    print("Sent today by account: " + ", ".join(f"{u} {n}" for u, n in sent_by.items()))
+    print("Sent today by account: " + ", ".join(f"{u.split('@')[0][:3]}***@{u.split('@')[-1]} {n}" for u, n in sent_by.items()))
     print(f"Hourly send: {sent} emails ({len([r for r in rows if r['status'] == 'queued'])} still queued)")
     STATS["first"] = sent
     return rows
