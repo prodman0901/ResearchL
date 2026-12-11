@@ -699,7 +699,8 @@ def career_pages_browser():
                 seen = set()
                 for href, text in links:
                     t = re.sub(r"\s+", " ", text.split("\n")[0]).strip()
-                    if 8 < len(t) < 120 and roles.ROLE_RE.search(t) and not roles.excluded(t) and href not in seen:
+                    if 8 < len(t) < 120 and roles.ROLE_RE.search(t) and not roles.excluded(t) and href not in seen and href.startswith("http") \
+                            and re.search(r"job|position|opening|requisition|vacanc|apply|posting|/req", href, re.I) and not re.search(r"investor|/teams?/|/category|/students|/search\?", href, re.I):
                         seen.add(href)
                         out.append(S.job("Career page", t, name, "", "", href, href, ""))
                 await ctx.close()
