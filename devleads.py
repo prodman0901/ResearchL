@@ -156,7 +156,9 @@ def yc_hiring():
     for c in jget("https://yc-oss.github.io/api/companies/hiring.json") or []:
         txt = f"{c.get('name','')}. {c.get('one_liner','')} {c.get('long_description','')[:500]} {' '.join(c.get('tags') or [])}"
         if re.search(r"\bai\b|llm|agent|saas|b2b|fintech|health|automation|data|developer", txt, re.I):
-            out.append(lead("YC hiring", txt, c.get("url") or c.get("website", ""), company=c.get("name", "")))
+            l = lead("YC hiring", txt, c.get("url") or c.get("website", ""), company=c.get("name", ""))
+            l["site"] = c.get("website", "")
+            out.append(l)
     return out[:300]
 
 
@@ -554,20 +556,41 @@ def classify(l, pit):
     return "saas_build" if l["source"].startswith(("Funding", "YC", "Show HN")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 
 
-def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "250"))):
-    """Company website address for leads without one (same lookup the job search uses), run 10 at a time."""
+PREFERRED = ("founder", "ceo", "hello", "contact", "info", "sales", "partnerships", "business", "team", "office", "enquiries", "inquiries", "admin", "support")
+
+
+def contact_email(domain):
+    """A business address printed on the company's own site (home, contact, about pages), same domain only. Dev outreach is a business
+    proposal, so general addresses (hello@, contact@, info@, founders@) are fine."""
+    import sources
+    found = []
+    for p in ("", "/contact", "/contact-us", "/about", "/about-us", "/company"):
+        html = sources.page(f"https://{domain}{p}") or sources.page(f"https://www.{domain}{p}")
+        for e in sources.EMAIL_ANY.findall(sources.deobfuscate(html)):
+            e = e.lower().strip(".")
+            loc, _, dm = e.partition("@")
+            if (dm == domain or dm.endswith("." + domain)) and not JUNK.search(e) and not re.search(r"sentry|wixpress|noreply|no-reply|privacy|abuse|legal|dpo|gdpr|press|jobs|careers|recruit|hr@", e) and e not in found:
+                found.append(e)
+        if len(found) >= 3:
+            break
+    found.sort(key=lambda e: next((i for i, k in enumerate(PREFERRED) if e.split("@")[0].startswith(k)), 99))
+    return found[0] if found else ""
+
+
+def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):
+    """Company website address for leads without one, run 12 at a time."""
     import sources
     from concurrent.futures import ThreadPoolExecutor
     todo = [l for l in leads if not l["email"] and l["company"] and len(l["company"]) >= 3][:limit]
 
     def one(l):
         try:
-            d = sources.guess_domain(l["company"], l.get("site", ""))
-            em = sources.site_emails(d) if d else []
-            if em: l["email"] = em[0]
+            dom = sources.guess_domain(l["company"], l.get("site", ""))
+            if dom:
+                l["email"] = contact_email(dom)
         except Exception:
             pass
-    with ThreadPoolExecutor(max_workers=10) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         list(ex.map(one, todo))
     print(f"DEV enrich: looked up {len(todo)} companies, {sum(1 for l in todo if l['email'])} got an address")
 
