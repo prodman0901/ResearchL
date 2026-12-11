@@ -380,20 +380,22 @@ def classify(l, pit):
     return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 
 
-def enrich(leads, limit=60):
-    """Company website address for leads without one (same lookup the job search uses)."""
+def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "250"))):
+    """Company website address for leads without one (same lookup the job search uses), run 10 at a time."""
     import sources
-    n = 0
-    for l in leads:
-        if l["email"] or not l["company"] or n >= limit or len(l["company"]) < 3:
-            continue
-        n += 1
+    from concurrent.futures import ThreadPoolExecutor
+    todo = [l for l in leads if not l["email"] and l["company"] and len(l["company"]) >= 3][:limit]
+
+    def one(l):
         try:
             d = sources.guess_domain(l["company"])
             em = sources.site_emails(d) if d else []
             if em: l["email"] = em[0]
         except Exception:
             pass
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        list(ex.map(one, todo))
+    print(f"DEV enrich: looked up {len(todo)} companies, {sum(1 for l in todo if l['email'])} got an address")
 
 
 def collect(group="all"):
