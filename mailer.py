@@ -330,8 +330,7 @@ def check_bounces(rows, user=None, pw=None):
 def send_due(spreadsheet):
     """Hourly sender: sends follow-ups that are due, then queued first emails, within hourly / daily limits."""
     log = spreadsheet.worksheet(LOG_TAB)
-    vals = log.get_all_values()
-    rows = [dict(zip(LOG_HEADER, v + [""] * len(LOG_HEADER))) for v in vals[1:] if v and v[0]]
+    rows = load_log_rows(log)
     queued = [r for r in rows if r["status"] == "queued"]
     ist_hour = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).hour
     lo, hi = (int(x) for x in SEND_WINDOW_IST.split("-"))
@@ -476,9 +475,41 @@ def send_due(spreadsheet):
     return rows
 
 
+def load_log_rows(log):
+    """Reads sent_log. Every row remembers its sheet row number and original values, so a save only touches the rows that changed
+    (the daily search and the sender can then run at the same time without overwriting each other)."""
+    vals = log.get_all_values()
+    if not vals:
+        log.update(range_name="A1", values=[LOG_HEADER]); vals = [LOG_HEADER]
+    rows = []
+    for i, v in enumerate(vals[1:], start=2):
+        if v and v[0]:
+            r = dict(zip(LOG_HEADER, v + [""] * len(LOG_HEADER)))
+            r["_row"] = i; r["_orig"] = tuple(r[h] for h in LOG_HEADER)
+            rows.append(r)
+    return rows
+
+
 def save_log(log, rows):
-    log.clear()
-    log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+    """Writes back only changed rows (in place) and appends new ones; never clears the tab."""
+    from gspread.utils import rowcol_to_a1
+    n = len(LOG_HEADER)
+    upd = [{"range": f"A{r['_row']}:{rowcol_to_a1(r['_row'], n)}", "values": [[r[h] for h in LOG_HEADER]]}
+           for r in rows if r.get("_row") and r["_row"] < 10**7 and tuple(r[h] for h in LOG_HEADER) != r["_orig"]]
+    for i in range(0, len(upd), 200):
+        log.batch_update(upd[i:i + 200])
+    new = [r for r in rows if not r.get("_row")]
+    if new:
+        resp = log.append_rows([[r[h] for h in LOG_HEADER] for r in new])
+        try:
+            start = int(re.search(r"!?[A-Z]+(\d+):", resp["updates"]["updatedRange"]).group(1))
+        except Exception:
+            start = None
+        for k, r in enumerate(new):
+            r["_row"] = (start + k) if start else None
+            if not start: r["_row"] = 10**7 + k      # unknown position: never rewritten, never appended twice
+    for r in rows:
+        r["_orig"] = tuple(r[h] for h in LOG_HEADER)
 
 
 def send_applications(spreadsheet, new_rows, header):
@@ -487,8 +518,7 @@ def send_applications(spreadsheet, new_rows, header):
         log = spreadsheet.worksheet(LOG_TAB)
     except Exception:
         log = spreadsheet.add_worksheet(LOG_TAB, 2000, len(LOG_HEADER))
-    vals = log.get_all_values()
-    rows = [dict(zip(LOG_HEADER, v + [""] * len(LOG_HEADER))) for v in vals[1:] if v and v[0]]
+    rows = load_log_rows(log)
     template = open(os.getenv("TEMPLATE", "email_template.txt")).read()
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
     P = "DRY_RUN " if DRY_RUN else ""
@@ -502,8 +532,7 @@ def send_applications(spreadsheet, new_rows, header):
         server.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"])
 
     def save():
-        log.clear()
-        log.update(range_name="A1", values=[LOG_HEADER] + [[r[h] for h in LOG_HEADER] for r in rows])
+        save_log(log, rows)
 
     if not DRY_RUN and not QUEUE:
         connect()

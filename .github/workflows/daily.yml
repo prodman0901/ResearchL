@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       paid_boards: {description: "Also run the Apify-only boards (iimjobs, Instahyre, Shine, GulfTalent)", default: "false"}
-concurrency: {group: sheet, cancel-in-progress: false}
+concurrency: {group: daily-search, cancel-in-progress: false}
 permissions: {actions: write, contents: read}
 jobs:
   run:

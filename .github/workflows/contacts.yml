@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: "export = list of companies to look up in Apollo; import = read tab apollo_import into the contact book", default: "export"}
-concurrency: {group: sheet, cancel-in-progress: false}
+concurrency: {group: contacts, cancel-in-progress: false}
 jobs:
   run:
     runs-on: ubuntu-latest

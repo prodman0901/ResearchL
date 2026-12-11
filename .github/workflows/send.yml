@@ -5,7 +5,7 @@ on:
     inputs:
       hourly_max: {description: "emails this run (default 14)", default: "14"}
       daily_cap: {description: "one-off cap for today's total (default: normal warm-up ramp)", default: ""}
-concurrency: {group: sheet, cancel-in-progress: false}   # never run at the same time as the daily tracker
+concurrency: {group: send, cancel-in-progress: false}   # runs alongside the daily search; sent_log is written row by row so they do not clash
 permissions: {actions: write, contents: read}
 jobs:
   send:
