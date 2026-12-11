@@ -310,7 +310,7 @@ def wb_winners():
         pn = d.get("procnotices") or []
         for n in (pn.values() if isinstance(pn, dict) else pn):
             if not isinstance(n, dict): continue
-            txt = clean(n.get("notice_text"))
+            txt = html.unescape(re.sub(r"<[^>]+>", "  ", n.get("notice_text") or ""))      # keep the double spaces: they separate firms
             blk = re.search(r"Awarded Bidder\(s\):(.*?)(?:Evaluation Scores|Bid Price|Signed Contract|$)", txt)
             firms = [re.split(r"Country:\s*[A-Za-z ,'.-]+?\s{2,}", f)[-1].strip() for f in re.findall(r"(?:^|\s{2,})([A-Z0-9][^()]*?)\s\(\d{4,8}\)", blk.group(1))] if blk else []
             firms = [f for f in firms if 2 < len(f) < 90]
