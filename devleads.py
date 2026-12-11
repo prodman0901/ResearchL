@@ -238,10 +238,10 @@ def portal_tenders():
         subs = []
         for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', html_, re.S | re.I):
             u = urljoin(row["Portal_URL"], m.group(1)); t = clean(m.group(2))
-            if urlparse(u).netloc == host and u != row["Portal_URL"] and re.search(r"notice|tender|procure|proposal|rfp|rfq|bid|opportunit|expression|invitation|call for|consult", t + " " + u, re.I) \
+            if urlparse(u).netloc == host and u != row["Portal_URL"] and (re.search(r"notice|tender|procure|proposal|rfp|rfq|bid|opportunit|expression|invitation|call for|consult|page[:=/]", t + " " + u, re.I) or re.fullmatch(r"\d{1,2}|next|›|»", t, re.I)) \
                     and not re.search(r"login|register|\.pdf|\.docx?|/view/|/download", u, re.I) and u not in subs:
                 subs.append(u)
-        for u in subs[:8]:
+        for u in subs[:int(os.getenv('DEV_PORTAL_SUBPAGES', '25'))]:
             try:
                 pg2 = requests.get(u, headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
                 if pg2.status_code == 200:
