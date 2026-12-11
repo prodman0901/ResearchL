@@ -212,14 +212,17 @@ def portal_tenders():
     here = os.path.dirname(__file__)
     portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv", "tender_portals_world.csv") if os.path.exists(os.path.join(here, fn))
                for r in csv.DictReader(open(os.path.join(here, fn), encoding="utf-8"))]
-    for row in portals:
+    portals = list({r["Portal_URL"]: r for r in portals}.values())
+
+    def one(row):
+        res = []
         try:
             r = requests.get(row["Portal_URL"], headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
             if r.status_code != 200:
-                continue
+                return res
             html_ = r.text
         except Exception:
-            continue
+            return res
         links = []
         for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', html_, re.S | re.I):
             t = clean(m.group(2))
@@ -238,7 +241,20 @@ def portal_tenders():
                 pass
             l = lead("Tender portal " + row["Country"], title, url, company=row["Portal_Name"], email=em[0] if em else "")
             l["country"] = row["Country"]
-            out.append(l)
+            res.append(l)
+        return res
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    t0 = time.time()
+    ex = ThreadPoolExecutor(max_workers=16)
+    futs = [ex.submit(one, row) for row in portals]
+    try:
+        for f in as_completed(futs, timeout=int(os.getenv("DEV_PORTAL_BUDGET_SECS", "1200"))):
+            try: out += f.result()
+            except Exception: pass
+    except Exception:
+        print("[warn] tender portals: time budget reached, using what was collected")
+    ex.shutdown(wait=False, cancel_futures=True)
+    print(f"DEV tender portals: {len(portals)} portals, {len(out)} notices in {time.time()-t0:.0f}s")
     return out
 
 
