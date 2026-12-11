@@ -1,0 +1,15 @@
+# LinkedIn / X post searches for buyers of high-ticket dev work. Keep short; quoted phrases work best.
+"looking for" "AI agency"
+"looking for" "development partner"
+"need a" "AI engineer" startup
+"looking for a" "fractional CPO"
+"looking for" "fractional head of product"
+"hiring" "forward deployed engineer"
+"looking for" "MVP" developers startup
+"need" "SaaS" "development team"
+"looking for" "automation" partner
+"looking to build" "AI agent"
+"looking for" "MCP"
+"RFP" "AI implementation"
+"looking for" "white-label" development
+"we raised" seed "building" AI

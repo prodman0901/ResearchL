@@ -89,6 +89,67 @@ def remote_boards(rx):
     return [x for x in out if rx.search(x["text"][:200])]
 
 
+def social():
+    """LinkedIn posts (and X when ENABLE_X=true) through the same Apify actors the job search uses. Capped: DEV_SOCIAL_QUERIES queries a run."""
+    out = []
+    if not os.getenv("APIFY_TOKEN") or os.getenv("DEV_SOCIAL", "true").lower() != "true":
+        return out
+    qs = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), "dev_social_queries.txt")) if l.strip() and not l.startswith("#")]
+    import random
+    random.shuffle(qs); qs = qs[:int(os.getenv("DEV_SOCIAL_QUERIES", "6"))]
+    try:
+        from apify_client import ApifyClient
+        client = ApifyClient(os.environ["APIFY_TOKEN"])
+    except Exception as e:
+        print(f"[warn] apify: {e}"); return out
+    for q in qs:
+        try:
+            run = client.actor("harvestapi/linkedin-post-search").call(run_input={"searchQueries": [q], "maxPosts": int(os.getenv("DEV_SOCIAL_MAX", "25")),
+                                                                                  "postedLimit": "week", "sortBy": "date"})
+            ds = getattr(run, "default_dataset_id", None) or run["defaultDatasetId"]
+            for p in client.dataset(ds).iterate_items():
+                a = p.get("author") or {}; txt = p.get("content") or ""
+                em = [e for e in EMAIL.findall(txt) if not JUNK.search(e)]
+                out.append(lead("LinkedIn post", txt, p.get("linkedinUrl") or p.get("url") or a.get("linkedinUrl", ""), company=a.get("info", "")[:60] if isinstance(a.get("info"), str) else "",
+                                email=em[0] if em else "", name=a.get("name", "")))
+        except Exception as e:
+            print(f"[warn] LinkedIn posts '{q}': {str(e)[:100]}")
+    if os.getenv("ENABLE_X", "false").lower() == "true":
+        import sources
+        for q in qs[:3]:
+            try:
+                for j in sources.x_posts(q):
+                    em = [e for e in EMAIL.findall(j.get("desc", "") or "") if not JUNK.search(e)]
+                    out.append(lead("X post", j.get("desc", "") or j.get("title", ""), j.get("url", ""), name=j.get("company", ""), email=em[0] if em else ""))
+            except Exception as e:
+                print(f"[warn] X '{q}': {str(e)[:80]}")
+    return out
+
+
+def reddit_rss():
+    """Reddit when the JSON API is blocked: the same subreddits through RSS."""
+    import xml.etree.ElementTree as ET
+    out = []
+    for sub in ("forhire", "startups", "SaaS", "AI_Agents", "indiehackers"):
+        try:
+            r = requests.get(f"https://www.reddit.com/r/{sub}/new/.rss?limit=100", headers={"User-Agent": "Mozilla/5.0 (compatible; lead-research-script)"}, timeout=25)
+            if r.status_code != 200:
+                continue
+            for e in ET.fromstring(r.content).iter("{http://www.w3.org/2005/Atom}entry"):
+                t = e.findtext("{http://www.w3.org/2005/Atom}title") or ""
+                body = clean(e.findtext("{http://www.w3.org/2005/Atom}content"))
+                if sub == "forhire" and not re.match(r"(?i)\s*\[?hiring", t):
+                    continue
+                if sub != "forhire" and not re.search(r"(?i)looking for|need(ed)? (a )?(dev|developer|help|cto)|hire|agency|build", t):
+                    continue
+                link = (e.find("{http://www.w3.org/2005/Atom}link") or {}).get("href", "")
+                em = [x for x in EMAIL.findall(t + " " + body) if not JUNK.search(x)]
+                out.append(lead(f"Reddit r/{sub}", t + ". " + body, link, email=em[0] if em else ""))
+        except Exception:
+            pass
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -107,11 +168,35 @@ def funding_news():
     return out
 
 
+# Small-gig / low-budget signals: not worth pitching (target is projects of ₹2 lakh and up).
+SMALL_RE = re.compile(r"fiverr|\bcheap\b|\bunpaid\b|rev(enue)?.?share|equity.?only|student project|\bhomework\b|\blogo\b|wordpress|shopify|data entry|\bintern\b"
+                      r"|\$\s?\d{1,3}\b(?![\d,.]*\s?[kKmM])|\$\s?\d{1,2}\s?/\s?h|\blow budget\b|\bbudget:? ?(under|<)", re.I)
+
+
+def funded_enough(title):
+    """Funding headline: at least about $1M / ₹10 crore."""
+    m = re.search(r"(?:\$|US\$|USD ?)\s?([\d.]+)\s?(m|million|b|billion|k)?\b|(?:Rs\.?|₹|INR)\s?([\d.]+)\s?(cr|crore|lakh)?", title, re.I)
+    if not m:
+        return True                                   # amount not stated in the headline: keep
+    try:
+        if m.group(1):
+            v = float(m.group(1)); u = (m.group(2) or "").lower()
+            return v * {"m": 1, "million": 1, "b": 1000, "billion": 1000, "k": .001}.get(u, 1e-6) >= 1
+        v = float(m.group(3)); u = (m.group(4) or "").lower()
+        return v * {"cr": 1, "crore": 1, "lakh": .1}.get(u, 0) >= 10
+    except ValueError:
+        return True
+
+
 def classify(l, pit):
+    if SMALL_RE.search(l["text"][:600]):
+        return ""
+    if l["source"].startswith("Funding") and not funded_enough(l["text"][:200]):
+        return ""
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "app_mvp" if l["source"].startswith("Funding") else ""
+    return "saas_build" if l["source"].startswith("Funding") else ""
 
 
 def enrich(leads, limit=60):
@@ -132,9 +217,9 @@ def enrich(leads, limit=60):
 
 def collect():
     pit = pitches()
-    rx = re.compile(r"forward deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent)|\bmcp\b|integration (engineer|specialist)|etl", re.I)
+    rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:

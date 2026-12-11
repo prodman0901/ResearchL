@@ -20,6 +20,8 @@ jobs:
         if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}
         run: python devleads.py
         env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          ENABLE_X: ${{ vars.ENABLE_X }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       - name: Send outreach

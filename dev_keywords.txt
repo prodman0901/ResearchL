@@ -1,9 +1,9 @@
-# pitch|regex (case-insensitive) matched against a lead's title/text. First match wins.
-ai_agents|\b(ai|llm|gen ?ai|generative)\b.{0,30}(engineer|developer|lead|agent|automation)|\bmcp\b|rag\b|chatbot|copilot
-data_pipeline|data engineer|\betl\b|\belt\b|data pipeline|data warehouse|dashboard|analytics engineer|bi developer|power ?bi|looker
-automation|automation|workflow|zapier|n8n|make\.com|\brpa\b|operations (manager|lead)|back.?office|data entry
-support_bot|customer (support|service|success)|support (agent|specialist|lead)|help ?desk|live chat
-app_mvp|mvp|prototype|mobile app|web ?app|react native|flutter|full.?stack|looking for a (developer|dev|cto)|need(ed)? (a )?(developer|dev)
-website|website|landing page|wordpress|shopify|web designer|webflow
-fde|forward deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|integration (engineer|specialist)|customer engineer
-white_label|agency|software house|dev shop|outsourc
+# pitch|regex (case-insensitive) matched against a lead's title/text. First match wins. High-ticket (₹2L+) work only.
+fde|forward.?deployed|enterprise ai|ai (transformation|deployment|implementation|consultant)|agentic|custom llm|solutions? (engineer|architect)|implementation (engineer|consultant|partner)|customer engineer|integration (engineer|specialist)
+agents_mcp|\bmcp\b|multi.?agent|ai agents?|voice agent|\brag\b|copilot|chatbot|knowledge (assistant|base)|document (intelligence|processing)|llm
+data_pipeline|data engineer|\betl\b|\belt\b|data pipeline|data warehouse|analytics engineer|business intelligence|\bbi (developer|engineer)\b|power ?bi|looker|natural.language analytics
+automation|automation|workflow orchestration|n8n|\brpa\b|erp|crm integration|operations transformation|process automation
+product_strategy|fractional (cpo|head of product|product)|interim (cpo|head of product|product)|product strategy|0.?to.?1|product discovery|product.market fit|head of product|vp(,)? product|chief product|go.to.market
+saas_build|saas|\bmvp\b|marketplace|fintech|edtech|healthtech|b2b platform|mobile app|full.?stack|looking for a (developer|dev|cto|technical co)|need(ed)? (a )?(developer|dev|cto)|custom (enterprise )?software|app development
+ai_media|ai video|ugc|ad creative|content (pipeline|production|automation)|video automation|marketing automation
+white_label|white.?label|agency|software house|dev shop|outsourc|delivery partner|implementation partner

@@ -5,20 +5,21 @@ from datetime import datetime, timedelta, timezone
 import mailer
 from devleads import HEADER, TAB
 
-PITCH = {
- "ai_agents": ("custom AI agents, chatbots and MCP servers that plug into your existing tools", "an AI workflow that takes over a repetitive process"),
- "data_pipeline": ("ETL and data pipelines, dashboards and analytics", "a reliable data pipeline and dashboards your team can trust"),
- "automation": ("workflow automation that removes manual back-office work", "an automation for the manual work your team repeats every day"),
- "support_bot": ("support chatbots and helpdesk automation", "a support assistant that handles routine tickets"),
- "app_mvp": ("web and mobile apps, from MVP to production", "your product build, from MVP to launch"),
- "website": ("websites and landing pages that convert", "a fast, clean website or landing page"),
- "fde": ("forward-deployed engineering: custom integrations and implementations for your customers", "extra implementation capacity for customer-specific work"),
- "white_label": ("white-label development capacity for agencies", "overflow development capacity under your brand"),
+PITCH = {   # key: (what we sell, what the buyer is working on). Always a complete engagement, with a paid discovery first, never a small task.
+ "fde": ("forward-deployed AI engineering: we embed with your team, then design, build and deploy a production AI system inside your stack", "putting AI into production inside your own systems"),
+ "agents_mcp": ("production AI agents, enterprise RAG and MCP integrations with security, permissions and monitoring", "an AI agent or knowledge assistant on top of your internal tools and data"),
+ "data_pipeline": ("data pipelines (ETL), warehouses and AI-powered business intelligence", "reliable data pipelines and decision-ready dashboards"),
+ "automation": ("end-to-end AI workflow automation and ERP/CRM integrations across departments", "automating cross-team workflows and system integrations"),
+ "product_strategy": ("product strategy: discovery, 0-to-1 roadmap, MVP definition and fractional Head of Product leadership", "product strategy and getting the roadmap executed"),
+ "saas_build": ("SaaS and custom application development, from product definition to production launch", "building and launching a product"),
+ "ai_media": ("AI-powered content and video production systems for marketing teams", "producing campaign and content volume without growing headcount"),
+ "white_label": ("white-label delivery capacity: AI, SaaS and integration projects under your brand", "delivery capacity for client projects"),
 }
+PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["saas_build"]
 FU = ["Quick follow-up on my note below. Happy to share a relevant example or do a free 20-minute scoping call.",
       "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
       "A week on: still glad to help with {what}. A reply with just 'later' is fine too.",
-      "Two weeks since my note. If priorities changed, no problem; if not, I'm happy to start with a small paid pilot.",
+      "Two weeks since my note. If priorities changed, no problem; if not, I'm happy to start with a short paid discovery phase.",
       "Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time."]
 
 
@@ -33,7 +34,8 @@ def first_email(l, me):
     opener = next((v for k, v in ctx.items() if l["source"].startswith(k)), "")
     subj = f"{short.split(',')[0].capitalize()} for {l['company'] or 'your team'}"
     body = (f"Hi {who},\n\n{opener}I run a small team ({me['DEV_COMPANY'] or me['DEV_NAME']}) that builds {short}. "
-            f"If you are working on {what}, I would be glad to help.\n\nExamples of our work: {me['DEV_PORTFOLIO']}\n\n"
+            f"If you are working on {what}, I would be glad to help. We usually start with a short paid discovery and architecture phase, "
+            f"then move to a fixed-scope build.\n\nExamples of our work: {me['DEV_PORTFOLIO']}\n\n"
             f"Worth a 20-minute call this week?\n\nThanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\n"
             f"If this is not relevant, reply 'no' and I will not write again.")
     return subj, body
