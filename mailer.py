@@ -400,6 +400,7 @@ def send_due(spreadsheet):
         for kind, r in jobs:
             if sent >= room: break
             if kind == "first":                                    # new emails go out from the account with the most room left
+                if not sent_by: break
                 u = max(sent_by, key=left)
             else:                                                  # follow-ups stay with the account that sent the first email
                 u = own(r)
@@ -418,6 +419,11 @@ def send_due(spreadsheet):
                               text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
             try:
                 conn(u).send_message(msg)
+            except (smtplib.SMTPAuthenticationError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, OSError) as e:
+                # this account cannot log in / connect: leave the email queued, take the account out for this run, other accounts carry on
+                print(f"[warn] sending account {u.split('@')[0][:3]}***@{u.split('@')[-1]} unavailable: {str(e)[:120]}")
+                sent_by.pop(u, None); hour_by.pop(u, None); servers.pop(u, None)
+                continue
             except Exception as e:
                 r["status"] = f"failed: {e}"[:200]; continue
             sent_by[u] += 1; hour_by[u] += 1
