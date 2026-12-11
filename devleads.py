@@ -263,6 +263,56 @@ def portal_tenders():
     return out
 
 
+def _flat(v):
+    if v is None: return ""
+    if isinstance(v, str): return v
+    if isinstance(v, dict): return " ".join(_flat(x) for x in v.values())
+    if isinstance(v, (list, tuple)): return " ".join(_flat(x) for x in v)
+    return str(v)
+
+
+def ted_winners():
+    """EU TED contract-award notices for software / IT: the winning company and its published email (tenderer fields)."""
+    out = []
+    for q in ("software", "information system", "digital platform", "artificial intelligence", "IT services"):
+        try:
+            r = requests.post("https://api.ted.europa.eu/v3/notices/search", headers={"Content-Type": "application/json", "Accept": "application/json"}, timeout=40,
+                              json={"query": f'notice-type=can-standard AND FT~"{q}"', "fields": ["notice-title", "tendering-party-name", "organisation-email-tenderer"], "limit": 50, "page": 1})
+            if r.status_code != 200:
+                print(f"[warn] TED winners '{q}': {r.status_code} {r.text[:120]}"); continue
+            for n in r.json().get("notices", []):
+                names = _flat(n.get("tendering-party-name")).strip()
+                mails = [e for e in EMAIL.findall(_flat(n.get("organisation-email-tenderer"))) if not JUNK.search(e)]
+                title = _flat(n.get("notice-title"))[:200]
+                if names and mails:
+                    l = lead("Award winner TED", f"{names[:80]} won: {title}", f"https://ted.europa.eu/en/notice/-/detail/{n.get('publication-number','')}", company=names[:60], email=mails[0])
+                    l["country"] = "EU"
+                    out.append(l)
+        except Exception as e:
+            print(f"[warn] TED winners: {e}")
+    return out
+
+
+def wb_winners():
+    """World Bank contract-award notices (software / IT): winning firms and any email in the notice."""
+    out = []
+    for q in ("software", "information system", "digital", "ICT", "web portal", "application development"):
+        d = jget("https://search.worldbank.org/api/v2/procnotices", params={"format": "json", "rows": 40, "notice_type": "Contract Award", "qterm": q}) or {}
+        pn = d.get("procnotices") or []
+        for n in (pn.values() if isinstance(pn, dict) else pn):
+            if not isinstance(n, dict): continue
+            txt = clean(n.get("notice_text"))
+            m = re.search(r"(?:contractor|awarded to|name of (?:the )?(?:bidder|firm|consultant|supplier)|selected (?:firm|consultant)|winning (?:bidder|firm))[^:]{0,40}:?\s*([A-Z][\w&.,'() -]{3,80}?)(?:\s{2,}|\.|;| Address| Country| Contract| Price|$)", txt, re.I)
+            if not m: continue
+            firm = m.group(1).strip()
+            em = [e for e in EMAIL.findall(txt) if not JUNK.search(e)]
+            l = lead("Award winner WB", f"{firm} won: {n.get('bid_description') or n.get('project_name','')} ({n.get('project_ctry_name','')})",
+                     n.get("url") or "https://projects.worldbank.org", company=firm[:60], email=em[0] if em else "")
+            l["country"] = n.get("project_ctry_name", "")
+            out.append(l)
+    return out
+
+
 def award_winners():
     """Companies that already won public IT contracts (UK Find a Tender award notices; the supplier's own contact address is printed in the notice).
     They are pitched as an overflow / white-label delivery partner."""
@@ -352,7 +402,7 @@ def uk_grants():
     """UKRI Gateway to Research: recently funded software / AI / data projects (grant winners buying delivery capacity)."""
     out = []
     for q in ("artificial intelligence software", "machine learning platform", "digital health software", "data platform", "fintech platform"):
-        d = jget("https://gtr.ukri.org/gtr/api/projects", params={"q": q, "s": 40, "p": 1}) or {}
+        d = jget("https://gtr.ukri.org/gtr/api/projects", params={"q": q, "s": 20, "p": 1}) or {}
         for p in d.get("project", []):
             org = p.get("leadOrganisationDisplayName") or p.get("leadOrganisationName") or ""
             if not org:
@@ -529,7 +579,7 @@ def collect(group="all"):
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
              ("YC hiring", yc_hiring), ("Show HN", show_hn), ("Stale jobs", stale_jobs), ("Partner directories", partner_directories), ("LinkedIn/X posts", social)]
-    tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("UK grants", uk_grants)]
+    tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("TED winners", ted_winners), ("WB winners", wb_winners), ("UK grants", uk_grants)]
     srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend
     from concurrent.futures import ThreadPoolExecutor
 
