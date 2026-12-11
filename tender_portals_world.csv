@@ -1,0 +1,91 @@
+Country,Region,Research_Priority,Portal_Name,Portal_URL,Portal_Type
+Argentina,South America,Medium,COMPR.AR,https://comprar.gob.ar/,National
+Brazil,South America,Medium,PNCP,https://pncp.gov.br/,National
+Chile,South America,Medium,Mercado Publico,https://www.mercadopublico.cl/,National
+Colombia,South America,Medium,SECOP,https://www.colombiacompra.gov.co/,National
+Peru,South America,Medium,SEACE,https://www.gob.pe/osce,National
+Uruguay,South America,Medium,Compras Estatales,https://www.comprasestatales.gub.uy/,National
+Paraguay,South America,Medium,DNCP,https://www.contrataciones.gov.py/,National
+Bolivia,South America,Medium,SICOES,https://www.sicoes.gob.bo/,National
+Ecuador,South America,Medium,SERCOP,https://www.compraspublicas.gob.ec/,National
+Mexico,North America,Medium,Compras MX,https://comprasmx.buengobierno.gob.mx/,National
+Costa Rica,Central America,Medium,SICOP,https://www.sicop.go.cr/,National
+Dominican Republic,Caribbean,Medium,Compras Dominicanas,https://comunidad.comprasdominicana.gob.do/,National
+El Salvador,Central America,Medium,COMPRASAL,https://www.comprasal.gob.sv/,National
+Guatemala,Central America,Medium,GUATECOMPRAS,https://www.guatecompras.gt/,National
+Honduras,Central America,Medium,HONDUCOMPRAS,https://www.honducompras.gob.hn/,National
+Panama,Central America,Medium,PanamaCompra,https://www.panamacompra.gob.pa/,National
+Papua New Guinea,Pacific,High,National Procurement Commission,https://www.npc.gov.pg/,National
+Mongolia,East Asia,Medium,Public Procurement,https://www.tender.gov.mn/,National
+Indonesia,Southeast Asia,Medium,INAPROC,https://inaproc.id/,National
+Thailand,Southeast Asia,Medium,e-GP,https://www.gprocurement.go.th/,National
+Vietnam,Southeast Asia,Medium,National E-Procurement,https://muasamcong.mpi.gov.vn/,National
+Hong Kong,East Asia,Medium,e-Procurement,https://www.gov.hk/en/theme/eprocurement/eppp/,National
+Turkey,Europe and Middle East,Medium,EKAP,https://ekap.kik.gov.tr/,National
+Egypt,North Africa,Medium,E-Tenders,https://etenders.gov.eg/,National
+Morocco,North Africa,Medium,Public Procurement Portal,https://www.marchespublics.gov.ma/,National
+Tunisia,North Africa,Medium,TUNEPS,https://www.tuneps.tn/,National
+Algeria,North Africa,Medium,BOMOP,https://www.bomop.anep.dz/,National
+Angola,Central Africa,Medium,Public Procurement Portal,https://compraspublicas.minfin.gov.ao/,National
+Mozambique,Southern Africa,High,UFSA,https://www.ufsa.gov.mz/,National
+Ethiopia,East Africa,Medium,PPA,https://www.ppa.gov.et/,National
+Senegal,West Africa,Medium,Public Procurement,https://www.marchespublics.sn/,National
+Cote d'Ivoire,West Africa,Medium,ARCOP,https://www.arcop.ci/,National
+Cameroon,Central Africa,Medium,COLEPS,https://www.marchespublics.cm/,National
+Benin,West Africa,Medium,ARMP,https://armp.bj/,National
+Burkina Faso,West Africa,Medium,ARCOP,https://www.arcop.bf/,National
+Togo,West Africa,Medium,Public Procurement,https://www.marches-publics.gouv.tg/,National
+Mali,West Africa,Medium,DGMP,https://dgmp.gouv.ml/,National
+Niger,West Africa,Medium,ARCOP,https://www.arcop.ne/,National
+Madagascar,East Africa,Medium,ARMP,https://www.armp.mg/,National
+Gambia,West Africa,High,GPPA,https://www.gppa.gm/,National
+Guinea,West Africa,Medium,ARMP,https://www.armpguinee.org/,National
+Zimbabwe,Southern Africa,Medium,PRAZ,https://www.praz.org.zw/,National
+Eswatini,Southern Africa,High,ESPPRA,https://www.esppra.co.sz/,National
+Burundi,East Africa,Medium,ARMP,https://www.armp.bi/,National
+DR Congo,Central Africa,Medium,ARMP,https://www.armp.cd/,National
+South Sudan,East Africa,Medium,PPDAA,https://www.ppdaa.gov.ss/,National
+France,Europe,Medium,PLACE,https://www.marches-publics.gouv.fr/,National
+Germany,Europe,Medium,eVergabe,https://www.evergabe-online.de/,National
+Spain,Europe,Medium,Plataforma de Contratacion,https://contrataciondelestado.es/,National
+Italy,Europe,Medium,Acquisti in Rete,https://www.acquistinretepa.it/,National
+Netherlands,Europe,Medium,TenderNed,https://www.tenderned.nl/,National
+Belgium,Europe,Medium,e-Procurement,https://www.publicprocurement.be/,National
+Ireland,Europe,Medium,eTenders,https://www.etenders.gov.ie/,National
+Norway,Europe,Medium,Doffin,https://www.doffin.no/,National
+Denmark,Europe,Medium,Udbud,https://udbud.dk/,National
+Finland,Europe,Medium,HILMA,https://www.hankintailmoitukset.fi/,National
+Switzerland,Europe,Medium,SIMAP,https://www.simap.ch/,National
+Poland,Europe,Medium,e-Zamowienia,https://ezamowienia.gov.pl/,National
+Portugal,Europe,Medium,BASE,https://www.base.gov.pt/,National
+Greece,Europe,Medium,ESIDIS,https://www.eprocurement.gov.gr/,National
+Czech Republic,Europe,Medium,NEN,https://nen.nipez.cz/,National
+Romania,Europe,Medium,SEAP SICAP,https://www.e-licitatie.ro/,National
+Croatia,Europe,Medium,EOJN,https://eojn.hr/,National
+Serbia,Europe,Medium,Public Procurement Portal,https://jnportal.ujn.gov.rs/,National
+Bosnia and Herzegovina,Europe,Medium,e-Nabavke,https://www.ejn.gov.ba/,National
+Kosovo,Europe,Medium,e-Prokurimi,https://e-prokurimi.rks-gov.net/,National
+North Macedonia,Europe,Medium,e-Nabavki,https://e-nabavki.gov.mk/,National
+Moldova,Europe,Medium,MTender,https://mtender.gov.md/,National
+Ukraine,Europe,Medium,Prozorro,https://prozorro.gov.ua/,National
+Austria,Europe,Medium,ANKO,https://www.ankoe.at/,National
+Luxembourg,Europe,Medium,Public Procurement,https://marches.public.lu/,National
+Malta,Europe,Medium,ePPS,https://www.etenders.gov.mt/,National
+United Kingdom,Europe,Medium,Contracts Finder,https://www.contractsfinder.service.gov.uk/,National
+Japan,East Asia,Medium,Government Procurement Portal,https://www.p-portal.go.jp/,National
+South Korea,East Asia,Medium,KONEPS,https://www.g2b.go.kr/,National
+Bahrain,Middle East,Medium,Tender Board,https://www.tenderboard.gov.bh/,National
+Kuwait,Middle East,Medium,CAPT,https://capt.gov.kw/,National
+Jordan,Middle East,Medium,JONEPS,https://www.joneps.gov.jo/,National
+Lebanon,Middle East,Medium,Public Procurement Authority,https://www.ppa.gov.lb/,National
+Uganda,East Africa,High,PPDA,https://www.ppda.go.ug/,National
+Malawi,Southern Africa,High,PPDA,https://www.ppda.mw/,National
+Botswana,Southern Africa,High,PPRA,https://www.ppra.co.bw/,National
+Namibia,Southern Africa,High,CPBN,https://www.cpbn.com.na/,National
+Lesotho,Southern Africa,High,PPAD,https://www.ppad.org.ls/,National
+Nigeria,West Africa,Medium,BPP,https://www.bpp.gov.ng/,National
+United Nations,International,High,UNDP Procurement,https://procurement-notices.undp.org/,International
+United Nations,International,High,UNOPS Procurement,https://www.unops.org/business-opportunities,International
+United Nations,International,Medium,UNICEF Supply,https://www.unicef.org/supply/,International
+EIB,International,Medium,EIB Procurement,https://www.eib.org/en/about/procurement/index.htm,International
+ConnectAmericas,International,Medium,ConnectAmericas,https://connectamericas.com/,International

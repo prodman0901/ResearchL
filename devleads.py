@@ -210,7 +210,7 @@ def portal_tenders():
     junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
     out = []
     here = os.path.dirname(__file__)
-    portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv") if os.path.exists(os.path.join(here, fn))
+    portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv", "tender_portals_world.csv") if os.path.exists(os.path.join(here, fn))
                for r in csv.DictReader(open(os.path.join(here, fn), encoding="utf-8"))]
     for row in portals:
         try:
