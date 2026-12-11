@@ -73,3 +73,35 @@ Turn all paid boards off with `ENABLE_PAID_BOARDS=false` in `daily.yml`.
 - Free keys you already may have set: Adzuna covers GB, DE, NL, SG, AT, AU, CA, US, CH, FR, NZ, BE, PL, ES, IT; Jooble covers the rest by country name (Ireland, Finland, Sweden, Denmark, Estonia, Japan, Luxembourg ...).
 - Many government portals (Work in Finland, Make it in Germany, Welcome to NL ...) are relocation guides, not job boards, so they have no vacancies to read; their countries are covered through the sources above.
 - `ENABLE_INTERNATIONAL=false` switches this off. International roles are kept for any location and are never restricted to India.
+
+
+---
+# Current setup (updated 2026-12-11)
+
+## Workflows (all independent, run in parallel; each has its own lock)
+| Workflow | When | What |
+|---|---|---|
+| `daily.yml` | 00:01 IST, retried every 30 min until 06:00 IST | Job search (LinkedIn posts, job boards, company feeds, portals), fills the main tab and `sent_log` queue; then starts `send.yml` |
+| `send.yml` | hourly-ish 06:00-24:00 IST, self-chaining | Sends queued job emails and follow-ups (day 1, 3, 7, 14, 30) from all accounts at once |
+| `devleads.yml` | collect daily 09:10 IST, send every 2 h | Jobs `posts`, `tenders`, `send` run in parallel. Tab `dev_leads` |
+| `alerts.yml` | every 3 h | Reads freelance-platform alert emails, saves jobs with a draft proposal (you submit them) |
+| `apply.yml` | manual | Auto-apply to links (dry run unless `live=true`) |
+| `contacts.yml` | manual | Apollo export / import |
+| `recon.yml` | manual | One-off probes (point it at a `reconNN.py`) |
+
+## Secrets and variables
+Job email: `SMTP_USER`, `SMTP_APP_PASSWORD`, `SENDERS` (`a@gmail.com:pass;b@gmail.com:pass`), `OPENAI_API_KEY`, `APIFY_TOKEN`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`.
+Dev leads (all optional until you want sending):
+- Secret `DEV_SENDERS` = `devmail@gmail.com:apppassword` (the 4th account). Job accounts lend spare quota only when no job email is queued.
+- Variables `DEV_SEND=true`, `DEV_NAME`, `DEV_PORTFOLIO` (link), `DEV_COMPANY`, `DEV_PHONE`, `DEV_DAILY_MAX` (default 40), `DEV_JOB_ACCT_CAP` (default 40).
+- Alerts: variable `ALERT_USER` and secret `ALERT_PASSWORD` if the alert inbox is not the first `DEV_SENDERS` account.
+- `ENABLE_X=true` to include X posts. `EXCLUDE_COMPANIES` (regex) blocks more companies for both job and dev leads.
+
+## Tabs in the sheet
+First tab (job tracker), `sent_log` (every email + follow-ups), `dev_leads`, `apollo_contacts`, `apollo_targets`, `apollo_import`, `company_contacts`, run-log tab, `assisted_apply`.
+
+## Role scope
+Product, consulting, strategy, investment, MD/CEO office, digital transformation, AI, business; also part-time / freelance / contract / fractional versions. Excluded: pharma, engineering, sales/BD, non-investment analysts, intern/trainee/APM (Associate Product Manager is excluded), your own employers and astro startups.
+
+## Dev leads
+Sources: HN, Show HN, Reddit (blocked from the runner), remote boards, funding news, YC, LinkedIn/X posts, stale job posts, partner directories, government tender portals (~210, `tender_portals*.csv`), TED/UK/World Bank tenders, award winners, UK grants. Tenders are saved as `tender: review` unless the notice shows an email (then an expression-of-interest email is queued). Markets are tiered (US, UK, UAE, Singapore, Australia first).
