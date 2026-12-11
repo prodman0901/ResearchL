@@ -110,7 +110,7 @@ def run(spreadsheet):
     for r in rows:
         kind = None
         if r["status"] == "queued" and r["email"]:
-            if mailer.blocked_company(r["email"], r["company"], r["signal"]): r["status"] = "skipped"; continue
+            if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
             u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
             subj, body = first_email(r, me); kind = "first"
         else:

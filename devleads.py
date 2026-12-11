@@ -150,6 +150,32 @@ def reddit_rss():
     return out
 
 
+def yc_hiring():
+    """YC startups that are hiring (open dataset): funded, shipping products, often without a full engineering team."""
+    out = []
+    for c in jget("https://yc-oss.github.io/api/companies/hiring.json") or []:
+        txt = f"{c.get('name','')}. {c.get('one_liner','')} {c.get('long_description','')[:500]} {' '.join(c.get('tags') or [])}"
+        if re.search(r"\bai\b|llm|agent|saas|b2b|fintech|health|automation|data|developer", txt, re.I):
+            out.append(lead("YC hiring", txt, c.get("url") or c.get("website", ""), company=c.get("name", "")))
+    return out[:300]
+
+
+def tenders():
+    """EU public tenders (TED, free API) for AI / software / data work. Notices are leads to review; no email, so status 'no email'."""
+    out = []
+    for q in ("artificial intelligence", "software development", "data analytics platform", "digital transformation"):
+        try:
+            r = requests.post("https://api.ted.europa.eu/v3/notices/search", headers={"Content-Type": "application/json", "Accept": "application/json"}, timeout=30,
+                              json={"query": f'FT~"{q}"', "fields": ["notice-title", "buyer-name", "publication-number"], "limit": 25, "page": 1})
+            for n in r.json().get("notices", []) if r.status_code == 200 else []:
+                t = n.get("notice-title"); t = t if isinstance(t, str) else " ".join((t or {}).get("eng", []) or list((t or {}).values())[:1] or [""])
+                b = n.get("buyer-name"); b = b if isinstance(b, str) else " ".join((b or {}).get("eng", []) or [""]) if isinstance(b, dict) else ""
+                out.append(lead("TED tender", f"{t} (tender: {q})", f"https://ted.europa.eu/en/notice/-/detail/{n.get('publication-number','')}", company=str(b)[:60]))
+        except Exception:
+            pass
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -196,7 +222,7 @@ def classify(l, pit):
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "saas_build" if l["source"].startswith("Funding") else ""
+    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith("TED") else ""
 
 
 def enrich(leads, limit=60):
@@ -219,7 +245,7 @@ def collect():
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("LinkedIn/X posts", social)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:
@@ -227,7 +253,8 @@ def collect():
         print(f"DEV source {name}: {len(got)} leads"); allv += got
     for l in allv:
         l["pitch"] = classify(l, pit)
-    allv = [l for l in allv if l["pitch"]]
+    from roles import blocked_company
+    allv = [l for l in allv if l["pitch"] and not blocked_company(l["company"], l["name"], l["email"], l["text"][:600], l["url"])]   # same exclusions as job leads
     enrich([l for l in allv if not l["email"]])
     return allv
 
