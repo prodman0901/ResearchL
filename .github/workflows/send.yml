@@ -10,7 +10,7 @@ permissions: {actions: write, contents: read}
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,6 +22,8 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           DRY_RUN: "false"
           HOURLY_MAX: ${{ inputs.hourly_max || '14' }}            # emails per hour
+          GAP_MIN_SECS: "15"      # pause between emails; with 3 accounts taking turns each account still waits about 90 s
+          GAP_MAX_SECS: "45"
           DAILY_MAX_TOTAL: ${{ inputs.daily_cap || '40' }}     # first emails + follow-ups per IST day (Gmail's own limit is ~500)
           RAMP_START: ${{ inputs.daily_cap || '50' }}           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
           RAMP_STEP: "10"
