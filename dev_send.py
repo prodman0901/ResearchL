@@ -1,5 +1,5 @@
 """Sends dev-project outreach from tab dev_leads. OFF unless DEV_SEND=true and DEV_SENDERS (a separate Gmail) + DEV_NAME + DEV_PORTFOLIO are set.
-Same follow-up days as job applications (1, 3, 7, 14, 30); a reply or bounce stops the chain. Every email carries an opt-out line."""
+Account order: job accounts first (spare quota only, and only when no job email is queued), then the dedicated 4th account DEV_SENDERS. Follow-ups on days 1,3,7,14,30; reply or bounce stops the chain.
 import os, random, re, smtplib, ssl, sys, time
 from datetime import datetime, timedelta, timezone
 import mailer
@@ -40,60 +40,109 @@ def first_email(l, me):
 
 
 def run(spreadsheet):
+    """Account order: job accounts first (only their spare quota, and only when no job email is waiting), then the dedicated 4th account (DEV_SENDERS).
+    Job emails always have priority: this never uses a job account while any job email is still queued."""
     me = ident()
-    if os.getenv("DEV_SEND", "false").lower() != "true" or not (me["DEV_NAME"] and me["DEV_PORTFOLIO"]) or not os.getenv("DEV_SENDERS"):
-        print("Dev outreach is OFF (set DEV_SEND=true, DEV_SENDERS, DEV_NAME, DEV_PORTFOLIO). Leads are still collected."); return
-    accts = []
-    for pair in re.split(r"[;\n,]+", os.environ["DEV_SENDERS"]):
+    if os.getenv("DEV_SEND", "false").lower() != "true" or not (me["DEV_NAME"] and me["DEV_PORTFOLIO"]):
+        print("Dev outreach is OFF (set DEV_SEND=true, DEV_NAME, DEV_PORTFOLIO). Leads are still collected."); return
+    ist0 = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+    istd = lambda ts: (mailer.parse_ts(ts) or ist0 - timedelta(1)) >= ist0
+    fu_cols = mailer.FU_COLS
+    pw, order = {}, []
+    dev4 = []
+    for pair in re.split(r"[;\n,]+", os.environ.get("DEV_SENDERS", "")):
         if ":" in pair:
-            u, pw = pair.split(":", 1); accts.append((u.strip(), pw.strip().replace(" ", "")))
+            u, p = pair.split(":", 1); u = u.strip().lower(); pw[u] = p.strip().replace(" ", ""); dev4.append(u)
+    # job accounts: spare quota only
+    jobs_left = {}
+    try:
+        jrows = mailer.load_log_rows(spreadsheet.worksheet(mailer.LOG_TAB))
+        accts = mailer.senders()
+        queued_jobs = sum(1 for r in jrows if r["status"] == "queued")
+        used = {a["user"].lower(): 0 for a in accts}
+        main = accts[0]["user"].lower()
+        for r in jrows:
+            u = (r.get("sender") or main).lower()
+            used[u] = used.get(u, 0) + sum(1 for c in ("first_sent",) + fu_cols if istd(r[c]))
+        cap = int(os.getenv("DEV_JOB_ACCT_CAP", "40"))
+        if queued_jobs == 0:
+            for a in accts:
+                u = a["user"].lower(); pw[u] = a["pw"]
+                jobs_left[u] = max(0, cap - used.get(u, 0))
+        print(f"Job emails queued: {queued_jobs}; job-account spare quota today: {jobs_left or 'none (jobs have priority)'}")
+    except Exception as e:
+        print(f"[warn] could not read job log, using only the dedicated dev account: {e}")
     ws = spreadsheet.worksheet(TAB)
     vals = ws.get_all_values()
     rows = []
     for i, v in enumerate(vals[1:], start=2):
         r = dict(zip(HEADER, v + [""] * len(HEADER))); r["_row"] = i; r["_orig"] = tuple(r[h] for h in HEADER); rows.append(r)
-    cap = int(os.getenv("DEV_DAILY_MAX", "25")); sent = 0
-    ist0 = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
-    fu_cols = mailer.FU_COLS
-    today = sum(1 for r in rows for c in ("first_sent",) + fu_cols if (mailer.parse_ts(r[c]) or ist0 - timedelta(1)) >= ist0)
-    adapt = [{"to": r["email"], "status": r["status"], "first_sent": r["first_sent"], "_r": r} for r in rows]
-    u0, p0 = accts[0]
-    act = [a for a in adapt if a["status"] in mailer.ACTIVE]
-    mailer.check_replies(act, mailer.ACTIVE, u0, p0); mailer.check_bounces(act, u0, p0)
-    for a in act: a["_r"]["status"] = a["status"]
-    try:
-        sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()); sv.login(u0, p0)
-    except Exception as e:
-        print(f"[warn] dev sender cannot log in: {str(e)[:100]}"); return
+    dev_cap = int(os.getenv("DEV_DAILY_MAX", "40"))                      # dedicated account's own daily cap
+    allow = dict(jobs_left)
+    for u in dev4:
+        allow[u] = max(0, dev_cap - sum(1 for r in rows if (r["sender"] or "").lower() == u for c in ("first_sent",) + fu_cols if istd(r[c])))
+    for r in rows:                                                       # dev emails already sent today from a job account use up its spare quota
+        u = (r["sender"] or "").lower()
+        if u in jobs_left:
+            allow[u] = max(0, allow[u] - sum(1 for c in ("first_sent",) + fu_cols if istd(r[c])))
+    pool = [u for u in list(jobs_left) + dev4 if u in pw]                # job accounts first, then the dedicated one
+    svs, dead = {}, set()
+
+    def conn(u):
+        if u in dead: return None
+        if u not in svs:
+            try:
+                sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()); sv.login(u, pw[u]); svs[u] = sv
+            except Exception as e:
+                print(f"[warn] dev sender {u.split('@')[0][:3]}*** cannot log in: {str(e)[:80]}"); dead.add(u); return None
+        return svs[u]
+
     def stamp(r):
         from gspread.utils import rowcol_to_a1
         ws.update(range_name=f"A{r['_row']}:{rowcol_to_a1(r['_row'], len(HEADER))}", values=[[r[h] for h in HEADER]])
+    for u in {(r["sender"] or "").lower() for r in rows if r["status"] in mailer.ACTIVE} & set(pool):   # reply / bounce check per mailbox
+        act = [{"to": r["email"], "status": r["status"], "first_sent": r["first_sent"], "_r": r} for r in rows if (r["sender"] or "").lower() == u and r["status"] in mailer.ACTIVE]
+        mailer.check_replies(act, mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
+        for a in act: a["_r"]["status"] = a["status"]
+    sent = 0
     for r in rows:
-        if today + sent >= cap: break
+        kind = None
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["signal"]): r["status"] = "skipped"; continue
-            subj, body = first_email(r, me); msg = mailer.compose(r["email"], subj, body, sender=u0)
-            kind = "first"
+            u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
+            subj, body = first_email(r, me); kind = "first"
         else:
             nf = mailer.next_followup(r)
             if not nf: continue
-            n = nf[1]; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
-            msg = mailer.compose(r["email"], "Re: " + r["subject"], FU[n - 1].format(what=what) + f"\n\nThanks,\n{me['DEV_NAME']}",
-                                 reply_to_id=r["message_id"] or None, sender=u0); kind = n
+            u = (r["sender"] or "").lower()
+            if u not in allow or allow[u] <= 0 or u in dead: continue   # follow-up waits for the account that sent the first email
+            kind = nf[1]; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
+        if not u: continue
+        sv = conn(u)
+        if not sv: continue
+        if kind == "first":
+            msg = mailer.compose(r["email"], subj, body, sender=u)
+        else:
+            msg = mailer.compose(r["email"], "Re: " + r["subject"], FU[kind - 1].format(what=what) + f"\n\nThanks,\n{me['DEV_NAME']}",
+                                 reply_to_id=r["message_id"] or None, sender=u)
         try:
             sv.send_message(msg)
         except Exception as e:
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
-        sent += 1
+        sent += 1; allow[u] -= 1
         if kind == "first":
-            r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u0)
+            r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u)
         else:
             r["status"], r[fu_cols[kind - 1]] = f"followup{kind} sent", mailer.now()
         stamp(r)
         time.sleep(random.uniform(40, 120))
+        if sent >= int(os.getenv("DEV_MAX_PER_RUN", "12")): break
     for r in rows:
         if tuple(r[h] for h in HEADER) != r["_orig"]: stamp(r)
-    sv.quit(); print(f"Dev outreach: {sent} sent today run, {today} earlier today")
+    for sv in svs.values():
+        try: sv.quit()
+        except Exception: pass
+    print(f"Dev outreach: {sent} sent this run; accounts left today: " + ", ".join(f"{u.split('@')[0][:3]}*** {n}" for u, n in allow.items()))
 
 
 if __name__ == "__main__":

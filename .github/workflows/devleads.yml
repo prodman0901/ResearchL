@@ -30,6 +30,9 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           DEV_SEND: ${{ vars.DEV_SEND }}
           DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SENDERS: ${{ secrets.SENDERS }}
           DEV_NAME: ${{ vars.DEV_NAME }}
           DEV_COMPANY: ${{ vars.DEV_COMPANY }}
           DEV_PORTFOLIO: ${{ vars.DEV_PORTFOLIO }}
