@@ -209,7 +209,10 @@ def portal_tenders():
     kw = re.compile(r"software|information system|digital|\bICT\b|\bIT\b|web ?(site|portal)|application|e-?gov|portal|ERP|database|cloud|data (management|analytics)|automation|artificial intelligence|\bAI\b|mobile app|system (development|design|implementation)|consultanc", re.I)
     junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
     out = []
-    for row in csv.DictReader(open(os.path.join(os.path.dirname(__file__), "tender_portals.csv"), encoding="utf-8")):
+    here = os.path.dirname(__file__)
+    portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv") if os.path.exists(os.path.join(here, fn))
+               for r in csv.DictReader(open(os.path.join(here, fn), encoding="utf-8"))]
+    for row in portals:
         try:
             r = requests.get(row["Portal_URL"], headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
             if r.status_code != 200:
