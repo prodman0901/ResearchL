@@ -254,7 +254,12 @@ def portal_tenders():
     except Exception:
         print("[warn] tender portals: time budget reached, using what was collected")
     ex.shutdown(wait=False, cancel_futures=True)
+    by = {}
+    for l in out: by[l["country"]] = by.get(l["country"], 0) + 1
+    empty = sorted({r["Country"] for r in portals} - set(by))
     print(f"DEV tender portals: {len(portals)} portals, {len(out)} notices in {time.time()-t0:.0f}s")
+    print("DEV portal notices by country: " + ", ".join(f"{k} {v}" for k, v in sorted(by.items(), key=lambda x: -x[1])[:30]))
+    print(f"DEV portals with nothing ({len(empty)} countries): " + ", ".join(empty))
     return out
 
 
@@ -294,6 +299,105 @@ def show_hn():
         l["site"] = h["url"]
         out.append(l)
     return out
+
+
+def stale_jobs():
+    """Companies whose AI / data / integration / FDE job posts have been open 30+ days (Greenhouse, Lever, Ashby public feeds):
+    a team that cannot hire is a buyer of a contract delivery team."""
+    import ats
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+    rx = re.compile(r"\bai\b|machine learning|\bml\b|\bllm\b|data (engineer|platform)|analytics engineer|forward.?deployed|solutions? (engineer|architect)|integration|automation|\bmcp\b|platform engineer", re.I)
+    min_days = int(os.getenv("DEV_STALE_DAYS", "30"))
+    now = time.time()
+
+    def age(ts):
+        try:
+            if isinstance(ts, (int, float)):
+                t = ts / 1000 if ts > 1e11 else ts
+            else:
+                t = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+            return (now - t) / 86400
+        except Exception:
+            return 0
+
+    def one(slug):
+        hits = []
+        d = ats._get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs") or {}
+        for j in d.get("jobs", []):
+            if rx.search(j.get("title") or "") and age(j.get("first_published") or j.get("updated_at")) >= min_days:
+                hits.append((j["title"], j.get("absolute_url", ""), age(j.get("first_published") or j.get("updated_at"))))
+        d = ats._get(f"https://api.lever.co/v0/postings/{slug}?mode=json")
+        for j in (d if isinstance(d, list) else []):
+            if rx.search(j.get("text") or "") and age(j.get("createdAt")) >= min_days:
+                hits.append((j["text"], j.get("hostedUrl", ""), age(j.get("createdAt"))))
+        d = ats._get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}") or {}
+        for j in d.get("jobs", []):
+            if rx.search(j.get("title") or "") and age(j.get("publishedAt")) >= min_days:
+                hits.append((j["title"], j.get("jobUrl", ""), age(j.get("publishedAt"))))
+        if not hits:
+            return []
+        hits.sort(key=lambda h: -h[2])
+        t, u, a = hits[0]
+        l = lead("Stale job", f"{slug.title()} has had '{t}' open for {int(a)} days ({len(hits)} such roles)", u, company=slug.title())
+        return [l]
+    out = []
+    with ThreadPoolExecutor(24) as ex:
+        for r in ex.map(one, ats.slugs()):
+            out += r
+    return out[:400]
+
+
+def uk_grants():
+    """UKRI Gateway to Research: recently funded software / AI / data projects (grant winners buying delivery capacity)."""
+    out = []
+    for q in ("artificial intelligence software", "machine learning platform", "digital health software", "data platform", "fintech platform"):
+        d = jget("https://gtr.ukri.org/gtr/api/projects", params={"q": q, "s": 40, "p": 1}) or {}
+        for p in d.get("project", []):
+            org = p.get("leadOrganisationDisplayName") or p.get("leadOrganisationName") or ""
+            if not org:
+                continue
+            l = lead("UK grant", f"{p.get('title','')} (UKRI funded)", p.get("href") or "https://gtr.ukri.org", company=org[:60])
+            l["country"] = "United Kingdom"
+            out.append(l)
+    return out
+
+
+def partner_directories():
+    """Public partner / expert directories of automation and CRM platforms (agencies with clients, often short of engineers): read in a browser."""
+    out = []
+    pages = [("n8n expert", "https://n8n.io/experts/"), ("Make partner", "https://www.make.com/en/partners"), ("Zapier expert", "https://zapier.com/experts"),
+             ("HubSpot partner", "https://www.hubspot.com/partners/solutions-providers")]
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:
+        return out
+    from urllib.parse import urlparse
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for name, url in pages:
+            try:
+                pg = b.new_page(user_agent="Mozilla/5.0 (compatible; partner-research)")
+                pg.goto(url, timeout=45000); pg.wait_for_timeout(5000)
+                for _ in range(4):
+                    pg.mouse.wheel(0, 4000); pg.wait_for_timeout(1000)
+                host = urlparse(url).netloc.replace("www.", "")
+                for a in pg.eval_on_selector_all("a[href^='http']", "els => els.map(e => [e.href, (e.innerText||'').trim()])"):
+                    h = urlparse(a[0]).netloc.replace("www.", "")
+                    nm = a[1].split("\n")[0].strip()
+                    if h and host.split(".")[0] not in h and 2 < len(nm) < 50 and not re.search(r"linkedin|twitter|facebook|youtube|github|google|apple|privacy|terms", h):
+                        l = lead(name, f"{nm} is a listed {name}: agency with clients and implementation work", a[0], company=nm)
+                        l["site"] = a[0]
+                        out.append(l)
+                pg.close()
+            except Exception as e:
+                print(f"[warn] partner directory {name}: {str(e)[:80]}")
+        b.close()
+    seen = set(); res = []
+    for l in out:
+        if l["company"].lower() not in seen:
+            seen.add(l["company"].lower()); res.append(l)
+    return res[:300]
 
 
 def funding_news():
@@ -384,8 +488,12 @@ def country_of(l):
 def classify(l, pit):
     if l["source"].startswith("Tender portal"):
         return "tender_eoi"
-    if l["source"].startswith("Award winner"):
+    if l["source"].startswith("Award winner") or l["source"].endswith(("expert", "partner")):
         return "white_label"
+    if l["source"] == "Stale job":
+        return "fde" if re.search(r"forward|solutions|integration|\bmcp\b", l["text"], re.I) else "agents_mcp" if re.search(r"\bai\b|machine learning|\bllm\b", l["text"], re.I) else "data_pipeline"
+    if l["source"] == "UK grant":
+        return "saas_build"
     if SMALL_RE.search(l["text"][:600]):
         return ""
     if l["source"].startswith("Funding") and not funded_enough(l["text"][:200]):
@@ -420,8 +528,8 @@ def collect(group="all"):
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
-             ("YC hiring", yc_hiring), ("Show HN", show_hn), ("LinkedIn/X posts", social)]
-    tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners)]
+             ("YC hiring", yc_hiring), ("Show HN", show_hn), ("Stale jobs", stale_jobs), ("Partner directories", partner_directories), ("LinkedIn/X posts", social)]
+    tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("UK grants", uk_grants)]
     srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend
     from concurrent.futures import ThreadPoolExecutor
 

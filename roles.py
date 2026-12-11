@@ -20,11 +20,14 @@ ROLE_RE = re.compile(
     r"|\bBizOps\b|business operations"
     r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
     r"|invest(ment|or relations)|venture|\bM&A\b|mergers (and|&) acquisitions|corporate development|private equity|\bVC\b|equity research|program(me)? manager"
-    r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager", re.I)
+    r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager"
+    r"|strategy (manager|lead|head|consultant|director)|business (strategy|head|lead|manager|consultant)|\bfractional\b|\binterim (head|cpo|product)"
+    r"|(freelance|part[- ]?time|contract|contractor|independent)\W+(\w+\W+){0,3}(product|strategy|business|consultan)", re.I)
 
 
 def role_type(head):
     h = head
+    if re.search(r"freelance|part[- ]?time|contractor|\bcontract\b|fractional|interim|independent consultant", h, re.I) and re.search(r"product|strategy|business|consultan|\bCPO\b", h, re.I): return "Freelance/Contract"
     if re.search(r"invest(ment|or relations)|venture|\bM&A\b|corporate development|private equity|\bVC\b|equity research", h, re.I): return "Investment"
     if re.search(r"\bconsultan|\bconsulting\b", h, re.I): return "Consulting"
     if re.search(r"\bMD.?s? office|managing director.?s? office|office of the|\bCEO.?s? office", h, re.I): return "MD/CEO Office"

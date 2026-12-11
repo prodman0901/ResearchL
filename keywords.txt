@@ -27,3 +27,11 @@
 # --- "looking for" phrasing (same roles) ---
 "we are looking for" "product manager" India
 "looking to hire" "product manager"
+# --- part-time / freelance / contract / consulting (all locations) ---
+hiring "freelance product manager"
+hiring "part time product manager"
+"contract product manager" hiring
+"product consultant" hiring
+"fractional product" hiring
+"strategy consultant" freelance hiring
+"business consultant" "part time" hiring
