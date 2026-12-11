@@ -206,7 +206,7 @@ def portal_tenders():
     contact address printed on the notice (procurement or project office). Best effort: portals that need a login or JavaScript give nothing."""
     import csv
     from urllib.parse import urljoin
-    kw = re.compile(r"software|information system|digital|\bICT\b|\bIT\b|web ?(site|portal)|application|e-?gov|portal|ERP|database|cloud|data (management|analytics)|automation|artificial intelligence|\bAI\b|mobile app|system (development|design|implementation)|consultanc", re.I)
+    kw = re.compile(r"software|logiciel|informati|sistema|plataforma|plateforme|num[eé]rique|desarrollo de|aplicaci|aplica[cç][aã]o|\bTIC\b|Softwareentwicklung|information system|digital|\bICT\b|\bIT\b|web ?(site|portal)|application|e-?gov|portal|ERP|database|cloud|data (management|analytics)|automation|artificial intelligence|\bAI\b|mobile app|system (development|design|implementation)|consultanc", re.I)
     junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
     out = []
     here = os.path.dirname(__file__)
