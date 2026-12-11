@@ -265,6 +265,12 @@ def portal_tenders():
     return out
 
 
+def _eng(v):
+    if isinstance(v, dict):
+        return v.get("eng") or next(iter(v.values()), "") if v else ""
+    return _flat(v)
+
+
 def _flat(v):
     if v is None: return ""
     if isinstance(v, str): return v
@@ -279,13 +285,14 @@ def ted_winners():
     for q in ("software", "information system", "digital platform", "artificial intelligence", "IT services"):
         try:
             r = requests.post("https://api.ted.europa.eu/v3/notices/search", headers={"Content-Type": "application/json", "Accept": "application/json"}, timeout=40,
-                              json={"query": f'notice-type=can-standard AND FT~"{q}"', "fields": ["notice-title", "tendering-party-name", "organisation-email-tenderer"], "limit": 50, "page": 1})
+                              json={"query": f'notice-type=can-standard AND publication-date>=20260601 AND FT~"{q}"', "fields": ["notice-title", "tendering-party-name", "organisation-email-tenderer"],
+                                    "limit": 50, "page": 1, "sortField": "publication-date", "sortOrder": "DESC"})
             if r.status_code != 200:
                 print(f"[warn] TED winners '{q}': {r.status_code} {r.text[:120]}"); continue
             for n in r.json().get("notices", []):
                 names = _flat(n.get("tendering-party-name")).strip()
                 mails = [e for e in EMAIL.findall(_flat(n.get("organisation-email-tenderer"))) if not JUNK.search(e)]
-                title = _flat(n.get("notice-title"))[:200]
+                title = _flat(_eng(n.get("notice-title")))[:200]
                 if names and mails:
                     l = lead("Award winner TED", f"{names[:80]} won: {title}", f"https://ted.europa.eu/en/notice/-/detail/{n.get('publication-number','')}", company=names[:60], email=mails[0])
                     l["country"] = "EU"
@@ -304,9 +311,11 @@ def wb_winners():
         for n in (pn.values() if isinstance(pn, dict) else pn):
             if not isinstance(n, dict): continue
             txt = clean(n.get("notice_text"))
-            m = re.search(r"(?:contractor|awarded to|name of (?:the )?(?:bidder|firm|consultant|supplier)|selected (?:firm|consultant)|winning (?:bidder|firm))[^:]{0,40}:?\s*([A-Z][\w&.,'() -]{3,80}?)(?:\s{2,}|\.|;| Address| Country| Contract| Price|$)", txt, re.I)
-            if not m: continue
-            firm = m.group(1).strip()
+            blk = re.search(r"Awarded Bidder\(s\):(.*?)(?:Evaluation Scores|Bid Price|Signed Contract|$)", txt)
+            firms = [re.split(r"Country:\s*[A-Za-z ,'.-]+?\s{2,}", f)[-1].strip() for f in re.findall(r"(?:^|\s{2,})([A-Z0-9][^()]*?)\s\(\d{4,8}\)", blk.group(1))] if blk else []
+            firms = [f for f in firms if 2 < len(f) < 90]
+            if not firms: continue
+            firm = firms[0].strip()
             em = [e for e in EMAIL.findall(txt) if not JUNK.search(e)]
             l = lead("Award winner WB", f"{firm} won: {n.get('bid_description') or n.get('project_name','')} ({n.get('project_ctry_name','')})",
                      n.get("url") or "https://projects.worldbank.org", company=firm[:60], email=em[0] if em else "")
@@ -325,15 +334,15 @@ def award_winners():
         title = t.get("title", ""); desc = t.get("description", "")
         if not re.search(r"software|digital|\bIT\b|\bICT\b|application|platform|data|cloud|artificial intelligence|\bAI\b|system", title + " " + desc[:200], re.I):
             continue
-        for a in rel.get("awards", []) or []:
-            for s in a.get("suppliers", []) or []:
-                cp = s.get("contactPoint") or {}
-                em = cp.get("email") or ""
-                if em and not JUNK.search(em):
-                    l = lead("Award winner UK", f"{s.get('name','')} won: {title}. {desc[:300]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}",
-                             company=s.get("name", "")[:60], email=em, name=cp.get("name", ""))
-                    l["country"] = "United Kingdom"
-                    out.append(l)
+        for s in rel.get("parties", []) or []:
+            if "supplier" not in (s.get("roles") or []):
+                continue
+            cp = s.get("contactPoint") or {}
+            em = cp.get("email") or ""
+            l = lead("Award winner UK", f"{s.get('name','')} won: {title}. {desc[:300]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}",
+                     company=s.get("name", "")[:60], email=em if em and not JUNK.search(em) else "", name=cp.get("name", ""))
+            l["country"] = "United Kingdom"
+            out.append(l)
     return out
 
 
@@ -401,17 +410,21 @@ def stale_jobs():
 
 
 def uk_grants():
-    """UKRI Gateway to Research: recently funded software / AI / data projects (grant winners buying delivery capacity)."""
-    out = []
+    """UKRI Gateway to Research: recently funded software / AI / data projects; the lead organisation is the grant winner."""
+    out, seen = [], set()
     for q in ("artificial intelligence software", "machine learning platform", "digital health software", "data platform", "fintech platform"):
         d = jget("https://gtr.ukri.org/gtr/api/projects", params={"q": q, "s": 20, "p": 1}) or {}
         for p in d.get("project", []):
-            org = p.get("leadOrganisationDisplayName") or p.get("leadOrganisationName") or ""
-            if not org:
+            href = next((l.get("href") for l in (p.get("links") or {}).get("link", []) if l.get("rel") == "LEAD_ORG"), "")
+            if not href or href in seen:
                 continue
-            l = lead("UK grant", f"{p.get('title','')} (UKRI funded)", p.get("href") or "https://gtr.ukri.org", company=org[:60])
-            l["country"] = "United Kingdom"
-            out.append(l)
+            seen.add(href)
+            o = jget(href.replace("http://", "https://")) or {}
+            org = o.get("name") or ""
+            if org and not re.search(r"universit|college|nhs|council", org, re.I):
+                l = lead("UK grant", f"{p.get('title','')} (UKRI funded)", p.get("href") or "https://gtr.ukri.org", company=org[:60])
+                l["country"] = "United Kingdom"
+                out.append(l)
     return out
 
 
