@@ -187,6 +187,18 @@ def uk_tenders():
     return out
 
 
+def worldbank_tenders():
+    """World Bank procurement notices (free API): development-funded government IT and digital projects worldwide."""
+    out = []
+    for q in ("software development", "digital transformation", "information system", "artificial intelligence", "data analytics", "e-government", "web portal", "application maintenance"):
+        d = jget("https://search.worldbank.org/api/v2/procnotices", params={"format": "json", "qterm": q, "rows": 20, "srt": "submission_date", "order": "desc"}) or {}
+        for n in (d.get("procnotices") or {}).values() if isinstance(d.get("procnotices"), dict) else d.get("procnotices", []):
+            if not isinstance(n, dict): continue
+            out.append(lead("World Bank tender", f"{n.get('bid_description') or n.get('project_name','')} ({n.get('procurement_method_name','')}; deadline {n.get('submission_deadline_date','')}) {n.get('project_ctry_name','')}",
+                            n.get("url") or f"https://projects.worldbank.org/en/projects-operations/procurement-detail/{n.get('id','')}", company=(n.get("contact_organization") or n.get("project_name", ""))[:60]))
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -273,7 +285,7 @@ def classify(l, pit):
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith(("TED", "UK tender")) else ""
+    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 
 
 def enrich(leads, limit=60):
@@ -296,7 +308,7 @@ def collect():
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("LinkedIn/X posts", social)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:
@@ -327,7 +339,7 @@ def save(spreadsheet, leads):
         if not key or key.lower() in have or l["url"] in urls or key in seen:
             continue
         seen.add(key)
-        st = "queued" if l["email"] else "no email"
+        st = "tender: review" if l["source"].endswith("tender") else "queued" if l["email"] else "no email"   # tenders are reviewed by you, never auto-emailed
         c, tier = country_of(l)
         new.append([l["email"], st, l["company"], l["name"], l["pitch"], l["text"][:160], l["source"], l["url"]] + [""] * 10
                    + [datetime.now(timezone.utc).strftime("%Y-%m-%d"), c, tier])
