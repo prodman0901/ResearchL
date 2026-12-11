@@ -275,7 +275,7 @@ def portal_tenders():
 
     def fetch(u):
         try:
-            rr = requests.get(u, headers=H, timeout=20)
+            rr = requests.get(u, headers=H, timeout=12)
             return rr.text if rr.status_code == 200 and "html" in rr.headers.get("content-type", "html").lower() else ""
         except Exception:
             return ""
@@ -287,10 +287,11 @@ def portal_tenders():
         first = fetch(start)
         if not first:
             return res
+        t_end = time.time() + int(os.getenv("DEV_PORTAL_SECS", "150"))
         seen, queue, details = {start}, [(start, first, 0)], {}
         n_pages = 0
         # breadth-first over the portal itself: listing, category and pagination pages (depth 3), no site-specific rules
-        while queue and n_pages < PAGES:
+        while queue and n_pages < PAGES and time.time() < t_end:
             base, page, depth = queue.pop(0)
             n_pages += 1
             for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', page, re.S | re.I):
@@ -306,6 +307,7 @@ def portal_tenders():
                     if pg: queue.append((u, pg, depth + 1))
         # notice pages: keep those whose title or body is about software / IT / digital work, and take the contact address
         for url, title in list(details.items())[:int(os.getenv("DEV_PORTAL_NOTICES", "40"))]:
+            if time.time() > t_end + 60: break
             em, body = [], ""
             if url.lower().split("?")[0].endswith(".pdf"):
                 body = pdf_text(url)
