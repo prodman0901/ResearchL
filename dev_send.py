@@ -107,7 +107,11 @@ def run(spreadsheet):
         mailer.check_replies(act, mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
         for a in act: a["_r"]["status"] = a["status"]
     sent = 0
-    for r in rows:
+    def tier_of(r):
+        try: return int(r.get("tier") or 3)
+        except ValueError: return 3
+    order_rows = sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, tier_of(r)))     # follow-ups first, then new leads: tier-1 markets before the rest
+    for r in order_rows:
         kind = None
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue

@@ -7,7 +7,7 @@ import requests
 
 TAB = "dev_leads"
 HEADER = ["email", "status", "company", "name", "pitch", "signal", "source", "lead_url", "first_sent", "followup1_sent", "followup2_sent",
-          "followup3_sent", "followup4_sent", "followup5_sent", "message_id", "subject", "body", "sender", "found"]
+          "followup3_sent", "followup4_sent", "followup5_sent", "message_id", "subject", "body", "sender", "found", "country", "tier"]
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 JUNK = re.compile(r"(no-?reply|donotreply|privacy@|abuse@|unsubscribe|example\.com|\.(png|jpg|gif)$)", re.I)
 UA = {"User-Agent": "Mozilla/5.0 (compatible; lead-research-script)", "Accept": "application/json"}
@@ -176,6 +176,17 @@ def tenders():
     return out
 
 
+def uk_tenders():
+    """UK Find a Tender (free OCDS feed): recent notices for AI / software / data work."""
+    out = []
+    d = jget("https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages", params={"limit": 100, "stages": "tender"}) or {}
+    for rel in d.get("releases", []):
+        t = (rel.get("tender") or {}); title = t.get("title", ""); desc = t.get("description", "")
+        if re.search(r"artificial intelligence|\bAI\b|software|data (platform|analytics)|digital transformation|application development|automation|machine learning", title + " " + desc[:300], re.I):
+            out.append(lead("UK tender", f"{title}. {desc[:400]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}", company=(rel.get("buyer") or {}).get("name", "")[:60]))
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -214,6 +225,46 @@ def funded_enough(title):
         return True
 
 
+# Target markets. Tier 1 = first five (US, UK, UAE, Singapore, Australia), tier 2 = the other priority markets, tier 3 = everything else (incl. India).
+COUNTRIES = [
+ ("United States", 1, r"\bUSA?\b|united states|\bU\.S\.|san francisco|new york|\bNYC\b|austin|seattle|boston|los angeles|chicago|silicon valley|\bSF\b|bay area|miami|denver|atlanta"),
+ ("United Kingdom", 1, r"\bUK\b|united kingdom|england|london|manchester|edinburgh|bristol|cambridge|\bGB\b"),
+ ("UAE", 1, r"\bUAE\b|dubai|abu dhabi|emirates|sharjah"),
+ ("Singapore", 1, r"singapore"),
+ ("Australia", 1, r"australia|sydney|melbourne|brisbane|perth"),
+ ("Switzerland", 2, r"switzerland|zurich|zürich|geneva|basel"),
+ ("Germany", 2, r"germany|deutschland|berlin|munich|münchen|hamburg|frankfurt|köln|cologne"),
+ ("Netherlands", 2, r"netherlands|amsterdam|rotterdam|utrecht|eindhoven"),
+ ("Canada", 2, r"canada|toronto|vancouver|montreal|montréal|ottawa|calgary"),
+ ("Saudi Arabia", 2, r"saudi|riyadh|jeddah|\bKSA\b"),
+ ("France", 2, r"\bfrance\b|paris|lyon"),
+ ("Ireland", 2, r"ireland|dublin"),
+ ("Sweden", 2, r"sweden|stockholm"), ("Norway", 2, r"norway|oslo"), ("Denmark", 2, r"denmark|copenhagen"),
+ ("Qatar", 2, r"qatar|doha"), ("Japan", 2, r"japan|tokyo|osaka"), ("South Korea", 2, r"south korea|seoul"),
+ ("Hong Kong", 2, r"hong kong"), ("New Zealand", 2, r"new zealand|auckland"), ("Malaysia", 2, r"malaysia|kuala lumpur"),
+ ("Brazil", 2, r"brazil|são paulo|sao paulo"), ("South Africa", 2, r"south africa|johannesburg|cape town"),
+ ("India", 3, r"\bindia\b|bangalore|bengaluru|mumbai|delhi|gurgaon|gurugram|hyderabad|chennai|pune|noida"),
+]
+COUNTRIES = [(n, t, re.compile(rx, re.I if n not in ("United States", "United Kingdom") else 0)) for n, t, rx in COUNTRIES]
+TLD = {".uk": "United Kingdom", ".ae": "UAE", ".sg": "Singapore", ".au": "Australia", ".ch": "Switzerland", ".de": "Germany", ".nl": "Netherlands",
+       ".ca": "Canada", ".sa": "Saudi Arabia", ".fr": "France", ".ie": "Ireland", ".se": "Sweden", ".no": "Norway", ".dk": "Denmark", ".jp": "Japan", ".in": "India", ".nz": "New Zealand"}
+
+
+def country_of(l):
+    blob = " ".join([l["text"][:500], l["company"], l["url"]])
+    for n, t, rx in COUNTRIES:
+        if rx.search(blob):
+            return n, t
+    for tld, n in TLD.items():
+        if l["email"].endswith(tld):
+            return n, next(t for c, t, _ in COUNTRIES if c == n)
+    src = l["source"]
+    if src.startswith("Arbeitnow"): return "Germany", 2
+    if src.startswith("TED"): return "EU", 2
+    if src.startswith(("Funding Inc42", "Funding Entrackr", "Funding YourStory")): return "India", 3
+    return "", 2          # unknown (remote / global): treated like tier 2
+
+
 def classify(l, pit):
     if SMALL_RE.search(l["text"][:600]):
         return ""
@@ -222,7 +273,7 @@ def classify(l, pit):
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith("TED") else ""
+    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith(("TED", "UK tender")) else ""
 
 
 def enrich(leads, limit=60):
@@ -245,7 +296,7 @@ def collect():
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("LinkedIn/X posts", social)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:
@@ -264,6 +315,10 @@ def save(spreadsheet, leads):
         ws = spreadsheet.worksheet(TAB)
     except Exception:
         ws = spreadsheet.add_worksheet(TAB, 2000, len(HEADER)); ws.update(range_name="A1", values=[HEADER])
+    if ws.col_count < len(HEADER):
+        ws.resize(cols=len(HEADER))
+    if len(ws.row_values(1)) < len(HEADER):
+        ws.update(range_name="A1", values=[HEADER])
     have = {(r[0] or "").lower() for r in ws.get_all_values()[1:] if r}
     urls = {r[7] for r in ws.get_all_values()[1:] if len(r) > 7}
     new, seen = [], set()
@@ -273,8 +328,9 @@ def save(spreadsheet, leads):
             continue
         seen.add(key)
         st = "queued" if l["email"] else "no email"
+        c, tier = country_of(l)
         new.append([l["email"], st, l["company"], l["name"], l["pitch"], l["text"][:160], l["source"], l["url"]] + [""] * 10
-                   + [datetime.now(timezone.utc).strftime("%Y-%m-%d")])
+                   + [datetime.now(timezone.utc).strftime("%Y-%m-%d"), c, tier])
     if new:
         ws.append_rows(new)
     print(f"DEV leads saved: {len(new)} new, {sum(1 for n in new if n[1]=='queued')} with an email")
