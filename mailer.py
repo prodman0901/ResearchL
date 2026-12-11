@@ -361,7 +361,15 @@ def send_due(spreadsheet):
             if t and t >= day_start:
                 sent_by[own(r)] = sent_by.get(own(r), 0) + 1
     hour_by = {u: 0 for u in sent_by}
-    left = lambda u: min(HOURLY_MAX - hour_by[u], cap - sent_by[u])         # what this account may still send this hour
+    # New sending accounts warm up on their own: NEW_START a day from NEW_DATE, +RAMP_STEP/day, never above the main cap.
+    try:
+        nd = (ist_now.date() - datetime.strptime(os.getenv("NEW_ACCT_DATE", "2026-12-11"), "%Y-%m-%d").date()).days
+    except ValueError:
+        nd = 0
+    new_cap = min(cap, int(os.getenv("NEW_ACCT_START", "20")) + RAMP_STEP * max(0, nd))
+    main_user = accts[0]["user"].lower()
+    cap_of = lambda u: cap if u == main_user else new_cap
+    left = lambda u: min(HOURLY_MAX - hour_by[u], cap_of(u) - sent_by[u])         # what this account may still send this hour
     room = sum(max(left(u), 0) for u in sent_by)
     domains = {}
     for _, a in last24:
