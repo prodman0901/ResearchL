@@ -35,9 +35,23 @@ DELAY_MIN = float(os.getenv("SEND_DELAY_MIN_SECS", "6"))     # random gap betwee
 DELAY_MAX = float(os.getenv("SEND_DELAY_MAX_SECS", "14"))
 BATCH_PAUSE = float(os.getenv("BATCH_PAUSE_SECS", "90"))     # rest between batches
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
+FOLLOWUP3_DAYS, FOLLOWUP4_DAYS, FOLLOWUP5_DAYS = 7, 14, 30
+FU_COLS = ("followup1_sent", "followup2_sent", "followup3_sent", "followup4_sent", "followup5_sent")
+FU_DAYS = (FOLLOWUP1_DAYS, FOLLOWUP2_DAYS, FOLLOWUP3_DAYS, FOLLOWUP4_DAYS, FOLLOWUP5_DAYS)
+ACTIVE = {"sent"} | {f"followup{i} sent" for i in range(1, 5)}   # statuses that still get a next follow-up (and reply/bounce checks)
+
+
+def next_followup(r):
+    """('f1'..'f5', n) when this row is due its next follow-up (days counted from the first email), else None."""
+    st, age = r.get("status", ""), days_since(r.get("first_sent", ""))
+    for n in range(1, 6):
+        if st == ("sent" if n == 1 else f"followup{n-1} sent"):
+            return (f"f{n}", n) if age >= FU_DAYS[n - 1] else None
+    return None
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
-              "author", "subject", "body", "post_url", "message_id", "sender"]
+              "author", "subject", "body", "post_url", "message_id", "sender",
+              "followup3_sent", "followup4_sent", "followup5_sent"]
 
 # ---- Generic follow-ups (same for everyone). Edit freely. -------------------
 FOLLOWUP_1 = """Hi {first_name},
@@ -52,6 +66,33 @@ Thanks,
 FOLLOWUP_2 = """Hi {first_name},
 
 Following up once more on my application for the {role} role. I remain very interested and happy to share work samples or find a time to speak. If the position has been filled, no worries at all, and I'd appreciate being kept in mind for future openings.
+
+Best regards,
+{my_name}
+{my_phone}
+{my_linkedin}"""
+
+FOLLOWUP_3 = """Hi {first_name},
+
+A week on, I wanted to check whether the {role} role is still open. I'd be glad to share anything that helps, such as work samples, references or a short call, whenever suits you.
+
+Thanks,
+{my_name}
+{my_phone}
+{my_linkedin}"""
+
+FOLLOWUP_4 = """Hi {first_name},
+
+Two weeks since my application for the {role} role, so a gentle nudge in case it got buried. If the team is still hiring I'd love a conversation, and if priorities have changed, a quick note either way would help.
+
+Best regards,
+{my_name}
+{my_phone}
+{my_linkedin}"""
+
+FOLLOWUP_5 = """Hi {first_name},
+
+A last note on the {role} role. If it's still open or similar roles come up in the coming months, I'd be happy to talk. I won't write again after this. Thank you for your time.
 
 Best regards,
 {my_name}
@@ -264,7 +305,10 @@ def status_text(r):
     if s == "bounced": return "Bounced (bad address)"
     if s == "stopped": return "Stopped (manual)"
     if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
-    if s.endswith("followup2 sent"): return "Follow-up 2 sent (done)"
+    if s.endswith("followup5 sent"): return "Follow-up 5 sent (done)"
+    if s.endswith("followup4 sent"): return "Follow-up 4 sent"
+    if s.endswith("followup3 sent"): return "Follow-up 3 sent"
+    if s.endswith("followup2 sent"): return "Follow-up 2 sent"
     if s.endswith("followup1 sent"): return "Follow-up 1 sent"
     if s == "sent": return f"Emailed {d}"
     if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
@@ -321,7 +365,7 @@ def check_bounces(rows, user=None, pw=None):
                 bad |= {a.lower() for a in ADDR_RE.findall(msg[0][1].decode("utf-8", "ignore"))}
         m.logout()
         for r in rows:
-            if r["to"].lower() in bad and r["status"] in ("sent", "followup1 sent", "followup2 sent"):
+            if r["to"].lower() in bad and r["status"] in ACTIVE:
                 r["status"] = "bounced"
     except Exception as e:
         print(f"[warn] bounce check failed: {e}")
@@ -340,10 +384,10 @@ def send_due(spreadsheet):
     own = lambda r: (r.get("sender") or primary).lower()
     for a in accts:                                                  # each mailbox checks the replies/bounces of its own emails
         mine = [r for r in rows if own(r) == a["user"].lower()]
-        check_replies(mine, {"sent", "followup1 sent"}, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
+        check_replies(mine, ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
     now_utc = datetime.now(timezone.utc)
-    stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
-    kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent", "followup1_sent", "followup2_sent") if r[c]]
+    stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
+    kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
     last24 = [(t, a) for t, a in stamps if t and now_utc - t < timedelta(hours=24)]
     ist_now = now_utc + timedelta(hours=5, minutes=30)
     day_start = ist_now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
@@ -355,7 +399,7 @@ def send_due(spreadsheet):
     cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * ramp_days)          # warm-up ramp, per sending account per IST day
     sent_by = {a["user"].lower(): 0 for a in accts}
     for r in rows:
-        for c in ("first_sent", "followup1_sent", "followup2_sent"):
+        for c in ("first_sent",) + FU_COLS:
             t = parse_ts(r[c])
             if t and t >= day_start:
                 sent_by[own(r)] = sent_by.get(own(r), 0) + 1
@@ -374,8 +418,8 @@ def send_due(spreadsheet):
     for _, a in last24:
         domains[a.split("@")[-1].lower()] = domains.get(a.split("@")[-1].lower(), 0) + 1
     _ds = day_start
-    split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent", "followup1_sent", "followup2_sent")}
-    print(f"Sent today (IST) by type: first emails {split['first_sent']}, follow-up 1 {split['followup1_sent']}, follow-up 2 {split['followup2_sent']}")
+    split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent",) + FU_COLS}
+    print("Sent today (IST) by type: first emails %d, " % split["first_sent"] + ", ".join(f"follow-up {i+1} {split[c]}" for i, c in enumerate(FU_COLS)))
     print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap} per account x {len(accts)} account(s); this hour up to {max(room, 0)}")
     if not (lo <= ist_hour < hi) or room <= 0:
         print("Outside send window or at the daily cap: nothing sent this hour")
@@ -399,9 +443,8 @@ def send_due(spreadsheet):
 
     firsts, fups = [], {u: [] for u in order}
     for r in rows:                                       # follow-ups first (they are time-sensitive), always from the account that sent the first email
-        age = days_since(r["first_sent"])
-        if r["status"] == "sent" and age >= FOLLOWUP1_DAYS: fups.setdefault(own(r), []).append(("f1", r))
-        elif r["status"] == "followup1 sent" and age >= FOLLOWUP2_DAYS: fups.setdefault(own(r), []).append(("f2", r))
+        nf = next_followup(r)
+        if nf: fups.setdefault(own(r), []).append((nf[0], r))
     todo = {u: list(fups.get(u, [])) for u in order if u in sent_by}
     spill = []
     for r in queued:                                     # each new email goes to its pre-assigned account
@@ -438,7 +481,7 @@ def send_due(spreadsheet):
                     msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
                 else:
                     first = greeting_name(r["author"], r["to"])
-                    text = FOLLOWUP_1 if kind == "f1" else FOLLOWUP_2
+                    text = globals()["FOLLOWUP_" + kind[1]]
                     msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
                                   text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
                 try:
@@ -454,10 +497,9 @@ def send_due(spreadsheet):
                     if kind == "first":
                         r["sender"] = u
                         r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
-                    elif kind == "f1":
-                        r["status"], r["followup1_sent"] = "followup1 sent", now()
                     else:
-                        r["status"], r["followup2_sent"] = "followup2 sent", now()
+                        n = int(kind[1])
+                        r["status"], r[FU_COLS[n - 1]] = f"followup{n} sent", now()
                     domains[dom] = domains.get(dom, 0) + 1
                     if sent_total[0] % 3 == 0: save_log(log, rows)
                 time.sleep(random.uniform(GAP_MIN, GAP_MAX))        # each account paces itself, all accounts run at the same time
@@ -481,6 +523,8 @@ def load_log_rows(log):
     vals = log.get_all_values()
     if not vals:
         log.update(range_name="A1", values=[LOG_HEADER]); vals = [LOG_HEADER]
+    elif len(vals[0]) < len(LOG_HEADER):
+        log.update(range_name="A1", values=[LOG_HEADER]); vals[0] = list(LOG_HEADER)
     rows = []
     for i, v in enumerate(vals[1:], start=2):
         if v and v[0]:
