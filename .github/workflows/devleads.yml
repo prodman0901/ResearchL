@@ -1,0 +1,37 @@
+name: dev-leads
+on:
+  workflow_dispatch:
+    inputs:
+      mode: {description: "collect | send | both", default: "both"}
+  schedule:
+    - cron: "40 3 * * *"          # collect once a day (09:10 IST)
+    - cron: "17 4-15/2 * * *"     # send every 2 hours (only does anything once DEV_SEND=true)
+concurrency: {group: devleads, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Collect leads
+        if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}
+        run: python devleads.py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+      - name: Send outreach
+        if: ${{ github.event.schedule != '40 3 * * *' && inputs.mode != 'collect' }}
+        run: python dev_send.py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          DEV_SEND: ${{ vars.DEV_SEND }}
+          DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
+          DEV_NAME: ${{ vars.DEV_NAME }}
+          DEV_COMPANY: ${{ vars.DEV_COMPANY }}
+          DEV_PORTFOLIO: ${{ vars.DEV_PORTFOLIO }}
+          DEV_PHONE: ${{ vars.DEV_PHONE }}
+          DEV_DAILY_MAX: ${{ vars.DEV_DAILY_MAX }}

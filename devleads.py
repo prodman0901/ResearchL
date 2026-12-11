@@ -1,0 +1,177 @@
+"""Dev-project leads: companies/people who likely need apps, websites, ETL, AI workflows, MCPs, analytics or FDE-type custom work.
+Free sources only (HN, Reddit, remote job feeds, funding news). Leads go to tab 'dev_leads'; a separate sender (dev_send.py) emails them.
+Never touches Upwork/Fiverr etc. Usage: python devleads.py collect"""
+import html, json, os, re, sys, time
+from datetime import datetime, timezone
+import requests
+
+TAB = "dev_leads"
+HEADER = ["email", "status", "company", "name", "pitch", "signal", "source", "lead_url", "first_sent", "followup1_sent", "followup2_sent",
+          "followup3_sent", "followup4_sent", "followup5_sent", "message_id", "subject", "body", "sender", "found"]
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+JUNK = re.compile(r"(no-?reply|donotreply|privacy@|abuse@|unsubscribe|example\.com|\.(png|jpg|gif)$)", re.I)
+UA = {"User-Agent": "Mozilla/5.0 (compatible; lead-research-script)", "Accept": "application/json"}
+
+
+def pitches():
+    out = []
+    for ln in open(os.path.join(os.path.dirname(__file__), "dev_keywords.txt")):
+        if "|" in ln and not ln.startswith("#"):
+            k, rx = ln.strip().split("|", 1); out.append((k, re.compile(rx, re.I)))
+    return out
+
+
+def jget(url, **kw):
+    try:
+        r = requests.get(url, headers=UA, timeout=25, **kw)
+        return r.json() if r.status_code == 200 else None
+    except Exception:
+        return None
+
+
+def clean(t):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", t or ""))).strip()
+
+
+def lead(source, text, url, company="", email="", name=""):
+    return {"source": source, "text": clean(text)[:1500], "url": url, "company": company, "email": email.lower(), "name": name}
+
+
+def hn():
+    """Hacker News: 'Freelancer? Seeking freelancer?' and 'Who is hiring' threads (comments often hold an email)."""
+    out = []
+    d = jget("https://hn.algolia.com/api/v1/search_by_date", params={"tags": "story,author_whoishiring", "hitsPerPage": 6}) or {}
+    for s in d.get("hits", []):
+        t = s.get("title", "")
+        if not re.search(r"seeking freelancer|who is hiring", t, re.I):
+            continue
+        item = jget(f"https://hn.algolia.com/api/v1/items/{s['objectID']}") or {}
+        for c in item.get("children", []):
+            txt = clean(c.get("text"))
+            if not txt or (re.search(r"seeking freelancer", t, re.I) and re.match(r"(?i)\s*(seeking work|freelancer)", txt)):
+                continue                      # people offering services are not buyers
+            em = [e for e in EMAIL.findall(txt) if not JUNK.search(e)]
+            out.append(lead("HN " + ("freelance" if "freelancer" in t.lower() else "hiring"), txt, f"https://news.ycombinator.com/item?id={c.get('id')}",
+                            company=txt.split("|")[0][:60], email=em[0] if em else ""))
+    return out
+
+
+def reddit():
+    out = []
+    for sub in ("forhire", "startups", "SaaS", "AI_Agents", "indiehackers", "entrepreneur"):
+        d = jget(f"https://www.reddit.com/r/{sub}/new.json", params={"limit": 100}) or {}
+        for p in (d.get("data") or {}).get("children", []):
+            p = p["data"]; title = p.get("title", "")
+            if sub == "forhire" and not re.match(r"(?i)\s*\[?hiring", title):
+                continue
+            if sub != "forhire" and not re.search(r"(?i)looking for|need(ed)? (a )?(dev|developer|help)|hire|cto|agency|build", title):
+                continue
+            body = title + ". " + (p.get("selftext") or "")
+            em = [e for e in EMAIL.findall(body) if not JUNK.search(e)]
+            out.append(lead(f"Reddit r/{sub}", body, "https://reddit.com" + p.get("permalink", ""), name=p.get("author", ""), email=em[0] if em else ""))
+    return out
+
+
+def remote_boards(rx):
+    """Remote job feeds: companies hiring FDE / solutions / data / automation / AI roles are buyers of those services."""
+    out = []
+    for j in (jget("https://remotive.com/api/remote-jobs") or {}).get("jobs", []):
+        out.append(lead("Remotive", j.get("title", "") + ". " + j.get("description", "")[:600], j.get("url", ""), company=j.get("company_name", "")))
+    for j in jget("https://remoteok.com/api") or []:
+        if isinstance(j, dict) and j.get("position"):
+            out.append(lead("RemoteOK", j["position"] + ". " + (j.get("description") or "")[:600], j.get("url", ""), company=j.get("company", "")))
+    for j in (jget("https://himalayas.app/jobs/api", params={"limit": 100}) or {}).get("jobs", []):
+        out.append(lead("Himalayas", j.get("title", "") + ". " + (j.get("description") or "")[:600], j.get("applicationLink", ""), company=j.get("companyName", "")))
+    for j in (jget("https://jobicy.com/api/v2/remote-jobs", params={"count": 100}) or {}).get("jobs", []):
+        out.append(lead("Jobicy", j.get("jobTitle", "") + ". " + (j.get("jobExcerpt") or ""), j.get("url", ""), company=j.get("companyName", "")))
+    for j in (jget("https://www.arbeitnow.com/api/job-board-api") or {}).get("data", []):
+        out.append(lead("Arbeitnow DE", j.get("title", "") + ". " + (j.get("description") or "")[:600], j.get("url", ""), company=j.get("company_name", "")))
+    return [x for x in out if rx.search(x["text"][:200])]
+
+
+def funding_news():
+    """Freshly funded startups (RSS) build products and hire vendors."""
+    import xml.etree.ElementTree as ET
+    out = []
+    for name, url in (("Inc42", "https://inc42.com/buzz/feed/"), ("Entrackr", "https://entrackr.com/feed"), ("YourStory", "https://yourstory.com/feed"),
+                      ("TechCrunch", "https://techcrunch.com/category/startups/feed/")):
+        try:
+            r = requests.get(url, headers=UA, timeout=25)
+            for it in ET.fromstring(r.content).iter("item"):
+                t = it.findtext("title") or ""
+                m = re.match(r"(.{2,40}?)\s+(raises|bags|secures|lands|closes|gets|funding)", t, re.I)
+                if m:
+                    out.append(lead(f"Funding {name}", t + ". " + (it.findtext("description") or ""), it.findtext("link") or "", company=m.group(1).strip()))
+        except Exception:
+            pass
+    return out
+
+
+def classify(l, pit):
+    for k, rx in pit:
+        if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
+            return k
+    return "app_mvp" if l["source"].startswith("Funding") else ""
+
+
+def enrich(leads, limit=60):
+    """Company website address for leads without one (same lookup the job search uses)."""
+    import sources
+    n = 0
+    for l in leads:
+        if l["email"] or not l["company"] or n >= limit or len(l["company"]) < 3:
+            continue
+        n += 1
+        try:
+            d = sources.guess_domain(l["company"])
+            em = sources.site_emails(d) if d else []
+            if em: l["email"] = em[0]
+        except Exception:
+            pass
+
+
+def collect():
+    pit = pitches()
+    rx = re.compile(r"forward deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent)|\bmcp\b|integration (engineer|specialist)|etl", re.I)
+    allv = []
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news)):
+        try:
+            got = fn()
+        except Exception as e:
+            print(f"[warn] {name}: {e}"); got = []
+        print(f"DEV source {name}: {len(got)} leads"); allv += got
+    for l in allv:
+        l["pitch"] = classify(l, pit)
+    allv = [l for l in allv if l["pitch"]]
+    enrich([l for l in allv if not l["email"]])
+    return allv
+
+
+def save(spreadsheet, leads):
+    try:
+        ws = spreadsheet.worksheet(TAB)
+    except Exception:
+        ws = spreadsheet.add_worksheet(TAB, 2000, len(HEADER)); ws.update(range_name="A1", values=[HEADER])
+    have = {(r[0] or "").lower() for r in ws.get_all_values()[1:] if r}
+    urls = {r[7] for r in ws.get_all_values()[1:] if len(r) > 7}
+    new, seen = [], set()
+    for l in leads:
+        key = l["email"] or l["url"]
+        if not key or key.lower() in have or l["url"] in urls or key in seen:
+            continue
+        seen.add(key)
+        st = "queued" if l["email"] else "no email"
+        new.append([l["email"], st, l["company"], l["name"], l["pitch"], l["text"][:160], l["source"], l["url"]] + [""] * 10
+                   + [datetime.now(timezone.utc).strftime("%Y-%m-%d")])
+    if new:
+        ws.append_rows(new)
+    print(f"DEV leads saved: {len(new)} new, {sum(1 for n in new if n[1]=='queued')} with an email")
+    return new
+
+
+if __name__ == "__main__":
+    import gspread, tracker
+    from google.oauth2.service_account import Credentials
+    ws = tracker.open_sheet()
+    sp = ws.spreadsheet
+    save(sp, collect())

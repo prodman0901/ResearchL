@@ -1,0 +1,9 @@
+# pitch|regex (case-insensitive) matched against a lead's title/text. First match wins.
+ai_agents|\b(ai|llm|gen ?ai|generative)\b.{0,30}(engineer|developer|lead|agent|automation)|\bmcp\b|rag\b|chatbot|copilot
+data_pipeline|data engineer|\betl\b|\belt\b|data pipeline|data warehouse|dashboard|analytics engineer|bi developer|power ?bi|looker
+automation|automation|workflow|zapier|n8n|make\.com|\brpa\b|operations (manager|lead)|back.?office|data entry
+support_bot|customer (support|service|success)|support (agent|specialist|lead)|help ?desk|live chat
+app_mvp|mvp|prototype|mobile app|web ?app|react native|flutter|full.?stack|looking for a (developer|dev|cto)|need(ed)? (a )?(developer|dev)
+website|website|landing page|wordpress|shopify|web designer|webflow
+fde|forward deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|integration (engineer|specialist)|customer engineer
+white_label|agency|software house|dev shop|outsourc
