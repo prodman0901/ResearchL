@@ -1,5 +1,5 @@
 import collections, tracker, devleads
-sh = tracker.open_sheet()
+sh = tracker.open_sheet().spreadsheet
 ws = sh.worksheet("dev_leads")
 rows = ws.get_all_records()
 print("R42 total", len(rows))
