@@ -605,6 +605,75 @@ def company_contacts(spreadsheet, companies):
     return known
 
 
+LI_PLACES = ["United Arab Emirates", "Singapore", "United Kingdom", "United States", "Australia", "Germany", "Netherlands", "Switzerland", "Canada",
+             "Saudi Arabia", "Ireland", "France", "Sweden", "Denmark", "Luxembourg", "New Zealand", "Qatar", "Hong Kong", "Remote"]
+
+
+def linkedin_world():
+    """Free LinkedIn Jobs outside India through python-jobspy (public guest pages, no login): international titles x priority countries, run in
+    parallel threads. A search that returns nothing (rate-limited) is skipped; nothing here uses Apify."""
+    from concurrent.futures import ThreadPoolExecutor
+    titles = lines("international_titles.txt")
+    per = int(os.getenv("LI_WORLD_PER_COUNTRY", "8"))
+    import random
+    tasks = []
+    for place in LI_PLACES:
+        for t in random.sample(titles, min(per, len(titles))):
+            tasks.append((t, place))
+
+    def one(a):
+        t, place = a
+        try:
+            from jobspy import scrape_jobs
+            import time
+            time.sleep(random.uniform(0.5, 3))
+            df = scrape_jobs(site_name=["linkedin"], search_term=t, location=("" if place == "Remote" else place), is_remote=(place == "Remote"),
+                             results_wanted=int(os.getenv("LI_WORLD_RESULTS", "20")), hours_old=72, verbose=0, linkedin_fetch_description=False)
+        except Exception as e:
+            print(f"[warn] linkedin_world {t!r} {place}: {str(e)[:80]}", file=sys.stderr)
+            return []
+        out = []
+        for r in df.where(df.notna(), None).to_dict("records"):
+            out.append(job("LinkedIn Jobs", r.get("title"), r.get("company"), r.get("location") or place, str(r.get("date_posted") or ""),
+                           r.get("job_url"), r.get("job_url_direct"), r.get("description"), r.get("job_level") or "", r.get("company_url"), r.get("company_url_direct")))
+        return out
+
+    res = []
+    with ThreadPoolExecutor(max_workers=int(os.getenv("LI_WORLD_THREADS", "4"))) as ex:
+        for r in ex.map(one, tasks):
+            res += r
+    print(f"linkedin_world: {len(tasks)} searches, {len(res)} jobs")
+    return res
+
+
+def google_job_posts():
+    """Public LinkedIn hiring posts found through Google Programmable Search (free 100 queries/day; needs GOOGLE_CSE_KEY + GOOGLE_CSE_ID)."""
+    key, cx = os.getenv("GOOGLE_CSE_KEY"), os.getenv("GOOGLE_CSE_ID")
+    if not key or not cx:
+        return []
+    import random
+    qs = lines("job_google_queries.txt"); random.shuffle(qs); qs = qs[:int(os.getenv("JOB_GOOGLE_QUERIES", "40"))]
+    out = []
+    for q in qs:
+        for start in (1, 11):
+            try:
+                r = requests.get("https://www.googleapis.com/customsearch/v1", params={"key": key, "cx": cx, "q": q, "num": 10, "start": start, "dateRestrict": "w2"}, timeout=30)
+                if r.status_code != 200:
+                    print(f"[warn] google job posts {r.status_code}: {r.text[:100]}", file=sys.stderr); break
+                items = r.json().get("items") or []
+                for it in items:
+                    link = it.get("link", "")
+                    if "linkedin.com/" not in link: continue
+                    txt = it.get("title", "") + ". " + it.get("snippet", "")
+                    if re.search(r"open to work|looking for (a )?(job|role|opportunit)|seeking (a )?(job|employment)", txt, re.I): continue
+                    out.append(job("LinkedIn post", it.get("title", "")[:120], "", "", "", link, "", txt, "", "", ""))
+                if len(items) < 10: break
+            except Exception as e:
+                print(f"[warn] google job posts: {str(e)[:80]}", file=sys.stderr); break
+    print(f"google_job_posts: {len(out)} posts")
+    return out
+
+
 # ---- Entry point + filter ------------------------------------------------------------------------------------
 def collect_jobs(spreadsheet=None):
     """JOB_BACKEND=jobspy (default, free): scrape with python-jobspy; a board that keeps returning nothing
@@ -634,6 +703,15 @@ def collect_jobs(spreadsheet=None):
                     use_apify = backend == "apify" or backend == "both" or (site in blocked and fallback)
                     if use_apify and not got:
                         jobs += apify_fn[site](t, "Remote" if place == "Remote" else "India")
+        try:
+            jobs += google_job_posts()
+        except Exception as e:
+            print(f"[warn] google_job_posts failed: {e}", file=sys.stderr)
+        if os.getenv("ENABLE_LINKEDIN_WORLD", "true").lower() == "true":
+            try:
+                jobs += linkedin_world()
+            except Exception as e:
+                print(f"[warn] linkedin_world failed: {e}", file=sys.stderr)
         try:
             jobs += bayt_free(titles)                                            # free replacement for the paid Bayt actor
         except Exception as e:

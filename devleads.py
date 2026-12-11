@@ -126,6 +126,38 @@ def social():
     return out
 
 
+def google_posts():
+    """Free route to public LinkedIn posts: Google Programmable Search (100 free queries a day, needs GOOGLE_CSE_KEY + GOOGLE_CSE_ID).
+    Queries come from dev_google_queries.txt (site:linkedin.com/posts ...); the snippet is the lead text. Off until the two secrets exist."""
+    out = []
+    key, cx = os.getenv("GOOGLE_CSE_KEY"), os.getenv("GOOGLE_CSE_ID")
+    if not key or not cx:
+        print("DEV google posts: GOOGLE_CSE_KEY / GOOGLE_CSE_ID not set, skipped")
+        return out
+    import random
+    qs = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), "dev_google_queries.txt")) if l.strip() and not l.startswith("#")]
+    random.shuffle(qs); qs = qs[:int(os.getenv("DEV_GOOGLE_QUERIES", "40"))]
+    for q in qs:
+        for start in (1, 11):
+            try:
+                r = requests.get("https://www.googleapis.com/customsearch/v1", params={"key": key, "cx": cx, "q": q, "num": 10, "start": start, "dateRestrict": "w2"}, timeout=30)
+                if r.status_code != 200:
+                    print(f"[warn] google posts {r.status_code}: {r.text[:100]}"); break
+                items = r.json().get("items") or []
+                for it in items:
+                    link = it.get("link", "")
+                    if "linkedin.com/" not in link: continue
+                    txt = (it.get("title", "") + ". " + it.get("snippet", ""))
+                    if re.search(r"open to work|looking for (a )?(job|role|opportunit)|seeking (a )?(job|employment)", txt, re.I): continue
+                    em = [e for e in EMAIL.findall(txt) if not JUNK.search(e)]
+                    out.append(lead("LinkedIn post Google", txt, link, email=em[0] if em else "", name=it.get("pagemap", {}).get("person", [{}])[0].get("name", "") if it.get("pagemap") else ""))
+                if len(items) < 10: break
+            except Exception as e:
+                print(f"[warn] google posts '{q}': {str(e)[:80]}"); break
+    print(f"DEV google posts: {len(out)} results from {len(qs)} queries")
+    return out
+
+
 def reddit_rss():
     """Reddit when the JSON API is blocked: the same subreddits through RSS."""
     import xml.etree.ElementTree as ET
@@ -665,7 +697,7 @@ def collect(group="all"):
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
-             ("YC hiring", yc_hiring), ("Show HN", show_hn), ("Stale jobs", stale_jobs), ("Partner directories", partner_directories), ("LinkedIn/X posts", social)]
+             ("YC hiring", yc_hiring), ("Show HN", show_hn), ("Stale jobs", stale_jobs), ("Partner directories", partner_directories), ("LinkedIn/X posts", social), ("Google LinkedIn posts", google_posts)]
     tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("TED winners", ted_winners), ("WB winners", wb_winners), ("UK grants", uk_grants)]
     srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend
     from concurrent.futures import ThreadPoolExecutor

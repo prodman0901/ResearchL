@@ -1,0 +1,31 @@
+# Google Programmable Search queries for public LinkedIn posts where a company wants outside help (one per line; 40 random per run)
+site:linkedin.com/posts "looking for a vendor" software
+site:linkedin.com/posts "looking for a development partner"
+site:linkedin.com/posts "need an app developed" budget
+site:linkedin.com/posts "seeking implementation partner"
+site:linkedin.com/posts "looking for an AI agency"
+site:linkedin.com/posts "need a web development company"
+site:linkedin.com/posts "looking for consultants" digital transformation
+site:linkedin.com/posts "RFP" software development "send proposals"
+site:linkedin.com/posts "we are hiring" "product manager" "send your CV"
+site:linkedin.com/posts "hiring" "head of product" "email"
+site:linkedin.com/posts "looking for a fractional CPO"
+site:linkedin.com/posts "need a technical co-founder" OR "need a product partner"
+site:linkedin.com/posts "outsourcing partner" software
+site:linkedin.com/posts "automation" "looking for someone to build"
+site:linkedin.com/posts "MVP" "looking for a team to build"
+site:linkedin.com/posts "building an AI product" "looking for" partner
+site:linkedin.com/posts "data pipeline" "looking for" consultant
+site:linkedin.com/posts "Dubai" "looking for" software company
+site:linkedin.com/posts "Singapore" "looking for" software vendor
+site:linkedin.com/posts "UK" "looking for" digital agency "DM"
+site:linkedin.com/posts "Australia" "looking for" development partner
+site:linkedin.com/posts "Saudi" OR "Riyadh" "looking for" technology partner
+site:linkedin.com/posts "Germany" OR "Netherlands" "looking for" software partner
+site:linkedin.com/posts "Canada" "looking for" software vendor
+site:linkedin.com/posts "just raised" "building" "looking for" engineers OR partners
+site:linkedin.com/posts "expression of interest" software OR digital
+site:linkedin.com/posts "request for proposal" platform development
+site:linkedin.com/posts "white label" software "looking for"
+site:linkedin.com/posts "MCP" OR "AI agents" "looking for" build
+site:linkedin.com/posts "ERP" OR "CRM" implementation "looking for" partner
