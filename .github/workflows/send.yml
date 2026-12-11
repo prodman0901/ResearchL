@@ -49,8 +49,8 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: |
           sleep 780   # run again about every 15 minutes, all day, whatever GitHub's scheduler does
-          # no other run waiting (a waiting daily run must not be cancelled by ours) -> start the next send
-          waiting=$(gh api "repos/$GH_REPO/actions/runs?status=queued&per_page=20" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
-          waiting2=$(gh api "repos/$GH_REPO/actions/runs?status=waiting&per_page=20" --jq '.total_count')
+          # no other send already waiting -> start the next send (the daily search no longer shares a lock with sending)
+          waiting=$(gh api "repos/$GH_REPO/actions/workflows/send.yml/runs?status=queued&per_page=20" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
+          waiting2=0
           ist_hour=$(TZ=Asia/Kolkata date +%H); ist_hour=$((10#$ist_hour))
           if [ "$ist_hour" -ge 6 ] && [ "${waiting:-0}" = "0" ] && [ "${waiting2:-0}" = "0" ]; then gh api -X POST "repos/$GH_REPO/actions/workflows/send.yml/dispatches" -f ref=main; fi
