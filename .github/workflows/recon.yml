@@ -10,3 +10,6 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt playwright && playwright install --with-deps chromium
       - run: python recon42.py
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
