@@ -5,3 +5,4 @@ openai>=1.40
 requests>=2.31
 python-jobspy>=1.1.80
 playwright
+pypdf>=4.0

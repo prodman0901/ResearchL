@@ -216,49 +216,81 @@ def portal_tenders():
                for r in csv.DictReader(open(os.path.join(here, fn), encoding="utf-8"))]
     portals = list({r["Portal_URL"]: r for r in portals}.values())
 
+    H = {"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}
+    LISTISH = re.compile(r"notice|tender|procure|proposal|rfp|rfq|rfi|eoi|bid|opportunit|expression|invitation|call[- ]for|consult|solicitation|contract|supplier|current|open|active|latest|browse|categor|advert|page[:=/_-]?\d|[?&](p|page|pg|start|offset)=", re.I)
+    DETAIL = re.compile(r"/(view|detail|details|show|notice|tender|bid|opportunity|rfp|rfq|solicitation|contract|display|item|id)[/_-]?\d|[?&](id|nid|tid|noticeid|tenderid|bid_?id|ref)=\d|/\d{4,}(/|$|\?)", re.I)
+    SKIP = re.compile(r"login|log-in|signin|sign-in|register|signup|logout|privacy|cookie|terms|facebook|twitter|linkedin|youtube|instagram|whatsapp|javascript:|mailto:|tel:|\.(jpg|jpeg|png|gif|svg|css|js|zip|xlsx?)(\?|$)", re.I)
+    PAGES = int(os.getenv("DEV_PORTAL_PAGES", "40"))
+
+    def deob(t):
+        t = re.sub(r"\s*[\[\(\{]\s*(at|AT)\s*[\]\)\}]\s*|\s+at\s+(?=[\w-]+\s*(\[dot\]|\(dot\)|\.))", "@", t)
+        return re.sub(r"\s*[\[\(\{]\s*(dot|DOT)\s*[\]\)\}]\s*", ".", t)
+
+    def emails_in(txt):
+        txt = html.unescape(txt or "")
+        found = re.findall(r"mailto:([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", txt, re.I) + EMAIL.findall(deob(re.sub(r"<[^>]+>", " ", txt)))
+        return [e for e in dict.fromkeys(found) if not JUNK.search(e) and not junk_dom.search(e.split("@")[1] + ".")]
+
+    def pdf_text(url):
+        try:
+            import io
+            from pypdf import PdfReader
+            rr = requests.get(url, headers=H, timeout=30)
+            if rr.status_code != 200 or len(rr.content) > 8_000_000: return ""
+            return " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(rr.content)).pages[:6])
+        except Exception:
+            return ""
+
+    def fetch(u):
+        try:
+            rr = requests.get(u, headers=H, timeout=20)
+            return rr.text if rr.status_code == 200 and "html" in rr.headers.get("content-type", "html").lower() else ""
+        except Exception:
+            return ""
+
     def one(row):
         res = []
-        try:
-            r = requests.get(row["Portal_URL"], headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
-            if r.status_code != 200:
-                return res
-            html_ = r.text
-        except Exception:
+        start = row["Portal_URL"]
+        host = urlparse(start).netloc.replace("www.", "")
+        first = fetch(start)
+        if not first:
             return res
-        links = []
-        host = urlparse(row["Portal_URL"]).netloc
-
-        def harvest(page_html, base):
-            for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', page_html, re.S | re.I):
-                t = clean(m.group(2))
-                if 15 < len(t) < 250 and kw.search(t) and not re.search(r"login|register|sign ?in|contact us|privacy|cookie", t, re.I):
-                    links.append((urljoin(base, m.group(1)), t))
-        harvest(html_, row["Portal_URL"])
-        # second level: category / notice / procurement list pages on the same site (e.g. 'Specific Procurement Notices', 'Request for Proposals')
-        subs = []
-        for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', html_, re.S | re.I):
-            u = urljoin(row["Portal_URL"], m.group(1)); t = clean(m.group(2))
-            if urlparse(u).netloc == host and u != row["Portal_URL"] and (re.search(r"notice|tender|procure|proposal|rfp|rfq|bid|opportunit|expression|invitation|call for|consult|page[:=/]", t + " " + u, re.I) or re.fullmatch(r"\d{1,2}|next|›|»", t, re.I)) \
-                    and not re.search(r"login|register|\.pdf|\.docx?|/view/|/download", u, re.I) and u not in subs:
-                subs.append(u)
-        for u in subs[:int(os.getenv('DEV_PORTAL_SUBPAGES', '25'))]:
-            try:
-                pg2 = requests.get(u, headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
-                if pg2.status_code == 200:
-                    harvest(pg2.text, u)
-            except Exception:
-                pass
-        for url, title in list(dict.fromkeys(links))[:30]:
-            em = []
-            try:
-                if url.lower().split("?")[0].endswith((".pdf", ".doc", ".docx")):
-                    txt = ""
-                else:
-                    pg = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
-                    txt = pg.text if pg.status_code == 200 else ""
-                em = [e for e in EMAIL.findall(txt) if not JUNK.search(e) and not junk_dom.search(e.split("@")[1] + ".")]
-            except Exception:
-                pass
+        seen, queue, details = {start}, [(start, first, 0)], {}
+        n_pages = 0
+        # breadth-first over the portal itself: listing, category and pagination pages (depth 3), no site-specific rules
+        while queue and n_pages < PAGES:
+            base, page, depth = queue.pop(0)
+            n_pages += 1
+            for m in re.finditer(r'<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)</a>', page, re.S | re.I):
+                u = urljoin(base, html.unescape(m.group(1))); t = clean(m.group(2))
+                if u in seen or SKIP.search(u + " " + t[:40]): continue
+                same = urlparse(u).netloc.replace("www.", "") == host
+                is_file = u.lower().split("?")[0].endswith((".pdf", ".doc", ".docx"))
+                if (kw.search(t) and 12 < len(t) < 250) or (same and DETAIL.search(u) and 12 < len(t) < 250):
+                    seen.add(u); details.setdefault(u, t)
+                elif same and depth < 3 and not is_file and (LISTISH.search(t + " " + u) or re.fullmatch(r"\d{1,3}|next|more|older|›|»|>", t, re.I)):
+                    seen.add(u)
+                    pg = fetch(u)
+                    if pg: queue.append((u, pg, depth + 1))
+        # notice pages: keep those whose title or body is about software / IT / digital work, and take the contact address
+        for url, title in list(details.items())[:int(os.getenv("DEV_PORTAL_NOTICES", "40"))]:
+            em, body = [], ""
+            if url.lower().split("?")[0].endswith(".pdf"):
+                body = pdf_text(url)
+            elif not url.lower().split("?")[0].endswith((".doc", ".docx")):
+                raw = fetch(url)
+                body = raw
+                em = emails_in(raw)
+                if not em:                      # contact address often sits in the attached notice PDF
+                    for pm in re.finditer(r'href=["\']([^"\']+\.pdf[^"\']*)', raw, re.I):
+                        em = emails_in(pdf_text(urljoin(url, html.unescape(pm.group(1)))))
+                        if em: break
+            else:
+                body = ""
+            if not em and body and url.lower().split("?")[0].endswith(".pdf"):
+                em = emails_in(body)
+            if not kw.search(title) and not kw.search(clean(body)[:3000]):
+                continue
             l = lead("Tender portal " + row["Country"], title, url, company=row["Portal_Name"], email=em[0] if em else "")
             l["country"] = row["Country"]
             res.append(l)
