@@ -387,16 +387,16 @@ def send_due(spreadsheet):
     lock = threading.Lock()
     order = [a["user"].lower() for a in accts]
 
+    block = max(1, int(os.getenv("ASSIGN_BLOCK", "50")))
+    n_assigned = sum(1 for r in rows if r.get("sender"))     # emails already tied to an account (sent, or assigned earlier)
+
     def assigned(r):
-        """Pre-assigned sending account for a new email, by role type (ROLE_ACCOUNTS='PM=0;Investment=1;Consulting=2', numbers = position
-        in the account list, 0 = SMTP_USER). Default: product roles -> account 0, investment/business ops -> 1, everything else -> 2."""
-        from roles import role_type
-        role = re.sub(r"^application:\s*", "", r["subject"], flags=re.I).split("|")[0]
-        rt = role_type(role)
-        cfg = {k.strip(): int(v) for k, v in (p.split("=") for p in os.getenv("ROLE_ACCOUNTS", "").split(";") if "=" in p)}
-        default = {"PM": 0, "Senior/Lead PM": 0, "Investment": 1, "Business Ops": 1}
-        idx = cfg.get(rt, default.get(rt, 2)) % len(order)
-        return order[idx]
+        """New emails are assigned in blocks by count, not by role: the first ASSIGN_BLOCK (50) go to account 1, the next 50 to account 2,
+        the next 50 to account 3, then round again. The choice is written to the row, so it stays with that account."""
+        nonlocal n_assigned
+        if (r.get("sender") or "").lower() not in order:
+            r["sender"] = order[(n_assigned // block) % len(order)]; n_assigned += 1
+        return r["sender"].lower()
 
     firsts, fups = [], {u: [] for u in order}
     for r in rows:                                       # follow-ups first (they are time-sensitive), always from the account that sent the first email
@@ -411,7 +411,7 @@ def send_due(spreadsheet):
             todo[u].append(("first", r))
         else:
             spill.append(r)
-    if os.getenv("ROLE_SPILLOVER", "true").lower() != "false":   # an account that is full / unavailable: its leftovers go to accounts with spare room
+    if os.getenv("ROLE_SPILLOVER", "false").lower() != "false":   # an account that is full / unavailable: its leftovers go to accounts with spare room
         for r in spill:
             cand = [u for u in todo if len(todo[u]) < max(left(u), 0)]
             if not cand: break

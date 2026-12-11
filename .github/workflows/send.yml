@@ -24,7 +24,7 @@ jobs:
           HOURLY_MAX: ${{ inputs.hourly_max || '14' }}            # emails per hour
           GAP_MIN_SECS: "30"      # pause between one account's emails (accounts send at the same time, each at its own pace)
           GAP_MAX_SECS: "90"
-          ROLE_ACCOUNTS: ""        # optional, e.g. "PM=0;Investment=1;Consulting=2" (0 = SMTP_USER, 1 and 2 = next SENDERS entries); default: product -> 0, investment -> 1, rest -> 2
+          ASSIGN_BLOCK: "50"       # first 50 new emails -> account 1, next 50 -> account 2, next 50 -> account 3, then round again
           DAILY_MAX_TOTAL: ${{ inputs.daily_cap || '40' }}     # first emails + follow-ups per IST day (Gmail's own limit is ~500)
           RAMP_START: ${{ inputs.daily_cap || '50' }}           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
           RAMP_STEP: "10"
