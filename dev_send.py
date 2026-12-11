@@ -15,6 +15,7 @@ PITCH = {   # key: (what we sell, what the buyer is working on). Always a comple
  "ai_media": ("AI-powered content and video production systems for marketing teams", "producing campaign and content volume without growing headcount"),
  "white_label": ("white-label delivery capacity: AI, SaaS and integration projects under your brand", "delivery capacity for client projects"),
 }
+PITCH["tender_eoi"] = ("software, digital-platform and IT implementation services for public-sector clients", "this procurement")
 PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["saas_build"]
 FU = ["Quick follow-up on my note below. Happy to share a relevant example or do a free 20-minute scoping call.",
       "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
@@ -28,6 +29,15 @@ def ident():
 
 
 def first_email(l, me):
+    if l["pitch"] == "tender_eoi":
+        title = (l["signal"] or "your notice")[:140]
+        subj = f"Expression of interest: {title[:70]}"
+        body = (f"Dear Procurement Team,\n\nWe noticed your published notice: \"{title}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
+                f"{me['DEV_COMPANY'] or me['DEV_NAME']} is an India-based software company delivering web and mobile applications, data platforms, AI and automation, and "
+                f"government-grade portals. Could you please confirm whether international suppliers may bid, and share the full tender documents, eligibility "
+                f"conditions and registration requirements? We would like to submit a proposal.\n\nCompany profile and past work: {me['DEV_PORTFOLIO']}\n\n"
+                f"Kind regards,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\nIf you are not the right contact, please forward this or reply and we will not write again.")
+        return subj, body
     what, short = PITCH.get(l["pitch"], PITCH["app_mvp"])[::-1]
     who = (l["name"] or "").split()[0].title() if l["name"] else "there"
     ctx = {"Funding": "Congratulations on the recent funding. ", "HN": "I saw your post on Hacker News. ", "Reddit": "I saw your post on Reddit. "}

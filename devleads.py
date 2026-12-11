@@ -201,6 +201,44 @@ def worldbank_tenders():
     return out
 
 
+def portal_tenders():
+    """Government tender portals (tender_portals.csv): open each portal's notice list, follow software / IT / digital notices and take the
+    contact address printed on the notice (procurement or project office). Best effort: portals that need a login or JavaScript give nothing."""
+    import csv
+    from urllib.parse import urljoin
+    kw = re.compile(r"software|information system|digital|\bICT\b|\bIT\b|web ?(site|portal)|application|e-?gov|portal|ERP|database|cloud|data (management|analytics)|automation|artificial intelligence|\bAI\b|mobile app|system (development|design|implementation)|consultanc", re.I)
+    junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
+    out = []
+    for row in csv.DictReader(open(os.path.join(os.path.dirname(__file__), "tender_portals.csv"), encoding="utf-8")):
+        try:
+            r = requests.get(row["Portal_URL"], headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
+            if r.status_code != 200:
+                continue
+            html_ = r.text
+        except Exception:
+            continue
+        links = []
+        for m in re.finditer(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', html_, re.S | re.I):
+            t = clean(m.group(2))
+            if 15 < len(t) < 250 and kw.search(t) and not re.search(r"login|register|sign ?in|contact us|privacy|cookie", t, re.I):
+                links.append((urljoin(row["Portal_URL"], m.group(1)), t))
+        for url, title in list(dict.fromkeys(links))[:12]:
+            em = []
+            try:
+                if url.lower().split("?")[0].endswith((".pdf", ".doc", ".docx")):
+                    txt = ""
+                else:
+                    pg = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; tender-research)"}, timeout=20)
+                    txt = pg.text if pg.status_code == 200 else ""
+                em = [e for e in EMAIL.findall(txt) if not JUNK.search(e) and not junk_dom.search(e.split("@")[1] + ".")]
+            except Exception:
+                pass
+            l = lead("Tender portal " + row["Country"], title, url, company=row["Portal_Name"], email=em[0] if em else "")
+            l["country"] = row["Country"]
+            out.append(l)
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -287,6 +325,8 @@ def country_of(l):
 
 
 def classify(l, pit):
+    if l["source"].startswith("Tender portal"):
+        return "tender_eoi"
     if SMALL_RE.search(l["text"][:600]):
         return ""
     if l["source"].startswith("Funding") and not funded_enough(l["text"][:200]):
@@ -317,7 +357,7 @@ def collect():
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("LinkedIn/X posts", social)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:
@@ -349,7 +389,7 @@ def save(spreadsheet, leads):
             continue
         seen.add(key)
         st = "tender: review" if l["source"].endswith("tender") else "queued" if l["email"] else "no email"   # tenders are reviewed by you, never auto-emailed
-        c, tier = country_of(l)
+        c, tier = (l["country"], 2) if l.get("country") else country_of(l)
         new.append([l["email"], st, l["company"], l["name"], l["pitch"], l["text"][:160], l["source"], l["url"]] + [""] * 10
                    + [datetime.now(timezone.utc).strftime("%Y-%m-%d"), c, tier])
     if new:

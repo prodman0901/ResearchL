@@ -1,0 +1,58 @@
+Country,Region,Research_Priority,Portal_Name,Portal_URL,Portal_Type
+Saint Lucia,Caribbean,High,Government Tenders,https://www.govt.lc/tenders,National
+Saint Lucia,Caribbean,High,Ministry of Finance Tenders,https://www.finance.gov.lc/tenders,National
+Grenada,Caribbean,High,Government eProcurement,https://supplier.in-tend.co.uk/gnd/,National
+Dominica,Caribbean,High,Procurement Listing Portal,https://procurement.dominica.gov.dm/,National
+Saint Vincent and the Grenadines,Caribbean,High,CARICOM Procurement Notice Board,https://caricom.org/procurement-notices/,Regional
+Guyana,Caribbean,High,NPTA,https://npta.gov.gy/,National
+Jamaica,Caribbean,Medium,Government Procurement,https://www.mof.gov.jm/,National
+Trinidad and Tobago,Caribbean,Medium,Government Procurement Depository,https://procure.gov.tt/,National
+Rwanda,East Africa,High,UMUCYO eProcurement,https://umucyo.gov.rw/,National
+Uganda,East Africa,High,eGP Uganda,https://egp.go.ug/,National
+Malawi,East Africa,High,MANEPS,https://maneps.mw/,National
+Zambia,Southern Africa,High,Zambia Public Procurement Authority,https://www.zppa.org.zm/,National
+Botswana,Southern Africa,High,Government Tenders,https://www.gov.bw/,National
+Namibia,Southern Africa,High,Central Procurement Board,https://www.cpb.org.na/,National
+Lesotho,Southern Africa,High,Government of Lesotho,https://www.gov.ls/,National
+South Africa,Southern Africa,Medium,eTenders,https://www.etenders.gov.za/,National
+Kenya,East Africa,Medium,Public Procurement Information Portal,https://tenders.go.ke/,National
+Tanzania,East Africa,Medium,NeST,https://nest.go.tz/,National
+Ghana,West Africa,Medium,GHANEPS,https://www.ghaneps.gov.gh/,National
+Nigeria,West Africa,Medium,NOCOPO and BPP,https://nocopo.bpp.gov.ng/,National
+Sierra Leone,West Africa,High,NPPA,https://nppa.gov.sl/,National
+Liberia,West Africa,High,PPCC,https://ppcc.gov.lr/,National
+Mauritius,Indian Ocean,Medium,Public Procurement Portal,https://publicprocurement.govmu.org/,National
+Seychelles,Indian Ocean,High,Finance Ministry,https://www.finance.gov.sc/,National
+Fiji,Pacific,High,Finance Ministry TenderLink,https://portal.tenderlink.com/financefiji/,National
+Samoa,Pacific,High,Samoa MOF TenderLink,https://portal.tenderlink.com/mof_samoa/,National
+Tonga,Pacific,High,Government Tender Notices,https://www.finance.gov.to/tender,National
+Kiribati,Pacific,High,Kiribati TenderLink,https://portal.tenderlink.com/kiribatimofaed/,National
+Solomon Islands,Pacific,High,Solomon Islands TenderLink,https://www.tenderlink.com/siwa/,National
+Vanuatu,Pacific,High,ADB In-Tend,https://in-tendhost.co.uk/adbprocurementnetwork,Regional
+Tuvalu,Pacific,High,Government TenderLink,https://portal.tenderlink.com/got/,National
+Palau,Pacific,High,Government Procurement Notices,https://www.palaugov.pw/rfp,National
+Uzbekistan,Central Asia,Medium,Procurement Portal,https://xarid.icppa.uz/,National
+Kyrgyzstan,Central Asia,Medium,Procurement Portal,https://zakupki.okmot.kg/,National
+Kazakhstan,Central Asia,Medium,State Procurement Portal,https://www.goszakup.gov.kz/,National
+Georgia,Caucasus,Medium,State Procurement Agency,https://tenders.procurement.gov.ge/,National
+Armenia,Caucasus,Medium,Procurement Electronic System,https://armeps.am/,National
+Albania,Europe,Medium,Public Procurement Agency,https://www.app.gov.al/,National
+Montenegro,Europe,Medium,Electronic Public Procurement,https://cejn.gov.me/,National
+United Kingdom,Europe,Medium,Find a Tender,https://www.find-tender.service.gov.uk/,National
+Canada,North America,Medium,CanadaBuys,https://canadabuys.canada.ca/,National
+Australia,Oceania,Medium,AusTender,https://www.tenders.gov.au/,National
+New Zealand,Oceania,Medium,GETS,https://www.gets.govt.nz/,National
+Singapore,Southeast Asia,Medium,GeBIZ,https://www.gebiz.gov.sg/,National
+Malaysia,Southeast Asia,Medium,MyProcurement,https://myprocurement.treasury.gov.my/,National
+Philippines,Southeast Asia,Medium,PhilGEPS,https://www.philgeps.gov.ph/,National
+Bangladesh,South Asia,Medium,e-GP Bangladesh,https://www.eprocure.gov.bd/,National
+Nepal,South Asia,Medium,PPMO,https://www.bolpatra.gov.np/egp/,National
+Qatar,Middle East,Medium,Monaqasat,https://monaqasat.mof.gov.qa/,National
+Saudi Arabia,Middle East,Medium,Etimad,https://etimad.sa/,National
+United Arab Emirates,Middle East,Medium,MOF Procurement,https://mof.gov.ae/,National
+Oman,Middle East,Medium,Esnad,https://etendering.tenderboard.gov.om/,National
+African Development Bank,International,High,AfDB Procurement,https://www.afdb.org/en/projects-and-operations/procurement,International
+Asian Development Bank,International,High,ADB Procurement,https://www.adb.org/business/main,International
+Caribbean Development Bank,International,High,CDB Procurement,https://www.caribank.org/work-with-us/procurement,International
+EBRD,International,Medium,EBRD Procurement,https://www.ebrd.com/work-with-us/procurement.html,International
+Inter-American Development Bank,International,Medium,IDB Procurement,https://www.iadb.org/en/how-we-can-work-together/procurement,International
