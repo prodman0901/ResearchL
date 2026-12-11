@@ -190,7 +190,9 @@ def uk_tenders():
 def worldbank_tenders():
     """World Bank procurement notices (free API): development-funded government IT and digital projects worldwide."""
     out = []
-    for q in ("software development", "digital transformation", "information system", "artificial intelligence", "data analytics", "e-government", "web portal", "application maintenance"):
+    qs = ["software development", "digital transformation", "information system", "artificial intelligence", "data analytics", "e-government", "web portal", "application maintenance", "management information system"]
+    qs += [f"information system {c}" for c in ("Saint Lucia", "Grenada", "Dominica", "St Vincent", "Rwanda", "Uganda", "Zambia", "Malawi", "Samoa", "Fiji", "Tonga", "Botswana", "Namibia", "Uzbekistan", "Kyrgyz")]
+    for q in qs:
         d = jget("https://search.worldbank.org/api/v2/procnotices", params={"format": "json", "qterm": q, "rows": 20, "srt": "submission_date", "order": "desc"}) or {}
         for n in (d.get("procnotices") or {}).values() if isinstance(d.get("procnotices"), dict) else d.get("procnotices", []):
             if not isinstance(n, dict): continue
@@ -255,6 +257,13 @@ COUNTRIES = [
  ("Qatar", 2, r"qatar|doha"), ("Japan", 2, r"japan|tokyo|osaka"), ("South Korea", 2, r"south korea|seoul"),
  ("Hong Kong", 2, r"hong kong"), ("New Zealand", 2, r"new zealand|auckland"), ("Malaysia", 2, r"malaysia|kuala lumpur"),
  ("Brazil", 2, r"brazil|são paulo|sao paulo"), ("South Africa", 2, r"south africa|johannesburg|cape town"),
+
+ ("Caribbean", 2, r"saint lucia|st\.? lucia|grenada|dominica|st\.? vincent|barbados|jamaica|trinidad|bahamas|belize|guyana|antigua|st\.? kitts"),
+ ("East Africa", 2, r"rwanda|uganda|kenya|tanzania|malawi|zambia|ethiopia|kigali|nairobi|kampala"),
+ ("West Africa", 2, r"nigeria|ghana|senegal|sierra leone|liberia|gambia|lagos|accra"),
+ ("Southern Africa", 2, r"botswana|namibia|lesotho|eswatini|zimbabwe|mozambique|gaborone"),
+ ("Pacific Islands", 2, r"samoa|fiji|tonga|kiribati|vanuatu|solomon islands|papua new guinea|tuvalu"),
+ ("Central Asia", 2, r"uzbekistan|kyrgyz|tajikistan|kazakhstan|tashkent"),
  ("India", 3, r"\bindia\b|bangalore|bengaluru|mumbai|delhi|gurgaon|gurugram|hyderabad|chennai|pune|noida"),
 ]
 COUNTRIES = [(n, t, re.compile(rx, re.I if n not in ("United States", "United Kingdom") else 0)) for n, t, rx in COUNTRIES]
