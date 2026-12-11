@@ -24,7 +24,7 @@ jobs:
           DAILY_MAX_TOTAL: ${{ inputs.daily_cap || '40' }}     # first emails + follow-ups per IST day (Gmail's own limit is ~500)
           RAMP_START: ${{ inputs.daily_cap || '50' }}           # warm-up: day-1 cap of 50, then +RAMP_STEP per day until DAILY_MAX_TOTAL
           RAMP_STEP: "10"
-          NEW_ACCT_START: "20"      # extra accounts warm up from 20 a day, +10 a day up to the cap
+          NEW_ACCT_START: "40"      # all accounts at the full 40 a day
           NEW_ACCT_DATE: "2026-12-11"
           RAMP_START_DATE: "2026-12-09"   # 9 Dec (IST) = first full day at 50; 10 Dec = 60 ... up to DAILY_MAX_TOTAL
           # the cap is counted per IST calendar day (resets at midnight IST)
