@@ -280,6 +280,22 @@ def award_winners():
     return out
 
 
+def show_hn():
+    """Show HN launches (last week): founders with a working MVP who need it hardened, scaled or extended. Their site is looked up for an address."""
+    import time as _t
+    out = []
+    since = int(_t.time()) - 7 * 86400
+    d = jget("https://hn.algolia.com/api/v1/search", params={"tags": "show_hn", "numericFilters": f"created_at_i>{since},points>5", "hitsPerPage": 100}) or {}
+    for h in d.get("hits", []):
+        title = (h.get("title") or "").replace("Show HN:", "").strip()
+        if not title or not h.get("url"):
+            continue
+        l = lead("Show HN", title + ". " + clean(h.get("story_text") or ""), "https://news.ycombinator.com/item?id=" + str(h.get("objectID")), company=title.split(" – ")[0].split(" - ")[0].split(":")[0][:40], name=h.get("author", ""))
+        l["site"] = h["url"]
+        out.append(l)
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -377,7 +393,7 @@ def classify(l, pit):
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "saas_build" if l["source"].startswith(("Funding", "YC")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
+    return "saas_build" if l["source"].startswith(("Funding", "YC", "Show HN")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 
 
 def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "250"))):
@@ -388,7 +404,7 @@ def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "250"))):
 
     def one(l):
         try:
-            d = sources.guess_domain(l["company"])
+            d = sources.guess_domain(l["company"], l.get("site", ""))
             em = sources.site_emails(d) if d else []
             if em: l["email"] = em[0]
         except Exception:
@@ -404,7 +420,7 @@ def collect(group="all"):
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
-             ("YC hiring", yc_hiring), ("LinkedIn/X posts", social)]
+             ("YC hiring", yc_hiring), ("Show HN", show_hn), ("LinkedIn/X posts", social)]
     tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners)]
     srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend
     from concurrent.futures import ThreadPoolExecutor
