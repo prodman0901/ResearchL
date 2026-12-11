@@ -212,7 +212,7 @@ def portal_tenders():
     junk_dom = re.compile(r"(sentry|wixpress|example|domain|your|email)\.", re.I)
     out = []
     here = os.path.dirname(__file__)
-    portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv", "tender_portals_world.csv") if os.path.exists(os.path.join(here, fn))
+    portals = [r for fn in ("tender_portals.csv", "tender_portals_india.csv", "tender_portals_world.csv", "tender_portals_dev.csv") if os.path.exists(os.path.join(here, fn))
                for r in csv.DictReader(open(os.path.join(here, fn), encoding="utf-8"))]
     portals = list({r["Portal_URL"]: r for r in portals}.values())
 
@@ -418,8 +418,9 @@ def uk_grants():
 def partner_directories():
     """Public partner / expert directories of automation and CRM platforms (agencies with clients, often short of engineers): read in a browser."""
     out = []
-    pages = [("n8n expert", "https://n8n.io/experts/"), ("Make partner", "https://www.make.com/en/partners"), ("Zapier expert", "https://zapier.com/experts"),
-             ("HubSpot partner", "https://www.hubspot.com/partners/solutions-providers")]
+    import csv
+    pages = [(r["Name"] + " partner", r["URL"]) for r in csv.DictReader(open(os.path.join(os.path.dirname(__file__), "partner_directories.csv"), encoding="utf-8"))]
+    pages.append(("n8n expert", "https://n8n.io/experts/"))
     try:
         from playwright.sync_api import sync_playwright
     except Exception:
@@ -449,7 +450,7 @@ def partner_directories():
     for l in out:
         if l["company"].lower() not in seen:
             seen.add(l["company"].lower()); res.append(l)
-    return res[:300]
+    return res[:600]
 
 
 def funding_news():

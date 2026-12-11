@@ -1,0 +1,70 @@
+Country,Region,Research_Priority,Portal_Name,Portal_URL,Portal_Type
+World Bank,International,-,World Bank,https://projects.worldbank.org/,International
+Asian Development Bank,International,-,Asian Development Bank,https://www.adb.org/business,International
+African Development Bank,International,-,African Development Bank,https://www.afdb.org/en/projects-and-operations/procurement,International
+Inter-American Development Bank,International,-,Inter-American Development Bank,https://www.iadb.org/en/how-we-can-work-together/procurement,International
+EBRD,International,-,EBRD,https://www.ebrd.com/work-with-us/procurement.html,International
+European Investment Bank,International,-,European Investment Bank,https://www.eib.org/en/about/procurement/index.htm,International
+Islamic Development Bank,International,-,Islamic Development Bank,https://www.isdb.org/project-procurement,International
+Caribbean Development Bank,International,-,Caribbean Development Bank,https://www.caribank.org/work-with-us/procurement,International
+AIIB,International,-,AIIB,https://www.aiib.org/en/opportunities/business/overview/index.html,International
+New Development Bank,International,-,New Development Bank,https://www.ndb.int/,International
+OPEC Fund,International,-,OPEC Fund,https://opecfund.org/,International
+Global Environment Facility,International,-,Global Environment Facility,https://www.thegef.org/projects-operations,International
+Green Climate Fund,International,-,Green Climate Fund,https://www.greenclimate.fund/,International
+IFAD,International,-,IFAD,https://www.ifad.org/en/project-procurement,International
+Global Partnership for Education,International,-,Global Partnership for Education,https://www.globalpartnership.org/,International
+UNGM,International,-,UNGM,https://www.ungm.org/,International
+UNDP,International,-,UNDP,https://procurement-notices.undp.org/,International
+UNOPS,International,-,UNOPS,https://www.unops.org/business-opportunities,International
+UNICEF,International,-,UNICEF,https://www.unicef.org/supply/,International
+WHO,International,-,WHO,https://www.who.int/about/accountability/procurement,International
+UNESCO,International,-,UNESCO,https://www.unesco.org/en/procurement,International
+ILO,International,-,ILO,https://www.ilo.org/,International
+FAO,International,-,FAO,https://www.fao.org/procurement/,International
+WFP,International,-,WFP,https://www.wfp.org/procurement,International
+IOM,International,-,IOM,https://www.iom.int/,International
+UNHCR,International,-,UNHCR,https://www.unhcr.org/,International
+SAM.gov,National,-,SAM.gov,https://sam.gov/,National
+Indonesia INAPROC,National,-,Indonesia INAPROC,https://inaproc.id/,National
+Mongolia,National,-,Mongolia,https://www.tender.gov.mn/,National
+Senegal,National,-,Senegal,https://www.marchespublics.sn/,National
+Estonia,National,-,Estonia,https://riigihanked.riik.ee/,National
+RFP Database,Private,-,RFP Database,https://www.rfpdb.com/,Private
+Find RFP,Private,-,Find RFP,https://www.findrfp.com/,Private
+BidNet Direct,Private,-,BidNet Direct,https://www.bidnetdirect.com/,Private
+HigherGov,Private,-,HigherGov,https://www.highergov.com/,Private
+OpenGov Procurement,Private,-,OpenGov Procurement,https://opengov.com/products/procurement/,Private
+Bonfire,Private,-,Bonfire,https://gobonfire.com/,Private
+DemandStar,Private,-,DemandStar,https://www.demandstar.com/,Private
+Coupa Supplier Portal,Private,-,Coupa Supplier Portal,https://supplier.coupa.com/,Private
+Jaggaer,Private,-,Jaggaer,https://www.jaggaer.com/,Private
+UKRI opportunities,Grants,-,UKRI opportunities,https://www.ukri.org/opportunity/,Grants
+Innovate UK,Grants,-,Innovate UK,https://www.ukri.org/councils/innovate-uk/,Grants
+EU CORDIS,Grants,-,EU CORDIS,https://cordis.europa.eu/,Grants
+Horizon Europe,Grants,-,Horizon Europe,https://research-and-innovation.ec.europa.eu/,Grants
+Grants.gov,Grants,-,Grants.gov,https://www.grants.gov/,Grants
+NIH grants,Grants,-,NIH grants,https://grants.nih.gov/,Grants
+NSF funding,Grants,-,NSF funding,https://www.nsf.gov/funding/,Grants
+Gates Foundation,Grants,-,Gates Foundation,https://www.gatesfoundation.org/about/committed-grants,Grants
+Wellcome,Grants,-,Wellcome,https://wellcome.org/grant-funding,Grants
+Open Society,Grants,-,Open Society,https://www.opensocietyfoundations.org/grants,Grants
+Google.org,Grants,-,Google.org,https://www.google.org/,Grants
+Mozilla Foundation,Grants,-,Mozilla Foundation,https://www.mozillafoundation.org/,Grants
+Ford Foundation,Grants,-,Ford Foundation,https://www.fordfoundation.org/work/our-grants/,Grants
+Rockefeller Foundation,Grants,-,Rockefeller Foundation,https://www.rockefellerfoundation.org/grants/,Grants
+IDRC,Grants,-,IDRC,https://idrc-crdi.ca/,Grants
+Grand Challenges Canada,Grants,-,Grand Challenges Canada,https://www.grandchallenges.ca/,Grants
+Devex,NGO,-,Devex,https://www.devex.com/,NGO
+DevelopmentAid,NGO,-,DevelopmentAid,https://www.developmentaid.org/,NGO
+ReliefWeb,NGO,-,ReliefWeb,https://reliefweb.int/,NGO
+TechSoup,NGO,-,TechSoup,https://www.techsoup.org/,NGO
+TechnoServe,NGO,-,TechnoServe,https://www.technoserve.org/,NGO
+Palladium,NGO,-,Palladium,https://thepalladiumgroup.com/,NGO
+Chemonics,NGO,-,Chemonics,https://chemonics.com/,NGO
+DAI Global,NGO,-,DAI Global,https://www.dai.com/,NGO
+Tetra Tech,NGO,-,Tetra Tech,https://www.tetratech.com/,NGO
+FHI 360,NGO,-,FHI 360,https://www.fhi360.org/,NGO
+RTI International,NGO,-,RTI International,https://www.rti.org/,NGO
+Abt Global,NGO,-,Abt Global,https://www.abtglobal.com/,NGO
+Cowater International,NGO,-,Cowater International,https://www.cowater.com/,NGO
