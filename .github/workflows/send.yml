@@ -6,6 +6,7 @@ on:
       hourly_max: {description: "emails this run (default 14)", default: "14"}
       daily_cap: {description: "one-off cap for today's total (default: normal warm-up ramp)", default: ""}
 concurrency: {group: sheet, cancel-in-progress: false}   # never run at the same time as the daily tracker
+permissions: {actions: write, contents: read}
 jobs:
   send:
     runs-on: ubuntu-latest
@@ -39,3 +40,13 @@ jobs:
           MY_PHONE: ${{ vars.MY_PHONE }}
           MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
           WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
+
+      - name: keep the sending chain alive
+        if: always()
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          sleep 780   # run again about every 15 minutes, all day, whatever GitHub's scheduler does
+          # no other run waiting (a waiting daily run must not be cancelled by ours) -> start the next send
+          waiting=$(gh api "repos/$GH_REPO/actions/runs?status=queued&per_page=20" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
+          waiting2=$(gh api "repos/$GH_REPO/actions/runs?status=waiting&per_page=20" --jq '.total_count')
+          if [ "${waiting:-0}" = "0" ] && [ "${waiting2:-0}" = "0" ]; then gh api -X POST "repos/$GH_REPO/actions/workflows/send.yml/dispatches" -f ref=main; fi
