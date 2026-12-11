@@ -668,10 +668,62 @@ def indeed_country(name, title):
     return out
 
 
+def career_pages_browser():
+    """Company career pages that no public feed covers (Phenom, iCIMS, SuccessFactors, Avature, Darwinbox, Zoho, unidentified): open each page from
+    company_pages.txt in a headless browser, 8 at a time, and take the links whose text is a wanted role (roles.py)."""
+    import asyncio, roles
+    from urllib.parse import urljoin
+    try:
+        from playwright.async_api import async_playwright
+    except Exception:
+        return []
+    import coverage
+    lines = [l.strip() for l in open("company_pages.txt") if "|" in l and l.strip().startswith(("#",)) is False]
+    skip = {"workday", "greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee", "keka", "freshteam", "eightfold", "oracle_hcm"}
+    out = []
+
+    async def one(b, sem, line):
+        name, url = line.split("|", 1)
+        async with sem:
+            try:
+                ctx = await b.new_context(user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36")
+                pg = await ctx.new_page()
+                await pg.goto(url, timeout=30000, wait_until="domcontentloaded")
+                await pg.wait_for_timeout(4000)
+                if re.search(r"captcha|verify you are human|access denied|are you a robot", (await pg.content())[:5000], re.I):
+                    await ctx.close(); return
+                html = await pg.content()
+                if any(h[0] in skip for h in coverage.detect(html, pg.url)):
+                    await ctx.close(); return                         # a readable ATS: the feed readers already cover it
+                links = await pg.eval_on_selector_all("a[href]", "els => els.map(e => [e.href, (e.innerText||e.getAttribute('aria-label')||'').trim()])")
+                seen = set()
+                for href, text in links:
+                    t = re.sub(r"\s+", " ", text.split("\n")[0]).strip()
+                    if 8 < len(t) < 120 and roles.ROLE_RE.search(t) and not roles.excluded(t) and href not in seen:
+                        seen.add(href)
+                        out.append(S.job("Career page", t, name, "", "", href, href, ""))
+                await ctx.close()
+            except Exception:
+                pass
+
+    async def run():
+        async with async_playwright() as p:
+            b = await p.chromium.launch()
+            sem = asyncio.Semaphore(8)
+            await asyncio.wait_for(asyncio.gather(*[one(b, sem, l) for l in lines], return_exceptions=True), timeout=int(os.getenv("CAREER_PAGES_BUDGET_SECS", "1500")))
+            await b.close()
+    try:
+        asyncio.run(run())
+    except Exception as e:
+        print(f"[warn] career pages: {str(e)[:100]}")
+    print(f"career pages: {len(out)} role links from {len(lines)} company pages")
+    return out
+
+
 def collect():
     ts, cs, jobs = titles(), countries(), []
     for fn, args in ((mycareersfuture, (ts[:3],)), (arbeitsagentur, (ts[:3],)), (eures, (ts,)), (weworkremotely, ()), (ycombinator, ()),
-                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (turbohire_browser, ()), (free_job_apis, (ts,)), (workinlithuania, ()),
+                   (arbeidsplassen, (ts,)), (workinsweden, (ts,)), (workinestonia_browser, (ts,)), (workinaustria, (ts,)), (workindenmark_browser, (ts,)), (workinluxembourg_browser, ()), (findajob_uk, (ts,)), (local_boards, (ts,)), (bigco_sites, (ts,)), (turbohire_browser, ()), (career_pages_browser, ()), (free_job_apis, (ts,)), (workinlithuania, ()),
                    (jobsireland, ()), (workinfinland, ())):
         try:
             got = fn(*args)
