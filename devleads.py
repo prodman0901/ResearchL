@@ -396,16 +396,28 @@ def enrich(leads, limit=60):
             pass
 
 
-def collect():
+def collect(group="all"):
+    """All sources run at the same time (threads). group: 'posts' (HN, Reddit, boards, funding, LinkedIn/X, YC),
+    'tenders' (EU/UK/World Bank, ~200 government portals, award winners) or 'all'. Nothing waits on anything else."""
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
-    allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("LinkedIn/X posts", social)):
+    posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
+             ("YC hiring", yc_hiring), ("LinkedIn/X posts", social)]
+    tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners)]
+    srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend
+    from concurrent.futures import ThreadPoolExecutor
+
+    def run(item):
+        name, fn = item
         try:
             got = fn()
         except Exception as e:
             print(f"[warn] {name}: {e}"); got = []
-        print(f"DEV source {name}: {len(got)} leads"); allv += got
+        print(f"DEV source {name}: {len(got)} leads"); return got
+    allv = []
+    with ThreadPoolExecutor(max_workers=len(srcs)) as ex:
+        for got in ex.map(run, srcs):
+            allv += got
     for l in allv:
         l["pitch"] = classify(l, pit)
     from roles import blocked_company
@@ -446,4 +458,4 @@ if __name__ == "__main__":
     from google.oauth2.service_account import Credentials
     ws = tracker.open_sheet()
     sp = ws.spreadsheet
-    save(sp, collect())
+    save(sp, collect(sys.argv[1] if len(sys.argv) > 1 else "all"))
