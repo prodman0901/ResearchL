@@ -1,6 +1,6 @@
 name: daily-linkedin-tracker
 on:
-  schedule: [{cron: "31 18 * * *"}]   # 18:31 UTC = 00:01 IST: the day's search for new roles starts just after midnight
+  schedule: [{cron: "31 18 * * *"}, {cron: "1,31 19-23 * * *"}, {cron: "1,31 0 * * *"}]   # 00:01 IST, then retried every 30 min until 06:00 IST: a later run does nothing once the day's search has started
   workflow_dispatch:
     inputs:
       paid_boards: {description: "Also run the Apify-only boards (iimjobs, Instahyre, Shine, GulfTalent)", default: "false"}
@@ -11,11 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: skip if today's search already started or finished
+        id: guard
+        if: github.event_name == 'schedule'
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          day_start=$(date -u -d "$(TZ=Asia/Kolkata date +%F) 00:00 +0530" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/$GH_REPO/actions/workflows/daily.yml/runs?created=%3E%3D$day_start&per_page=50" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status != "completed" or .conclusion == "success")] | length')
+          echo "runs already started or done since IST midnight: $n"
+          if [ "${n:-0}" != "0" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != 'true'
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
+        if: steps.guard.outputs.skip != 'true'
       - run: playwright install --with-deps chromium
+        if: steps.guard.outputs.skip != 'true'
       - run: python tracker.py
+        if: steps.guard.outputs.skip != 'true'
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
@@ -47,7 +60,7 @@ jobs:
           WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
 
       - name: keep the sending chain alive
-        if: always()
+        if: always() && steps.guard.outputs.skip != 'true'
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: |
           true
