@@ -1,6 +1,6 @@
 name: daily-linkedin-tracker
 on:
-  schedule: [{cron: "30 2 * * *"}]   # 02:30 UTC = 08:00 IST daily
+  schedule: [{cron: "31 18 * * *"}]   # 18:31 UTC = 00:01 IST: the day's search for new roles starts just after midnight
   workflow_dispatch:
     inputs:
       paid_boards: {description: "Also run the Apify-only boards (iimjobs, Instahyre, Shine, GulfTalent)", default: "false"}
