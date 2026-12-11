@@ -242,6 +242,28 @@ def portal_tenders():
     return out
 
 
+def award_winners():
+    """Companies that already won public IT contracts (UK Find a Tender award notices; the supplier's own contact address is printed in the notice).
+    They are pitched as an overflow / white-label delivery partner."""
+    out = []
+    d = jget("https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages", params={"limit": 100, "stages": "award"}) or {}
+    for rel in d.get("releases", []):
+        t = rel.get("tender") or {}
+        title = t.get("title", ""); desc = t.get("description", "")
+        if not re.search(r"software|digital|\bIT\b|\bICT\b|application|platform|data|cloud|artificial intelligence|\bAI\b|system", title + " " + desc[:200], re.I):
+            continue
+        for a in rel.get("awards", []) or []:
+            for s in a.get("suppliers", []) or []:
+                cp = s.get("contactPoint") or {}
+                em = cp.get("email") or ""
+                if em and not JUNK.search(em):
+                    l = lead("Award winner UK", f"{s.get('name','')} won: {title}. {desc[:300]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}",
+                             company=s.get("name", "")[:60], email=em, name=cp.get("name", ""))
+                    l["country"] = "United Kingdom"
+                    out.append(l)
+    return out
+
+
 def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
@@ -330,6 +352,8 @@ def country_of(l):
 def classify(l, pit):
     if l["source"].startswith("Tender portal"):
         return "tender_eoi"
+    if l["source"].startswith("Award winner"):
+        return "white_label"
     if SMALL_RE.search(l["text"][:600]):
         return ""
     if l["source"].startswith("Funding") and not funded_enough(l["text"][:200]):
@@ -360,7 +384,7 @@ def collect():
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
     allv = []
-    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("LinkedIn/X posts", social)):
+    for name, fn in (("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss), ("YC hiring", yc_hiring), ("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("LinkedIn/X posts", social)):
         try:
             got = fn()
         except Exception as e:

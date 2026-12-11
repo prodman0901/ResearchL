@@ -13,7 +13,7 @@ PITCH = {   # key: (what we sell, what the buyer is working on). Always a comple
  "product_strategy": ("product strategy: discovery, 0-to-1 roadmap, MVP definition and fractional Head of Product leadership", "product strategy and getting the roadmap executed"),
  "saas_build": ("SaaS and custom application development, from product definition to production launch", "building and launching a product"),
  "ai_media": ("AI-powered content and video production systems for marketing teams", "producing campaign and content volume without growing headcount"),
- "white_label": ("white-label delivery capacity: AI, SaaS and integration projects under your brand", "delivery capacity for client projects"),
+ "white_label": ("a dedicated offshore engineering team for public-sector software delivery: you keep the client and the contract, we provide reliable build, integration and support capacity under your brand", "delivery capacity for your government and enterprise projects"),
 }
 PITCH["tender_eoi"] = ("software, digital-platform and IT implementation services for public-sector clients", "this procurement")
 PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["saas_build"]
