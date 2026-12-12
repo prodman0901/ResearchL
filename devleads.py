@@ -200,11 +200,13 @@ def tenders():
     for q in ("artificial intelligence", "software development", "data analytics platform", "digital transformation"):
         try:
             r = requests.post("https://api.ted.europa.eu/v3/notices/search", headers={"Content-Type": "application/json", "Accept": "application/json"}, timeout=30,
-                              json={"query": f'FT~"{q}"', "fields": ["notice-title", "buyer-name", "publication-number"], "limit": 25, "page": 1})
+                              json={"query": f'FT~"{q}"', "fields": ["notice-title", "buyer-name", "publication-number", "buyer-email"], "limit": 25, "page": 1})
             for n in r.json().get("notices", []) if r.status_code == 200 else []:
                 t = n.get("notice-title"); t = t if isinstance(t, str) else " ".join((t or {}).get("eng", []) or list((t or {}).values())[:1] or [""])
                 b = n.get("buyer-name"); b = b if isinstance(b, str) else " ".join((b or {}).get("eng", []) or [""]) if isinstance(b, dict) else ""
-                out.append(lead("TED tender", f"{t} (tender: {q})", f"https://ted.europa.eu/en/notice/-/detail/{n.get('publication-number','')}", company=str(b)[:60]))
+                be = n.get("buyer-email"); be = " ".join(be) if isinstance(be, list) else " ".join(sum(be.values(), [])) if isinstance(be, dict) else str(be or "")
+                m = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", be)
+                out.append(lead("TED tender", f"{t} (tender: {q})", f"https://ted.europa.eu/en/notice/-/detail/{n.get('publication-number','')}", company=str(b)[:60], email=m.group(0) if m else ""))
         except Exception:
             pass
     return out
@@ -217,7 +219,8 @@ def uk_tenders():
     for rel in d.get("releases", []):
         t = (rel.get("tender") or {}); title = t.get("title", ""); desc = t.get("description", "")
         if re.search(r"artificial intelligence|\bAI\b|software|data (platform|analytics)|digital transformation|application development|automation|machine learning", title + " " + desc[:300], re.I):
-            out.append(lead("UK tender", f"{title}. {desc[:400]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}", company=(rel.get("buyer") or {}).get("name", "")[:60]))
+            cp = next(((p.get("contactPoint") or {}) for p in rel.get("parties", []) if "buyer" in (p.get("roles") or [])), {})
+            out.append(lead("UK tender", f"{title}. {desc[:400]}", f"https://www.find-tender.service.gov.uk/Notice/{rel.get('id','')}", company=(rel.get("buyer") or {}).get("name", "")[:60], email=cp.get("email", "") or "", name=cp.get("name", "") or ""))
     return out
 
 
@@ -231,7 +234,8 @@ def worldbank_tenders():
         for n in (d.get("procnotices") or {}).values() if isinstance(d.get("procnotices"), dict) else d.get("procnotices", []):
             if not isinstance(n, dict): continue
             out.append(lead("World Bank tender", f"{n.get('bid_description') or n.get('project_name','')} ({n.get('procurement_method_name','')}; deadline {n.get('submission_deadline_date','')}) {n.get('project_ctry_name','')}",
-                            n.get("url") or f"https://projects.worldbank.org/en/projects-operations/procurement-detail/{n.get('id','')}", company=(n.get("contact_organization") or n.get("project_name", ""))[:60]))
+                            n.get("url") or f"https://projects.worldbank.org/en/projects-operations/procurement-detail/{n.get('id','')}", company=(n.get("contact_organization") or n.get("project_name", ""))[:60],
+                            email=(re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", n.get("contact_email") or "") or [""])[0], name=n.get("contact_name") or ""))
     return out
 
 
@@ -732,8 +736,19 @@ def save(spreadsheet, leads):
         ws.resize(cols=len(HEADER))
     if len(ws.row_values(1)) < len(HEADER):
         ws.update(range_name="A1", values=[HEADER])
-    have = {(r[0] or "").lower() for r in ws.get_all_values()[1:] if r}
-    urls = {r[7] for r in ws.get_all_values()[1:] if len(r) > 7}
+    rows = ws.get_all_values()[1:]
+    have = {(r[0] or "").lower() for r in rows if r}
+    urls = {r[7] for r in rows if len(r) > 7}
+    noemail = {r[7]: n for n, r in enumerate(rows, start=2) if len(r) > 7 and not r[0]}
+    ups = []
+    for l in leads:   # rows saved earlier without an address: fill it in when this run found one
+        n = noemail.get(l["url"])
+        if n and l["email"] and l["email"].lower() not in have:
+            ups.append({"range": f"A{n}:B{n}", "values": [[l["email"], "tender: review" if l["source"].endswith("tender") else "queued"]]}); have.add(l["email"].lower())
+    for i in range(0, len(ups), 100):
+        ws.batch_update(ups[i:i + 100])
+    if ups:
+        print(f"DEV backfilled {len(ups)} existing rows with an email")
     new, seen = [], set()
     for l in leads:
         key = l["email"] or l["url"]
