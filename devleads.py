@@ -666,7 +666,7 @@ def contact_email(domain):
     proposal, so general addresses (hello@, contact@, info@, founders@) are fine."""
     import sources
     found = []
-    for p in ("", "/contact", "/contact-us", "/about", "/about-us", "/company"):
+    for p in ("", "/contact", "/contact-us", "/contacts", "/about", "/about-us", "/company", "/team", "/our-team", "/impressum", "/careers", "/.well-known/security.txt", "/en/contact", "/support"):
         html = sources.page(f"https://{domain}{p}") or sources.page(f"https://www.{domain}{p}")
         for e in sources.EMAIL_ANY.findall(sources.deobfuscate(html)):
             e = e.lower().strip(".")
@@ -773,15 +773,16 @@ def reenrich(spreadsheet, limit=300):
     todo = []
     for n, v in enumerate(vals[1:], start=2):
         v = v + [""] * len(HEADER)
-        if v[idx["status"]] == "no email" and v[idx["company"]] and not v[idx["source"]].startswith(("Tender", "Alert")):
-            todo.append((n, {"company": v[idx["company"]], "email": "", "site": ""}))
+        if v[idx["company"]] and not v[idx["email"]] and not v[idx["source"]].startswith(("Tender portal", "Alert")) and (
+                v[idx["status"]] == "no email" or (v[idx["status"]] == "tender: review" and v[idx["source"]].endswith("tender"))):
+            todo.append((n, {"company": v[idx["company"]], "email": "", "site": "", "keep": v[idx["status"]] == "tender: review"}))
     todo = todo[:limit]
     enrich([t[1] for t in todo], limit=limit)
     from gspread.utils import rowcol_to_a1
     ups = []
     for n, l in todo:
         if l["email"]:
-            ups.append({"range": f"A{n}:B{n}", "values": [[l["email"], "queued"]]})
+            ups.append({"range": f"A{n}:B{n}", "values": [[l["email"], "tender: review" if l.get("keep") else "queued"]]})
     for i in range(0, len(ups), 100):
         ws.batch_update(ups[i:i + 100])
     print(f"DEV re-enrich: {len(todo)} rows tried, {len(ups)} now have an email")
@@ -794,5 +795,4 @@ if __name__ == "__main__":
     sp = ws.spreadsheet
     grp = sys.argv[1] if len(sys.argv) > 1 else "all"
     save(sp, collect(grp))
-    if grp in ("posts", "all"):
-        reenrich(sp)
+    reenrich(sp)
