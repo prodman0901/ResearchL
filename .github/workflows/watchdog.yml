@@ -1,0 +1,16 @@
+name: watchdog
+on:
+  schedule: [{cron: "*/15 * * * *"}]     # every 15 minutes; checks the day's runs and starts what is missing
+  workflow_dispatch:
+concurrency: {group: watchdog, cancel-in-progress: false}
+permissions: {actions: write, contents: read}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python watchdog.py
+        env: {GH_TOKEN: "${{ github.token }}", GITHUB_REPOSITORY: "${{ github.repository }}"}
