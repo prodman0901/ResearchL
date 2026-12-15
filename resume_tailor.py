@@ -329,31 +329,32 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
         open(base_file, "wb").write(open(BASE, "rb").read())
     base_link = link_for(repo, "base", fname)
     todo = todo[:limit] if limit else todo
-    for s in range(0, len(todo), 40):
-        if time.time() > deadline:
-            print("time budget used up; the next run continues"); break
-        batch = todo[s:s + 40]
-        jobs = []
-        for i, r in batch:
-            text = r[col["text"]]
-            jobs.append((i, text, text.split("\n")[0].split("|")[0].strip()[:150], r[col["role_type"]],
-                         r[col["post_url"]] or f"row{i}", workdir, repo, fname, base_link))
-        with cf.ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:     # PyMuPDF is not thread-safe
-            out = list(ex.map(_work, jobs))
-        res = [(i, u) for i, u, _ in out if u]
-        for _, _, (ti, to) in out:
-            USAGE["in"] += ti; USAGE["out"] += to
-        if not res:
-            empty += 1
-            if empty >= 2:
-                print("two batches in a row produced nothing (OpenAI out of credit or failing); stopping"); break
-            continue
-        empty = 0
-        _publish(workdir, len(res), force=reset and done == 0)
-        ws.batch_update([{"range": rowcol_to_a1(i, link_col + 1), "values": [[u]]} for i, u in res], value_input_option="RAW")
-        done += len(res)
-        usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
-        print(f"{done}/{len(todo)} linked (OpenAI ~${usd:.2f})", flush=True)
+    batch_n = max(workers * 6, 96)                 # rows handed out per round; every row in a round runs at the same time across the workers
+    with cf.ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:      # PyMuPDF is not thread-safe, so processes, started once
+        for s in range(0, len(todo), batch_n):
+            if time.time() > deadline:
+                print("time budget used up; the next run continues"); break
+            batch = todo[s:s + batch_n]
+            jobs = []
+            for i, r in batch:
+                text = r[col["text"]]
+                jobs.append((i, text, text.split("\n")[0].split("|")[0].strip()[:150], r[col["role_type"]],
+                             r[col["post_url"]] or f"row{i}", workdir, repo, fname, base_link))
+            out = list(ex.map(_work, jobs, chunksize=1))
+            res = [(i, u) for i, u, _ in out if u]
+            for _, _, (ti, to) in out:
+                USAGE["in"] += ti; USAGE["out"] += to
+            if not res:
+                empty += 1
+                if empty >= 2:
+                    print("two batches in a row produced nothing (OpenAI out of credit or failing); stopping"); break
+                continue
+            empty = 0
+            _publish(workdir, len(res), force=reset and done == 0)
+            ws.batch_update([{"range": rowcol_to_a1(i, link_col + 1), "values": [[u]]} for i, u in res], value_input_option="RAW")
+            done += len(res)
+            usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
+            print(f"{done}/{len(todo)} linked (OpenAI ~${usd:.2f})", flush=True)
     print(f"done: {done} resume links written; {max(len(todo) - done, 0)} left")
 
 
@@ -362,7 +363,7 @@ if __name__ == "__main__":
     ap.add_argument("--jd"); ap.add_argument("--title", default=""); ap.add_argument("--out", default="tailored.pdf")
     ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--count", action="store_true"); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--budget-min", type=int, default=int(os.getenv("BUDGET_MIN", "300")))
-    ap.add_argument("--workers", type=int, default=int(os.getenv("RESUME_WORKERS", "4")))
+    ap.add_argument("--workers", type=int, default=int(os.getenv("RESUME_WORKERS", "16")))
     a = ap.parse_args()
     if a.sheet:
         run_sheet(a.limit, a.budget_min, a.workers, a.reset, a.count)

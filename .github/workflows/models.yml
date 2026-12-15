@@ -1,5 +1,5 @@
 name: openai-models
-# Read-only: prints the ids of the OpenAI models this key can use (ids only, nothing private) so the cheapest suitable one can be chosen.
+# Read-only: lists usable OpenAI model ids and tests which request settings the cheap candidate accepts (no private data involved).
 on: workflow_dispatch
 jobs:
   run:
@@ -9,14 +9,22 @@ jobs:
       - run: pip install -q openai
       - run: |
           python - <<'PY'
-          import os
+          import os, json, time
           from openai import OpenAI
           c = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-          ids = sorted(m.id for m in c.models.list().data)
-          print("MODELS", len(ids))
-          for i in ids:
-              if any(k in i for k in ("nano", "mini", "gpt-5", "gpt-4.1", "gpt-4o", "gpt-6")) and not any(x in i for x in ("audio", "realtime", "transcribe", "tts", "image", "search", "embedding", "moderation", "instruct", "codex")):
-                  print("MODEL", i)
+          msgs = [{"role": "system", "content": "Return JSON {\"items\":[{\"company\":\"\"}]} listing the companies in the text."},
+                  {"role": "user", "content": "Acme Robotics raised $12M Series A led by Foo Capital; Beta Labs launched a payments app."}]
+          for model in ("gpt-5.4-nano", "gpt-4o-mini"):
+              for label, kw in (("temperature=0", {"temperature": 0}), ("no temperature", {}), ("effort none", {"reasoning_effort": "none"}),
+                                ("effort minimal", {"reasoning_effort": "minimal"}), ("effort low", {"reasoning_effort": "low"})):
+                  t = time.time()
+                  try:
+                      r = c.chat.completions.create(model=model, messages=msgs, response_format={"type": "json_object"}, **kw)
+                      u = r.usage
+                      ok = json.loads(r.choices[0].message.content)
+                      print("TEST", model, label, "OK", f"{time.time()-t:.1f}s", "tokens in/out", u.prompt_tokens, u.completion_tokens, "->", json.dumps(ok)[:90])
+                  except Exception as e:
+                      print("TEST", model, label, "FAIL", str(e)[:150].replace("\n", " "))
           PY
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
