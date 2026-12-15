@@ -3,6 +3,7 @@ name: tailored-resumes
 # resume_link column. PDFs are stored on the `resumes` branch of this repo. Only rows with an empty resume_link are
 # processed, so a run can be repeated safely and a stopped run simply continues next time.
 on:
+  schedule: [{cron: "25 * * * *"}]     # hourly: new roles get city/country, company size, fit score and a resume (rows that already have a resume link are never touched)
   workflow_dispatch:
     inputs:
       limit: {description: "max rows this run (0 = every row without a link)", default: "25"}
