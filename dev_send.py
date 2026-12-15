@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import mailer
 from devleads import HEADER as _BASE_HEADER, TAB
 
-HEADER = _BASE_HEADER + ["reply_class", "reply_at", "next_action"]      # reply-aware follow-ups (reply_core.py); appended at the END of dev_leads
+HEADER = _BASE_HEADER + ["reply_class", "reply_at", "next_action", "checkin_log"]      # reply-aware follow-ups (reply_core.py); appended at the END of dev_leads
 
 PITCH = {   # key: (what we sell, what the buyer is working on). Always a complete engagement, with a paid discovery first, never a small task.
  "fde": ("forward-deployed AI engineering: we embed with your team, then design, build and deploy a production AI system inside your stack", "putting AI into production inside your own systems"),
@@ -53,6 +53,19 @@ def first_email(l, me):
     return subj, body
 
 
+def checkin_body(r, n, user, pw, me, style, what):
+    """Body of soft-no check-in n for a dev lead, written from the whole thread in the recipient's country style."""
+    import reply_core
+    first = (r["name"] or "").split()[0].title() if r["name"] else ""
+    since = reply_core._ts(r["first_sent"]) or (datetime.now(timezone.utc) - timedelta(days=70))
+    thread = reply_core.fetch_thread(user, pw, r["email"], since) if os.getenv("OPENAI_API_KEY") else []
+    their = next((x["text"] for x in reversed(thread) if x["who"] == "them"), "")
+    sign = f"{reply_core.closing_for(r.get('country', ''))}\n{me['DEV_NAME']}" + (f"\n{me['DEV_PHONE']}" if me["DEV_PHONE"] else "")
+    body, _ = reply_core.write_reply("checkin", their, first, sign, mailer.CANDIDATE_FACTS, style, kind="checkin", step=n, what=what, dev=True,
+                                     thread=thread, orig=(r["subject"], r["body"]), country=r.get("country", ""))
+    return body
+
+
 def run(spreadsheet):
     """Account order: job accounts first (only their spare quota, and only when no job email is waiting), then the dedicated 4th account (DEV_SENDERS).
     Job emails always have priority: this never uses a job account while any job email is still queued."""
@@ -77,7 +90,7 @@ def run(spreadsheet):
         main = accts[0]["user"].lower()
         for r in jrows:
             u = (r.get("sender") or main).lower()
-            used[u] = used.get(u, 0) + sum(1 for c in ("first_sent",) + fu_cols if istd(r[c]))
+            used[u] = used.get(u, 0) + sum(1 for t in mailer.all_stamps(r) if istd(t))
         cap = int(os.getenv("DEV_JOB_ACCT_CAP", "40"))
         if queued_jobs == 0:
             for a in accts:
@@ -86,6 +99,8 @@ def run(spreadsheet):
         print(f"Job emails queued: {queued_jobs}; job-account spare quota today: {jobs_left or 'none (jobs have priority)'}")
     except Exception as e:
         print(f"[warn] could not read job log, using only the dedicated dev account: {e}")
+    import suppression, reply_core
+    sup = suppression.load(spreadsheet)                                # permanent do-not-contact list (opt-outs)
     ws = spreadsheet.worksheet(TAB)
     if ws.col_count < len(HEADER):
         ws.resize(cols=len(HEADER))
@@ -98,11 +113,11 @@ def run(spreadsheet):
     dev_cap = int(os.getenv("DEV_DAILY_MAX", "40"))                      # dedicated account's own daily cap
     allow = dict(jobs_left)
     for u in dev4:
-        allow[u] = max(0, dev_cap - sum(1 for r in rows if (r["sender"] or "").lower() == u for c in ("first_sent",) + fu_cols if istd(r[c])))
+        allow[u] = max(0, dev_cap - sum(1 for r in rows if (r["sender"] or "").lower() == u for t in mailer.all_stamps(r) if istd(t)))
     for r in rows:                                                       # dev emails already sent today from a job account use up its spare quota
         u = (r["sender"] or "").lower()
         if u in jobs_left:
-            allow[u] = max(0, allow[u] - sum(1 for c in ("first_sent",) + fu_cols if istd(r[c])))
+            allow[u] = max(0, allow[u] - sum(1 for t in mailer.all_stamps(r) if istd(t)))
     pool = [u for u in list(jobs_left) + dev4 if u in pw]                # job accounts first, then the dedicated one
     svs, dead = {}, set()
 
@@ -121,10 +136,14 @@ def run(spreadsheet):
     try:                                                   # after the day-3 follow-up: read the reply (if any) before the next follow-up goes
         import reply_core
         n_tri = reply_core.triage_rows([r for r in rows if r["email"]], lambda r: r["email"],
-                                       lambda r: bool(mailer.next_followup(r)) and (r["sender"] or "").lower() in pw,
+                                       lambda r: bool(mailer.next_followup(r) or mailer.next_checkin(r)) and (r["sender"] or "").lower() in pw,
                                        lambda r: ((r["sender"] or "").lower(), pw.get((r["sender"] or "").lower(), "")))
+        flagged = [r for r in rows if r.get("_suppress")]
+        if flagged:
+            suppression.add(spreadsheet, [(r["email"], "opt-out reply") for r in flagged], "dev follow-up triage")
+            sup |= {r["email"].lower() for r in flagged}
         if n_tri:
-            print(f"Dev reply triage: {n_tri} threads read before their next follow-up")
+            print(f"Dev reply triage: {n_tri} threads read before their next follow-up (opted out {len(flagged)})")
     except Exception as e:
         print(f"[warn] dev reply triage skipped ({type(e).__name__})")
     for u in {(r["sender"] or "").lower() for r in rows if r["status"] in mailer.ACTIVE} & set(pool):   # reply / bounce check per mailbox
@@ -136,25 +155,35 @@ def run(spreadsheet):
         try: return int(r.get("tier") or 3)
         except ValueError: return 3
     order_rows = sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, tier_of(r)))     # follow-ups first, then new leads: tier-1 markets before the rest
+    style_box = []                                                      # the style guide is loaded once, only when a check-in is due
     for r in order_rows:
         kind = None
+        if r["email"] and r["email"].lower() in sup and r["status"] in ("queued", "sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "no_roles_now", "replied"):
+            r["status"] = "suppressed"; continue                         # never contact an opted-out address again
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
             u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
             subj, body = first_email(r, me); kind = "first"
+            body = reply_core.localize(body, r.get("country", ""))        # greeting, closing and spelling of the recipient's country
         else:
             nf = mailer.next_followup(r)
-            if not nf: continue
+            ci = None if nf else mailer.next_checkin(r)                  # soft-no threads only: day 14 / 30 / 60 from first_sent
+            if not nf and not ci: continue
             u = (r["sender"] or "").lower()
             if u not in allow or allow[u] <= 0 or u in dead: continue   # follow-up waits for the account that sent the first email
-            kind = nf[1]; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
+            kind = nf[1] if nf else f"c{ci}"; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
         if not u: continue
         sv = conn(u)
         if not sv: continue
         if kind == "first":
             msg = mailer.compose(r["email"], subj, body, sender=u)
+        elif isinstance(kind, str):                                      # soft-no check-in, written from the whole thread
+            if not style_box:
+                style_box.append(reply_core.load_style(spreadsheet)[0])
+            msg = mailer.compose(r["email"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
+                                 checkin_body(r, int(kind[1]), u, pw[u], me, style_box[0], what), reply_to_id=r["message_id"] or None, sender=u)
         else:
-            msg = mailer.compose(r["email"], "Re: " + r["subject"], FU[kind - 1].format(what=what) + f"\n\nThanks,\n{me['DEV_NAME']}",
+            msg = mailer.compose(r["email"], "Re: " + r["subject"], reply_core.follow_style(FU[kind - 1].format(what=what) + f"\n\nThanks,\n{me['DEV_NAME']}", r.get("country", "")),
                                  reply_to_id=r["message_id"] or None, sender=u)
         try:
             sv.send_message(msg)
@@ -163,6 +192,8 @@ def run(spreadsheet):
         sent += 1; allow[u] -= 1
         if kind == "first":
             r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u)
+        elif isinstance(kind, str):
+            reply_core.after_checkin(r, int(kind[1]))
         else:
             r["status"], r[fu_cols[kind - 1]] = f"followup{kind} sent", mailer.now()
             r["next_action"] = ""

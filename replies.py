@@ -30,14 +30,17 @@ SCAN_MAX = core.env_int("REPLY_SCAN_MAX", 600)          # inbox headers looked a
 DRAFT_TAB = "reply_drafts"
 DRAFT_HEADER = ["received_at", "from", "subject", "class", "summary", "draft", "status", "incoming_id", "thread_id", "handled_at", "account", "reason"]
 PROFILE_TAB = "reply_profile"
-LIVE_STATES = {"sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "replied"}   # not_interested is absent on purpose: stopped forever
+LIVE_STATES = {"sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "replied", "no_roles_now"}   # opted_out / suppressed are absent on purpose: never contacted again
+LEGACY = {"not_interested"}      # the first version stopped these on any decline; they are re-read once under the opt_out / no_roles_now split
+LEGACY_LOOKBACK = core.env_int("REPLY_LEGACY_LOOKBACK_DAYS", 14)
 HEADER_FIELDS = "FROM SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED PRECEDENCE LIST-UNSUBSCRIBE X-AUTOREPLY X-AUTORESPOND X-AUTO-RESPONSE-SUPPRESS"
 
 
 # ---------- the decision for one matched message (pure: no network, no sheet) ----------
 def handle(msg, target, mode=MODE, auto_classes=AUTO, ask=None, now=None):
-    """msg: parsed message (reply_core.parse_message). target: {'kind': 'job'|'dev', ...}. Returns a plan:
-       {action, reason, intent, summary, class, status, draft, attach_resume, row_update{...}}  (nothing is sent here)"""
+    """msg: parsed message (reply_core.parse_message). target: {'kind': 'job'|'dev', 'row', 'signoff', 'facts', 'style', 'first_name',
+       'thread' (whole conversation), 'orig' (subject, body of our first email), 'country'}. Returns a plan:
+       {action, reason, intent, summary, class, status, draft, attach_resume, suppress, row_update{...}}  (nothing is sent here)"""
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime(core.STAMP)
     automated = core.is_automated(msg["headers"], msg["from"], msg["subject"])
@@ -49,23 +52,32 @@ def handle(msg, target, mode=MODE, auto_classes=AUTO, ask=None, now=None):
     if target["kind"] == "dev" and action == "auto" and c["intent"] != "ack":
         action, reason = "draft", "dev threads: only acknowledgements are auto-sent"
     plan = {"action": action, "reason": reason, "intent": c["intent"], "summary": c["summary"], "class": core.fu_class(c["intent"]),
-            "draft": "", "attach_resume": False, "status": "", "row": {"reply_class": core.fu_class(c["intent"]), "reply_at": stamp}}
+            "draft": "", "attach_resume": False, "status": "", "suppress": False, "row": {"reply_class": core.fu_class(c["intent"]), "reply_at": stamp}}
     if action == "ignore":
         plan["status"] = "ignored (automatic)"
         if core.looks_like_ooo(msg["subject"], msg["text"]):
             plan["row"]["next_action"] = "postpone:" + core.postpone_date(c.get("return_date"), now.date())
         return plan
-    if action == "stop":
-        plan["status"] = "stopped (not interested)"
-        plan["row"].update(status="not_interested", next_action="stop")
+    if action == "stop_forever":                      # an opt-out, or a 'no' that could mean stop: never contact again, listed in the `suppressed` tab
+        amb = bool(c.get("ambiguous"))
+        plan["status"] = "needs you (stopped: unclear no)" if amb else "opted out"
+        plan["suppress"] = True
+        plan["row"].update(status="opted_out", next_action="stop_forever" + (" (needs you)" if amb else ""))
+        return plan
+    if action == "checkin":                           # a polite no: keep in touch slowly (day 14, 30, 60 from first_sent), then stop
+        first_sent = target["row"].get("first_sent", "")
+        plan["status"] = "soft no (check-ins scheduled)"
+        plan["row"].update(status="no_roles_now", next_action=core.checkin_state(first_sent, now))
         return plan
     if action == "postpone":
         plan["status"] = "postponed"
         plan["row"]["next_action"] = "postpone:" + core.postpone_date(c.get("return_date"), now.date())
         return plan
-    # a person wrote and something has to be answered: write the reply (draft or live), thread stays 'replied' so no follow-up goes out
-    body, used_model = core.write_reply(c["intent"] if action in ("draft", "auto") else "other", msg["text"], target.get("first_name", ""),
-                                        target["signoff"], target["facts"], target.get("style", ""), ask)
+    # a person wrote and something has to be answered: write the reply from the whole thread (draft or live); the thread stays 'replied' so no follow-up goes out
+    use_model = action in ("draft", "auto")           # a sensitive / unsure message only gets the fixed holding reply
+    body, used_model = core.write_reply(c["intent"] if use_model else "other", msg["text"], target.get("first_name", ""),
+                                        target["signoff"], target["facts"], target.get("style", ""), ask if use_model else None, thread=target.get("thread"),
+                                        orig=target.get("orig", ("", "")), country=target.get("country", ""), model=use_model)
     plan["draft"] = body
     plan["attach_resume"] = c["intent"] == "send_resume_again" and action in ("auto", "draft") and target["kind"] == "job"
     plan["status"] = {"auto": "send now", "draft": "draft", "escalate": "needs you"}[action]
@@ -113,8 +125,8 @@ def targets(sp):
         job_ws, jobs = None, []
     primary = mailer.senders()[0]["user"].lower()
     for r in jobs:
-        if r["status"] in LIVE_STATES and r["first_sent"]:
-            out.append({"kind": "job", "row": r, "addr": r["to"].lower(), "account": (r.get("sender") or primary).lower(), "msgid": r["message_id"]})
+        if r["status"] in LIVE_STATES | LEGACY and r["first_sent"]:
+            out.append({"kind": "job", "row": r, "addr": r["to"].lower(), "account": (r.get("sender") or primary).lower(), "msgid": r["message_id"], "legacy": r["status"] in LEGACY})
     dev_ws, dev_rows = None, []
     try:
         dev_ws = sp.worksheet(dev_send.TAB)
@@ -123,8 +135,8 @@ def targets(sp):
     except Exception:
         pass
     for r in dev_rows:
-        if r["status"] in LIVE_STATES and r["first_sent"] and r["email"]:
-            out.append({"kind": "dev", "row": r, "addr": r["email"].lower(), "account": (r.get("sender") or "").lower(), "msgid": r["message_id"]})
+        if r["status"] in LIVE_STATES | LEGACY and r["first_sent"] and r["email"]:
+            out.append({"kind": "dev", "row": r, "addr": r["email"].lower(), "account": (r.get("sender") or "").lower(), "msgid": r["message_id"], "legacy": r["status"] in LEGACY})
     return out, job_ws, jobs, dev_ws, dev_rows
 
 
@@ -191,11 +203,11 @@ def send(plan, msg, target, user, pw, resume):
 
 
 def run(sp):
-    import mailer, dev_send
+    import mailer, dev_send, suppression
     if MODE == "off":
         print("Reply engine is OFF (REPLY_MODE=off)."); return
     if MODE not in ("draft", "live"):
-        print(f"Unknown REPLY_MODE={MODE!r}: running as draft");
+        print(f"Unknown REPLY_MODE={MODE!r}: running as draft")
     mode = "live" if MODE == "live" else "draft"
     now = datetime.now(timezone.utc)
     tgts, job_ws, jobs, dev_ws, dev_rows = targets(sp)
@@ -208,39 +220,55 @@ def run(sp):
     style, stated = load_style(sp)
     prof = mailer.profile()
     resume = os.getenv("RESUME_PATH", "resume.pdf")
+    meta = core.thread_meta(sp)
+    sup = suppression.load(sp)
     boxes = mailboxes()
     print(f"Reply engine: mode={mode}, {len(tgts)} threads of ours, {len(boxes)} mailbox(es)")
-    new_rows, stats = [], {"matched": 0, "ignored": 0, "stopped": 0, "postponed": 0, "draft": 0, "needs you": 0, "sent": 0}
+    new_rows, to_suppress = [], []
+    stats = {"matched": 0, "ignored": 0, "opted out": 0, "soft no": 0, "postponed": 0, "draft": 0, "needs you": 0, "sent": 0}
     by_acct = {}
     for t in tgts:
         by_acct.setdefault(t["account"] or next(iter(boxes), ""), []).append(t)
     for user, ts in by_acct.items():
         if user not in boxes:
             continue
-        by_addr = {t["addr"]: t for t in ts}
-        by_msgid = {t["msgid"]: t for t in ts if t["msgid"]}
-        try:
-            found, seen = scan(user, boxes[user], by_addr, by_msgid, now - timedelta(days=LOOKBACK))
-        except Exception as e:
-            print(f"[warn] mailbox scan failed ({type(e).__name__})"); continue
-        print(f"mailbox {user.split('@')[0][:3]}***: {seen} recent messages looked at, {len(found)} belong to our threads")
-        for tgt, num, mid in found:
-            if mid in done_ids:
+        found = []
+        for legacy, look in ((False, LOOKBACK), (True, LEGACY_LOOKBACK)):
+            part = [t for t in ts if bool(t.get("legacy")) == legacy]
+            if not part:
+                continue
+            try:
+                f, seen = scan(user, boxes[user], {t["addr"]: t for t in part}, {t["msgid"]: t for t in part if t["msgid"]}, now - timedelta(days=look))
+            except Exception as e:
+                print(f"[warn] mailbox scan failed ({type(e).__name__})"); continue
+            found += [(t, n, m_, legacy) for t, n, m_ in f]
+            print(f"mailbox {user.split('@')[0][:3]}***: {seen} recent messages looked at, {len(f)} belong to {'legacy ' if legacy else ''}threads of ours")
+        for tgt, num, mid, legacy in found:
+            if mid in done_ids and not legacy:
+                continue
+            if legacy and tgt["row"]["status"] not in LEGACY:
+                continue                                           # a newer message of this thread already re-classified it
+            if tgt["addr"] in sup:
                 continue
             try:
                 msg = fetch_full(user, boxes[user], num)
             except Exception as e:
                 print(f"[warn] fetch failed ({type(e).__name__})"); continue
-            if not msg or msg["date"] < (core._ts(tgt["row"].get("first_sent")) or now - timedelta(days=LOOKBACK)):
+            first_sent = core._ts(tgt["row"].get("first_sent")) or now - timedelta(days=LOOKBACK)
+            if not msg or msg["date"] < first_sent:
                 continue
             stats["matched"] += 1
+            row = tgt["row"]
             if tgt["kind"] == "job":
-                facts = mailer.CANDIDATE_FACTS + ('\nSTATED BY YATHARTH IN PAST REPLIES:\n' + stated if stated else '')
-                sign = f"Thanks,\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}"
+                country = meta.get(row.get("post_url", ""), ("", ""))[0]
+                identity = f"{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}"
             else:
-                me = dev_send.ident(); facts = mailer.CANDIDATE_FACTS + ('\nSTATED BY YATHARTH IN PAST REPLIES:\n' + stated if stated else '')
-                sign = f"Thanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}".strip()
-            ctx = dict(tgt, first_name=_first_name(tgt["row"], tgt["kind"]), signoff=sign, facts=facts, style=style)
+                me = dev_send.ident(); country = row.get("country", "")
+                identity = f"{me['DEV_NAME']}" + (f"\n{me['DEV_PHONE']}" if me["DEV_PHONE"] else "")
+            facts = mailer.CANDIDATE_FACTS + ("\nSTATED BY YATHARTH IN PAST REPLIES:\n" + stated if stated else "")
+            ctx = dict(tgt, first_name=_first_name(row, tgt["kind"]), signoff=f"{core.closing_for(country)}\n{identity}", facts=facts, style=style, country=country,
+                       orig=(row.get("subject", ""), row.get("body", "")),
+                       thread=(lambda t=tgt, c=boxes[user], fs=first_sent: core.fetch_thread(user, c, t["addr"], fs)))
             plan = handle(msg, ctx, mode)
             thread = tgt["msgid"] or tgt["addr"]
             action, status = plan["action"], plan["status"]
@@ -255,8 +283,12 @@ def run(sp):
                         action = status = "sent (auto)"; sent_today += 1; recent_threads.add(thread); stats["sent"] += 1
                     except Exception as e:
                         action, status = "draft", f"draft (send failed: {type(e).__name__})"
-            tgt["row"].update(plan["row"])
-            key = {"ignore": "ignored", "stop": "stopped", "postpone": "postponed"}.get(plan["action"]) or ("needs you" if plan["action"] == "escalate" else "draft")
+            row.update(plan["row"])
+            if plan["suppress"]:
+                to_suppress.append((msg["from"], plan["reason"])); sup.add(msg["from"])
+            key = {"ignore": "ignored", "stop_forever": "opted out", "checkin": "soft no", "postpone": "postponed"}.get(plan["action"]) or ("needs you" if plan["action"] == "escalate" else "draft")
+            if plan["action"] == "stop_forever" and "needs you" in plan["status"]:
+                key = "needs you"
             if status.startswith("sent"):
                 key = None
             if key:
@@ -264,6 +296,8 @@ def run(sp):
             new_rows.append([msg["date"].strftime(core.STAMP), msg["from"], msg["subject"][:120], plan["class"], plan["summary"], plan["draft"], status,
                              mid, thread, now.strftime(core.STAMP), user, plan["reason"]])
             done_ids.add(mid)
+    if to_suppress:
+        suppression.add(sp, to_suppress, "reply engine")
     if new_rows:
         drafts_ws.append_rows(new_rows, value_input_option="RAW")
     if job_ws is not None and jobs:

@@ -51,15 +51,27 @@ def next_followup(r):
         if st == ("sent" if n == 1 else f"followup{n-1} sent"):
             return (f"f{n}", n) if age >= FU_DAYS[n - 1] else None
     return None
+def next_checkin(r):
+    """n (1..3) when a soft-no thread ('no roles right now') is due its check-in at day 14 / 30 / 60 from first_sent, else None. Threads with no reply never get this."""
+    import reply_core
+    return reply_core.checkin_due(r)
+
+
+def all_stamps(r):
+    """Every send timestamp of a thread: first email, the five follow-ups, and soft-no check-ins (all count toward the daily caps)."""
+    import reply_core
+    return [r[c] for c in ("first_sent",) + FU_COLS if r.get(c)] + reply_core.checkin_stamps(r)
+
+
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
               "author", "subject", "body", "post_url", "message_id", "sender",
-              "followup3_sent", "followup4_sent", "followup5_sent", "reply_class", "reply_at", "next_action"]
+              "followup3_sent", "followup4_sent", "followup5_sent", "reply_class", "reply_at", "next_action", "checkin_log"]
 
 # ---- Generic follow-ups (same for everyone). Edit freely. -------------------
 FOLLOWUP_1 = """Hi {first_name},
 
-Just a quick follow-up on my application for the {role} role. I've attached my resume to the previous email and would love to know if there's anything else you need from my side.
+Just a quick follow-up on my application for the {role} role{at_company}. I've attached my resume to the previous email and would love to know if there's anything else you need from my side.
 
 Thanks,
 {my_name}
@@ -68,7 +80,7 @@ Thanks,
 
 FOLLOWUP_2 = """Hi {first_name},
 
-Following up once more on my application for the {role} role. I remain very interested and happy to share work samples or find a time to speak. If the position has been filled, no worries at all, and I'd appreciate being kept in mind for future openings.
+Following up once more on my application for the {role} role{at_company}. I remain very interested and happy to share work samples or find a time to speak. If the position has been filled, no worries at all, and I'd appreciate being kept in mind for future openings.
 
 Best regards,
 {my_name}
@@ -77,7 +89,7 @@ Best regards,
 
 FOLLOWUP_3 = """Hi {first_name},
 
-A week on, I wanted to check whether the {role} role is still open. I'd be glad to share anything that helps, such as work samples, references or a short call, whenever suits you.
+A week on, I wanted to check whether the {role} role{at_company} is still open. I'd be glad to share anything that helps, such as work samples, references or a short call, whenever suits you.
 
 Thanks,
 {my_name}
@@ -86,7 +98,7 @@ Thanks,
 
 FOLLOWUP_4 = """Hi {first_name},
 
-Two weeks since my application for the {role} role, so a gentle nudge in case it got buried. If the team is still hiring I'd love a conversation, and if priorities have changed, a quick note either way would help.
+Two weeks since my application for the {role} role{at_company}, so a gentle nudge in case it got buried. If the team is still hiring I'd love a conversation, and if priorities have changed, a quick note either way would help.
 
 Best regards,
 {my_name}
@@ -95,7 +107,7 @@ Best regards,
 
 FOLLOWUP_5 = """Hi {first_name},
 
-A last note on the {role} role. If it's still open or similar roles come up in the coming months, I'd be happy to talk. I won't write again after this. Thank you for your time.
+A last note on the {role} role{at_company}. If it's still open or similar roles come up in the coming months, I'd be happy to talk. I won't write again after this. Thank you for your time.
 
 Best regards,
 {my_name}
@@ -180,6 +192,13 @@ def _tone_text(post_text):
     return t
 
 
+def _country_tone(country):
+    """Greeting / sign-off / spelling / length conventions of the recipient's country (country_profiles.py); empty if unavailable."""
+    import reply_core
+    b = reply_core.tone_block(country)
+    return ("\n\n" + b) if b else ""
+
+
 SPEC_RE = re.compile(r"\(open application\)", re.I)
 SPEC_NOTE = ("IMPORTANT: NO ROLE IS ADVERTISED at this company. This is a speculative approach to a company that has just raised money or "
              "launched something (the news is in the post below). Set role_title to exactly 'Product Manager'. The opening must say, in one clause, "
@@ -187,7 +206,7 @@ SPEC_NOTE = ("IMPORTANT: NO ROLE IS ADVERTISED at this company. This is a specul
              "role is open. The closing asks for a short call or to be kept in mind.\n\n")
 
 
-def ai_write(first, post_text, prof):
+def ai_write(first, post_text, prof, country=""):
     """Returns the model's JSON as a dict."""
     from openai import OpenAI
     if SPEC_RE.search(post_text[:200]):
@@ -198,7 +217,7 @@ def ai_write(first, post_text, prof):
         messages=[{"role": "system", "content": SYSTEM_PROMPT},
                   {"role": "user", "content": USER_PROMPT.format(
                       first_name=first, post_text=post_text[:3000], facts=CANDIDATE_FACTS.strip(),
-                      tone=_tone_text(post_text), **prof)}])
+                      tone=_tone_text(post_text) + _country_tone(country), **prof)}])
     u = getattr(r, "usage", None)
     if u:
         OPENAI["usd"] += (u.prompt_tokens * float(os.getenv("OPENAI_IN_PER_M", "0.15"))
@@ -206,7 +225,7 @@ def ai_write(first, post_text, prof):
     return json.loads(r.choices[0].message.content)
 
 
-def render(first, d, prof, spec=False):
+def render(first, d, prof, spec=False, country=""):
     """Assemble the email from GPT's parts so the layout is always the same."""
     bullets = [b.strip().lstrip("-•* ") for b in d.get("bullets", []) if str(b).strip()]
     bullets = [b for b in bullets if numbers_ok(b)][:4]
@@ -214,13 +233,14 @@ def render(first, d, prof, spec=False):
         raise ValueError("model output unusable (too few valid bullets)")
     role = (d.get("role_title") or prof["role"]).strip()
     head = f"Why I could add value as a {role}:" if spec else f"Why I'm a strong fit for the {role} role:"
-    body = (f"Hi {first},\n\n{d['opening'].strip()}\n\n"
+    import reply_core
+    body = (f"{reply_core.greeting_for(country, first)}\n\n{d['opening'].strip()}\n\n"
             f"{head}\n"
             + "\n".join(f"\u2022 {b}" for b in bullets)
             + f"\n\n{(d.get('closing') or 'My resume is attached. Happy to talk whenever suits you.').strip()}"
             f"\n\nIf this isn't the right fit, just reply and I won't follow up."
-            f"\n\nThanks,\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}")
-    return (f"{role} | {prof['my_name']}" if spec else f"Application: {role} | {prof['my_name']}"), body
+            f"\n\n{reply_core.closing_for(country)}\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}")
+    return (f"{role} | {prof['my_name']}" if spec else f"Application: {role} | {prof['my_name']}"), reply_core.spell(body, country)
 
 
 def profile():
@@ -285,14 +305,14 @@ def _role_from_text(text, default):
     return re.sub(r"\s*\(open application\)", "", re.sub(r"\s+", " ", head.split(" at ")[0].split(" | ")[0].split(" - ")[0])).strip(" :-|") or default
 
 
-def write_first(author, template, prof, post_text, to="", company=""):
+def write_first(author, template, prof, post_text, to="", company="", country=""):
     """(subject, body). GPT only writes the text; relevance is decided in code.
     If OpenAI is unavailable or out of credit, a fixed template is filled with the first name, role and company."""
     first = greeting_name(author, to)
     if os.getenv("OPENAI_API_KEY") and not OPENAI_DEAD["v"]:
         try:
-            d = ai_write(first, post_text, prof)
-            return render(first, d, prof, spec=bool(SPEC_RE.search(post_text[:200])))
+            d = ai_write(first, post_text, prof, country)
+            return render(first, d, prof, spec=bool(SPEC_RE.search(post_text[:200])), country=country)
         except Exception as e:
             print(f"[warn] OpenAI failed, using template: {e}")
             if re.search(r"quota|billing|insufficient|credit|429|rate.?limit|exceeded", str(e), re.I):
@@ -313,6 +333,9 @@ def write_first(author, template, prof, post_text, to="", company=""):
 def status_text(r):
     """Human-readable status for the main tracker sheet, from a sent_log row."""
     s, d = r.get("status", ""), (r.get("first_sent") or "")[:10]
+    if s == "opted_out": return "Opted out (never contact again)"
+    if s == "suppressed": return "Suppressed (opted out)"
+    if s == "no_roles_now": return "No roles now; check-in " + ((r.get("next_action") or "").split(":")[-1] if (r.get("next_action") or "").startswith("checkin") else "done")
     if s == "not_interested": return "Not interested (stopped)"
     if s == "replied": return "Replied"
     if s == "queued": return "Queued to send (spread over 24h)"
@@ -385,10 +408,26 @@ def check_bounces(rows, user=None, pw=None):
         print(f"[warn] bounce check failed: {e}")
 
 
+def checkin_message(r, n, user, pw, country, prof, style=""):
+    """(subject, body) of soft-no check-in n for this thread, written from the whole thread (original email, our follow-ups, their reply)."""
+    import reply_core
+    first = greeting_name(r["author"], r["to"])
+    first = "" if first.lower() in ("there", "team", "hiring team", "") else first
+    since = reply_core._ts(r["first_sent"]) or (datetime.now(timezone.utc) - timedelta(days=70))
+    thread = reply_core.fetch_thread(user, pw, r["to"], since) if os.getenv("OPENAI_API_KEY") else []
+    their = next((x["text"] for x in reversed(thread) if x["who"] == "them"), "")
+    sign = f"{reply_core.closing_for(country)}\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}"
+    body, _ = reply_core.write_reply("checkin", their, first, sign, CANDIDATE_FACTS, style, kind="checkin", step=n,
+                                     what=reply_core.role_from_subject(r["subject"], prof["role"]), thread=thread, orig=(r["subject"], r["body"]), country=country)
+    return "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I), body
+
+
 def send_due(spreadsheet):
     """Hourly sender: sends follow-ups that are due, then queued first emails, within hourly / daily limits."""
     log = spreadsheet.worksheet(LOG_TAB)
     rows = load_log_rows(log)
+    import suppression
+    sup = suppression.load(spreadsheet)                      # permanent do-not-contact list (opt-outs)
     queued = [r for r in rows if r["status"] == "queued"]
     ist_hour = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).hour
     lo, hi = (int(x) for x in SEND_WINDOW_IST.split("-"))
@@ -399,10 +438,14 @@ def send_due(spreadsheet):
     pw_for = {a["user"].lower(): a["pw"] for a in accts}
     try:                                                             # after the day-3 follow-up: read the reply (if any) before the next follow-up goes
         import reply_core
-        n_tri = reply_core.triage_rows(rows, lambda r: r["to"], lambda r: bool(next_followup(r)), lambda r: (own(r), pw_for.get(own(r), accts[0]["pw"])))
+        n_tri = reply_core.triage_rows(rows, lambda r: r["to"], lambda r: bool(next_followup(r) or next_checkin(r)), lambda r: (own(r), pw_for.get(own(r), accts[0]["pw"])))
+        flagged = [r for r in rows if r.get("_suppress")]
+        if flagged:
+            suppression.add(spreadsheet, [(r["to"], "opt-out reply") for r in flagged], "follow-up triage")
+            sup |= {r["to"].lower() for r in flagged}
         if n_tri:
             print(f"Reply triage: {n_tri} threads read before their next follow-up "
-                  f"(stopped {sum(1 for r in rows if r.get('_triaged') and r['status'] == 'not_interested')}, "
+                  f"(opted out {len(flagged)}, soft no {sum(1 for r in rows if r.get('_triaged') and r['status'] == 'no_roles_now')}, "
                   f"handed to the reply engine {sum(1 for r in rows if r.get('_triaged') and r['next_action'] == 'engine')}, "
                   f"postponed {sum(1 for r in rows if r.get('_triaged') and (r['next_action'] or '').startswith('postpone'))})")
     except Exception as e:
@@ -411,7 +454,7 @@ def send_due(spreadsheet):
         mine = [r for r in rows if own(r) == a["user"].lower()]
         check_replies([r for r in mine if not r.get("_triaged")], ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
     now_utc = datetime.now(timezone.utc)
-    stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
+    stamps = [(parse_ts(t), r["to"]) for r in rows for t in all_stamps(r)]
     kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
     last24 = [(t, a) for t, a in stamps if t and now_utc - t < timedelta(hours=24)]
     ist_now = now_utc + timedelta(hours=5, minutes=30)
@@ -424,8 +467,8 @@ def send_due(spreadsheet):
     cap = min(DAILY_MAX_TOTAL, RAMP_START + RAMP_STEP * ramp_days)          # warm-up ramp, per sending account per IST day
     sent_by = {a["user"].lower(): 0 for a in accts}
     for r in rows:
-        for c in ("first_sent",) + FU_COLS:
-            t = parse_ts(r[c])
+        for ts in all_stamps(r):
+            t = parse_ts(ts)
             if t and t >= day_start:
                 sent_by[own(r)] = sent_by.get(own(r), 0) + 1
     hour_by = {u: 0 for u in sent_by}
@@ -470,7 +513,16 @@ def send_due(spreadsheet):
     for r in rows:                                       # follow-ups first (they are time-sensitive), always from the account that sent the first email
         nf = next_followup(r)
         if nf: fups.setdefault(own(r), []).append((nf[0], r))
+        else:
+            ci = next_checkin(r)                          # soft 'no roles now' threads only: day 14 / 30 / 60 from first_sent
+            if ci: fups.setdefault(own(r), []).append((f"c{ci}", r))
     todo = {u: list(fups.get(u, [])) for u in order if u in sent_by}
+    import reply_core
+    meta, style = {}, ""
+    if any(t for t in todo.values()):                                  # recipient country + company for the follow-up wording (a plain sheet read, no model)
+        meta = reply_core.thread_meta(spreadsheet)
+    if any(k[0] == "c" for t in todo.values() for k, _ in t):          # a check-in is due: it also needs the learned style guide
+        style = reply_core.load_style(spreadsheet)[0]
     spill = []
     for r in queued:                                     # each new email goes to its pre-assigned account
         u = assigned(r)
@@ -500,15 +552,22 @@ def send_due(spreadsheet):
                     if left(u) <= 0: break
                     if blocked_company(r["to"], r["author"], r["subject"]):
                         r["status"] = "skipped (own employer)"; continue
+                    if r["to"].lower() in sup:
+                        r["status"] = "suppressed"; continue          # never contact an opted-out address again
                     dom = r["to"].split("@")[-1].lower()
                     if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue
                 if kind == "first":
                     msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
+                elif kind[0] == "c":                                  # soft-no check-in: written from the whole thread, in the recipient's country style
+                    subj, body = checkin_message(r, int(kind[1]), u, pw_of[u], meta.get(r.get("post_url", ""), ("", ""))[0], prof, style)
+                    msg = compose(r["to"], subj, body, reply_to_id=r["message_id"] or None, sender=u)
                 else:
                     first = greeting_name(r["author"], r["to"])
+                    country, company = meta.get(r.get("post_url", ""), ("", ""))
                     text = globals()["FOLLOWUP_" + kind[1]]
+                    body = text.format(first_name=first, at_company=(f" at {company.strip()}" if company and company.strip() else ""), **prof)
                     msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
-                                  text.format(first_name=first, **prof), reply_to_id=r["message_id"] or None, sender=u)
+                                  reply_core.follow_style(body, country, first), reply_to_id=r["message_id"] or None, sender=u)
                 try:
                     sv.send_message(msg)
                 except (smtplib.SMTPAuthenticationError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, OSError) as e:
@@ -522,6 +581,8 @@ def send_due(spreadsheet):
                     if kind == "first":
                         r["sender"] = u
                         r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
+                    elif kind[0] == "c":
+                        reply_core.after_checkin(r, int(kind[1]))
                     else:
                         n = int(kind[1])
                         r["status"], r[FU_COLS[n - 1]] = f"followup{n} sent", now()
@@ -591,6 +652,8 @@ def send_applications(spreadsheet, new_rows, header):
     except Exception:
         log = spreadsheet.add_worksheet(LOG_TAB, 2000, len(LOG_HEADER))
     rows = load_log_rows(log)
+    import suppression
+    sup = suppression.load(spreadsheet)                      # permanent do-not-contact list
     template = open(os.getenv("TEMPLATE", "email_template.txt")).read()
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
     P = "DRY_RUN " if DRY_RUN else ""
@@ -661,13 +724,14 @@ def send_applications(spreadsheet, new_rows, header):
                 continue                      # digest posts / PM not in the headline: never emailed
             if blocked_company(nr[ix["author"]], nr[ix["text"]][:600], *emails):
                 continue                      # your own employers: never emailed
-            cands = [e for e in emails if not SKIP.search(e)]
+            cands = [e for e in emails if not SKIP.search(e) and e.lower() not in sup]
             if not cands or stats["first"] >= MAX_PER_RUN: continue
             to = cands[0]                     # one email per post, to the first address only
             if to.lower() in known: continue
             known.add(to.lower())
             w = ("SKIP", "pharma role") if PHARMA.search(nr[ix["text"]]) else \
-                write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to, nr[ix["company"]] if "company" in ix else "")
+                write_first(nr[ix["author"]], template, prof, nr[ix["text"]], to, nr[ix["company"]] if "company" in ix else "",
+                                                       nr[ix["country"]] if "country" in ix and len(nr) > ix["country"] else "")
             rec = dict.fromkeys(LOG_HEADER, ""); rec.update(to=to, author=nr[ix["author"]], post_url=nr[ix["post_url"]])
             if w[0] == "SKIP":
                 rec.update(status="skipped (not a fit)", body=w[1]); STATS["skipped"] += 1

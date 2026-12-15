@@ -746,6 +746,12 @@ def save(spreadsheet, leads):
     if len(ws.row_values(1)) < len(HEADER):
         ws.update(range_name="A1", values=[HEADER])
     rows = ws.get_all_values()[1:]
+    try:
+        import suppression
+        gone = suppression.load(spreadsheet)                       # opted-out addresses are never queued again
+        leads = [l for l in leads if not (l.get("email") and l["email"].lower() in gone)]
+    except Exception:
+        pass
     have = {(r[0] or "").lower() for r in rows if r}
     urls = {r[7] for r in rows if len(r) > 7}
     noemail = {r[7]: n for n, r in enumerate(rows, start=2) if len(r) > 7 and not r[0]}
