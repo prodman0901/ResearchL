@@ -269,13 +269,13 @@ INDIA_OR_REMOTE = re.compile(
     r"nagpur|coimbatore|lucknow|bhubaneswar|vadodara|surat|visakhapatnam|mysuru|mysore|remote|work from home|\bwfh\b|anywhere", re.I)
 
 
-MIN_SIZE = int(os.getenv("RESUME_MIN_SIZE", "300"))      # estimated employees (scoring.py); unknown size = no resume yet
+MIN_SIZE = int(os.getenv("RESUME_MIN_SIZE", "0"))        # 0 = every role gets a resume; the fit score / company size only set the ORDER (see run_sheet)
 
 
 def wanted(role_type, text, source, size=None):
     """Product role AND (India or remote). Job rows carry 'title | company | location' on line 1; for LinkedIn posts the
     place is somewhere in the opening of the post."""
-    if role_type not in PM_TYPES or not (size and size >= MIN_SIZE):
+    if role_type not in PM_TYPES or (MIN_SIZE and not (size and size >= MIN_SIZE)):
         return False
     first = text.split("\n")[0]
     zone = first if (source != "LinkedIn post" and first.count("|") >= 2) else text[:700]
@@ -312,7 +312,7 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
         if not wanted(r[col["role_type"]], r[col["text"]], r[col["source"]] if "source" in col else "", int(sz) if sz.isdigit() else None):
             continue
         todo.append((i, r))
-    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote at 300+ employee companies without a resume link")
+    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote without a resume link")
     if count_only:
         pm = [r for r in rows[1:] if (r + [""] * len(head))[col["role_type"]] in PM_TYPES]
         pm_loc = [r for r in pm if wanted("PM", (r + [""] * len(head))[col["text"]], (r + [""] * len(head))[col["source"]], 10**9)]
@@ -328,6 +328,12 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
     if not os.path.exists(base_file):
         open(base_file, "wb").write(open(BASE, "rb").read())
     base_link = link_for(repo, "base", fname)
+    def priority(item):                              # highest fit score first, then the biggest company; unscored rows go after
+        r = item[1]
+        fit = r[col["fit_score"]].strip() if "fit_score" in col else ""
+        size = r[col["company_size"]].strip() if "company_size" in col else ""
+        return (-(float(fit) if fit.replace(".", "").isdigit() else 0), -(int(size) if size.isdigit() else 0))
+    todo.sort(key=priority)
     todo = todo[:limit] if limit else todo
     batch_n = max(workers * 6, 96)                 # rows handed out per round; every row in a round runs at the same time across the workers
     with cf.ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:      # PyMuPDF is not thread-safe, so processes, started once

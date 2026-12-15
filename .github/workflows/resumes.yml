@@ -24,7 +24,7 @@ jobs:
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-      - name: "company size for every company (decides which roles get a resume, 300+ people)"
+      - name: "company size for every company (sets the order resumes are made in)"
         run: python scoring.py --sheet --sizes-only
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
