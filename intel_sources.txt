@@ -10,7 +10,7 @@
 funding | TechCrunch Funding | https://techcrunch.com/tag/funding/feed/
 funding | TechCrunch Startups | https://techcrunch.com/category/startups/feed/
 funding | Crunchbase News | https://news.crunchbase.com/feed/
-funding | Dealroom | https://dealroom.co/news/feed
+funding | Dealroom | https://dealroom.co/news/feed https://dealroom.co/blog/feed https://dealroom.co/news/rss https://dealroom.co/feed
 funding | Inc42 | https://inc42.com/buzz/feed/
 funding | Entrackr | https://entrackr.com/rss
 funding | YourStory | https://yourstory.com/feed
@@ -19,11 +19,10 @@ career | Venture Capital Jobs | https://venturecapitaljobs.substack.com/feed
 career | VC Hiring | https://vchiring.substack.com/feed
 career | Ali Rohde Jobs | https://alirohde.substack.com/feed
 career | Next Play | https://nextplay.substack.com/feed
-career | Lenny's Newsletter Jobs | https://www.lennysnewsletter.com/feed
 
 freelance | Lenny's Newsletter | https://www.lennysnewsletter.com/feed
 freelance | The Pragmatic Engineer | https://newsletter.pragmaticengineer.com/feed
 freelance | The Generalist | https://www.generalist.com/feed
 freelance | Not Boring | https://www.notboring.co/feed
-freelance | First Round Review | https://review.firstround.com/feed.xml
+freelance | First Round Review | https://review.firstround.com/feed https://review.firstround.com/rss https://review.firstround.com/atom.xml https://review.firstround.com/feed.xml
 freelance | The Split | https://thesplit.substack.com/feed

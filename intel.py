@@ -21,7 +21,8 @@ import xml.etree.ElementTree as ET
 import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-UA = {"User-Agent": "Mozilla/5.0 (compatible; lead-research-script)", "Accept": "application/rss+xml, application/xml, text/xml, */*"}
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
 TAB, SEEN_TAB = "intel", "intel_seen"
 HEADER = ["found", "kind", "source", "company", "event", "round", "amount_usd_m", "country", "sector", "website", "domain",
           "job_email", "dev_email", "signal", "title", "location", "item_url"]
@@ -32,6 +33,7 @@ JOB_ROWS_MAX = int(os.getenv("INTEL_JOB_ROWS_MAX", "15"))     # 'open applicatio
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 USAGE = {"in": 0, "out": 0}
 INDIA_SOURCES = {"Inc42", "Entrackr", "YourStory"}
+SAFE_LOCAL = re.compile(r"(founders?|ceo|hello|hi|contact|info|team|business|office|enquiries|inquiries|partnerships|careers|jobs|hr|talent|people)$")
 NS = {"c": "http://purl.org/rss/1.0/modules/content/", "a": "http://www.w3.org/2005/Atom"}
 
 
@@ -53,13 +55,18 @@ def _text(h, links=False):
 
 
 def read_feed(kind, name, url, since):
-    try:
-        r = requests.get(url, headers=UA, timeout=25)
-        if r.status_code != 200:
-            return None, f"HTTP {r.status_code}"
-        root = ET.fromstring(r.content)
-    except Exception as e:
-        return None, type(e).__name__
+    err = ""
+    for u in url.split():                              # several addresses may be listed; the first that answers is used
+        try:
+            r = requests.get(u, headers=UA, timeout=25)
+            if r.status_code != 200:
+                err = f"HTTP {r.status_code}"; continue
+            root = ET.fromstring(r.content)
+            break
+        except Exception as e:
+            err = type(e).__name__
+    else:
+        return None, err
     items = []
     for it in list(root.iter("item")) + list(root.iter("{http://www.w3.org/2005/Atom}entry")):
         title = it.findtext("title") or it.findtext("a:title", namespaces=NS) or ""
@@ -93,7 +100,7 @@ PROMPTS = {
     "funding": """You read startup news items and list the companies each one reports on.
 Return JSON {"items":[{"idx":<item number>,"company":"","event":"funding|acquisition|launch|expansion|other","round":"","amount_usd_m":null,
 "country":"","sector":"","website":"","signal":""}]}.
-Rules: only the company that raised money, launched a product or expanded (not the investors, not the acquirer). A digest item that
+Rules: 'country' only when the text names the country or one of its cities, otherwise empty (never guess from the company name). Only the company that raised money, launched a product or expanded (not the investors, not the acquirer). A digest item that
 names several companies gets one entry per company. Skip opinion pieces, market reports, events, layoffs, regulation news and very large
 public companies. 'country' is the company's home country if the text says or implies it, else empty. 'website' only if stated.
 'signal' is one factual sentence (max 30 words) from the item. Never invent anything; leave a field empty when it is not stated.
@@ -178,12 +185,10 @@ def resolve(entries):
 
 
 def _country(e):
+    """The country the text states; the Indian news sites default to India (they cover Indian startups); otherwise unknown."""
     if e["country"]:
         return e["country"]
-    if e["source"] in INDIA_SOURCES:
-        return "India"
-    d = e.get("domain", "")
-    return "India" if d.endswith((".in", ".co.in")) else ""
+    return "India" if e["source"] in INDIA_SOURCES else ""
 
 
 # ---------- 4) the sheet ----------
@@ -210,11 +215,17 @@ def collect(sp, ask=None, dry=False):
         return []
     entries = extract(items, ask)
     resolve(entries)
+    try:
+        sync_contacts(sp, entries)
+    except Exception as e:
+        print(f"[warn] contacts sync: {e}", file=sys.stderr)
     ws = _tab(sp, TAB, HEADER)
-    have = {(r[3].lower(), (r[5] or r[16]).lower()) for r in ws.get_all_values()[1:] if len(r) > 16}
+    cut = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+    have = {(r[3].lower(), r[1]) for r in ws.get_all_values()[1:] if len(r) > 16 and r[1] != "career" and r[0] >= cut}   # a company once per kind per 30 days
+    have |= {(r[3].lower(), r[16].lower()) for r in ws.get_all_values()[1:] if len(r) > 16 and r[1] == "career"}
     rows, added = [], []
     for e in entries:
-        key = (e["company"].lower(), (e["round"] or e["job_url"] or e["item_url"]).lower())
+        key = (e["company"].lower(), e["kind"]) if e["kind"] != "career" else (e["company"].lower(), (e["job_url"] or e["item_url"]).lower())
         if key in have:
             continue
         have.add(key)
@@ -275,7 +286,8 @@ def job_rows(sp, seen, now):
     import roles, tracker
     from roles import ROLE_RE, blocked_company, excluded, role_type
     rows, spec = [], 0
-    for d in _recent(sp):
+    recent = sorted(_recent(sp), key=lambda d: -(float(d["amount_usd_m"]) if str(d["amount_usd_m"]).replace(".", "").isdigit() else 0))   # biggest rounds first; nothing is filtered out
+    for d in recent:
         co = d["company"]
         if not co or blocked_company(co, d["domain"], d["signal"]):
             continue
@@ -296,13 +308,75 @@ def job_rows(sp, seen, now):
             fund = f" It raised ${d['amount_usd_m']}M{(' (' + d['round'] + ')') if d['round'] else ''}." if d["amount_usd_m"] else ""
             text = (f"Product Manager (open application) | {co} | India\nNo role advertised\n{d['signal']}{fund}\n"
                     f"Source: {d['source']} {d['found']}\nApply: {d['website'] or d['domain'] or d['item_url']}")
-            email = d["job_email"]
+            email = d["job_email"] or (d["dev_email"] if SAFE_LOCAL.match(d["dev_email"].split("@")[0].lower()) else "")   # hiring address, else a founder/general business address
             spec += bool(email)
             rows.append([now, f"Funding: {d['source']}", d["found"], "", "", "Email" if email else "Apply link", email, "", d["item_url"],
                          "yes" if email else "no", text, "", "", "", url, 55, "PM", "funded company, no role advertised",
                          "Queued: email" if email else "To do: no contact found", co, f"Funding: {d['source']}"])
     print(f"INTEL job rows: {len(rows)} ({spec} open-application emails)")
     return rows
+
+
+def company_names(sp):
+    """Every company intel has found (funding, newsletters, jobs lists): added to the daily company / job-board search in sources.py."""
+    try:
+        vals = sp.worksheet(TAB).get_all_values()[1:]
+    except Exception:
+        return []
+    return list(dict.fromkeys(r[3].strip() for r in vals if len(r) > 3 and r[3].strip()))
+
+
+def sync_contacts(sp, entries):
+    """Put the addresses intel found into the company_contacts tab, which the job search reads when it finds a role at that company."""
+    got = [(e["company"], e.get("domain", ""), e.get("job_email", "") or "") for e in entries if e.get("domain")]
+    if not got:
+        return
+    try:
+        tab = sp.worksheet("company_contacts")
+    except Exception:
+        tab = sp.add_worksheet("company_contacts", 3000, 4); tab.update(range_name="A1", values=[["company", "domain", "emails", "checked"]])
+    rows = tab.get_all_values()
+    have = {r[0].lower(): n for n, r in enumerate(rows, start=1) if n > 1 and r and r[0]}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    new, ups = [], []
+    for co, dom, em in got:
+        n = have.get(co.lower())
+        if n is None:
+            new.append([co, dom, em, today]); have[co.lower()] = -1
+        elif em and not (rows[n - 1][2:3] or [""])[0].strip():          # known company that had no address yet
+            ups.append({"range": f"B{n}:D{n}", "values": [[dom, em, today]]})
+    if new:
+        tab.append_rows(new, value_input_option="RAW")
+    if ups:
+        tab.batch_update(ups, value_input_option="RAW")
+    print(f"INTEL contacts: {len(new)} companies added to company_contacts, {len(ups)} updated")
+
+
+def careers_jobs(sp):
+    """Careers pages of the companies intel found (a different slice each day): roles matching the usual filters come back as job listings."""
+    import sources as S
+    try:
+        vals = sp.worksheet(TAB).get_all_values()[1:]
+    except Exception:
+        return []
+    doms = list(dict.fromkeys(r[10] for r in vals if len(r) > 10 and r[10]))
+    cap = int(os.getenv("INTEL_CAREERS_MAX", "120"))
+    start = (datetime.now(timezone.utc).toordinal() * cap) % max(len(doms), 1)
+    pick = (doms[start:] + doms[:start])[:cap]
+    def one(d):
+        out = []
+        for p in ("careers", "jobs"):
+            try:
+                got = S.careers_page(f"https://{d}/{p}")
+                if got:
+                    out += got; break
+            except Exception:
+                pass
+        return out
+    with ThreadPoolExecutor(8) as ex:
+        res = [j for r in ex.map(one, pick) for j in r]
+    print(f"INTEL careers pages: {len(pick)} companies checked, {len(res)} role links found")
+    return res
 
 
 def _open():

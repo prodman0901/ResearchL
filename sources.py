@@ -6,7 +6,7 @@ Every source yields normalized job dicts:
 tracker.py filters them with roles.py and writes them to the same sheet. No GPT here."""
 import json, os, re, sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 from apify_client import ApifyClient
@@ -573,7 +573,11 @@ def company_contacts(spreadsheet, companies):
     except Exception:
         tab = spreadsheet.add_worksheet("company_contacts", 3000, 4)
         tab.update(range_name="A1", values=[["company", "domain", "emails", "checked"]])
-    known = {r[0].lower(): [e for e in (r[2] if len(r) > 2 else "").split(",") if e] for r in tab.get_all_values()[1:] if r and r[0]}
+    allrows = tab.get_all_values()
+    known = {r[0].lower(): [e for e in (r[2] if len(r) > 2 else "").split(",") if e] for r in allrows[1:] if r and r[0]}
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")      # no address found a month ago: look again
+    stale = [(n, r[0], r[1] if len(r) > 1 else "") for n, r in enumerate(allrows, start=1)
+             if n > 1 and r and r[0] and not (len(r) > 2 and r[2].strip()) and len(r) > 3 and r[3] and r[3] < cutoff][:int(os.getenv("CONTACT_REFRESH_MAX", "40"))]
     todo, seen = [], set()
     for name, site in companies:
         k = (name or "").strip().lower()
@@ -596,6 +600,16 @@ def company_contacts(spreadsheet, companies):
         for n, d, e in res:
             known[n.lower()] = e
         print(f"Company contacts: looked up {len(todo)} companies, {sum(1 for _, _, e in res if e)} published a hiring address")
+    if stale:
+        with ThreadPoolExecutor(8) as ex:
+            again = list(ex.map(look, [(n, d) for _, n, d in stale]))
+        ups = []
+        for (row, _, _), (n, d, e) in zip(stale, again):
+            ups.append({"range": f"B{row}:D{row}", "values": [[d or "", ", ".join(e), datetime.now(timezone.utc).strftime("%Y-%m-%d")]]})
+            if e:
+                known[n.lower()] = e
+        tab.batch_update(ups, value_input_option="RAW")
+        print(f"Company contacts: re-checked {len(stale)} companies with no address, {sum(1 for _, _, e in again if e)} now have one")
     try:                                              # contacts you imported from Apollo come first
         import contacts
         for k, e in contacts.book_emails(spreadsheet).items():
@@ -737,6 +751,12 @@ def collect_jobs(spreadsheet=None):
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
         jobs += company_jobs()
         names = lines("seed_companies.txt") + [j["company"] for j in jobs if j["company"]]
+        try:                                              # companies found through funding news and newsletters are searched too
+            import intel
+            names += intel.company_names(spreadsheet)
+            jobs += intel.careers_jobs(spreadsheet)
+        except Exception as e:
+            print(f"[warn] intel companies: {e}", file=sys.stderr)
         jobs += discovered_board_jobs(spreadsheet, names)
     if os.getenv("ENABLE_X", "false").lower() == "true":
         for q in lines("x_queries.txt"):
