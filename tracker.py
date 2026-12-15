@@ -10,7 +10,7 @@ from google.oauth2.service_account import Credentials
 ACTOR = "harvestapi/linkedin-post-search"
 HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
-          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source"]
+          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source", "resume_link"]
 POST_URL_COL = HEADER.index("post_url")
 STATUS_COL = HEADER.index("status")
 
@@ -149,6 +149,8 @@ def open_sheet():
         info, scopes=["https://www.googleapis.com/auth/spreadsheets"])
     ws = gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
     first = ws.row_values(1)
+    if ws.col_count < len(HEADER):
+        ws.add_cols(len(HEADER) - ws.col_count)           # a new column was added to HEADER
     if first != HEADER:                      # make sure row 1 is always the header
         if first and first == HEADER[:len(first)]:
             ws.update(range_name="A1", values=[HEADER])   # older header: just add the new columns
