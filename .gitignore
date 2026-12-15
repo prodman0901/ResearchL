@@ -3,3 +3,4 @@ __pycache__/
 .env
 *.json
 resumes_out/
+.claude/worktrees/
