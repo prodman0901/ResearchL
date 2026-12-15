@@ -442,16 +442,16 @@ class NoReplyUnchanged(unittest.TestCase):
             t = getattr(mailer, f"FOLLOWUP_{i}")
             self.assertEqual(t.format(first_name="Priya", at_company="", **prof), g.format(first_name="Priya", **prof), i)       # no company -> exactly the old text
             self.assertIn(" at Acme", t.format(first_name="Priya", at_company=" at Acme", **prof), i)                              # company known -> named once
-        self.assertEqual(dev_send.FU, GOLDEN_DEV_FU)
+        self.assertEqual(dev_send.FU[:5], GOLDEN_DEV_FU)                                  # the first five dev follow-ups are untouched (6 and 7 are new)
         self.assertEqual((mailer.FOLLOWUP1_DAYS, mailer.FOLLOWUP2_DAYS, mailer.FOLLOWUP3_DAYS, mailer.FOLLOWUP4_DAYS, mailer.FOLLOWUP5_DAYS), (1, 3, 7, 14, 30))
 
     def test_schedule_identical_for_every_status_and_age(self):
         import mailer
         today = datetime.now(timezone.utc).date()
-        for st in ("sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "replied", "queued", "bounced"):
+        for st in ("sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "replied", "queued", "bounced", "followup7 sent"):
             for age in range(0, 70):
                 r = {"status": st, "first_sent": (datetime.now(timezone.utc) - timedelta(days=age)).strftime("%Y-%m-%d %H:%M"), "next_action": "", "reply_class": ""}
-                self.assertEqual(mailer.next_followup(r), original_next_followup(r, today), (st, age))
+                self.assertEqual(mailer.next_followup(r), original_next_followup(r, today), (st, age))      # days 1/3/7/14/30: exactly as before
                 self.assertIsNone(mailer.next_checkin(r), (st, age))                      # a thread that never replied never enters the check-in lane
 
     def test_triage_without_a_reply_changes_nothing(self):
@@ -531,7 +531,7 @@ class SendDueEndToEnd(unittest.TestCase):
         prof = m.profile()
         exp = lambda i: GOLDEN_FU[i - 1].format(first_name="Priya", **prof).strip() + "\n"
         self.assertEqual(mails["a@one.com"].get_content(), exp(3))             # day 7 follow-up, exact template text
-        self.assertEqual(mails["b@two.com"].get_content(), exp(5))             # day 30 is still the last one
+        self.assertEqual(mails["b@two.com"].get_content(), exp(5))             # day 30: still the day-30 text; #5 is no longer the end of the route
         self.assertEqual(mails["d@four.com"].get_content(), exp(1))
         self.assertEqual((by["a@one.com"]["status"], by["b@two.com"]["status"], by["d@four.com"]["status"]), ("followup3 sent", "followup5 sent", "followup1 sent"))
         self.assertNotIn("c@three.com", mails)                                 # day 2: follow-up 2 is not due until day 3
@@ -631,6 +631,150 @@ class ZeroModelCalls(unittest.TestCase):
         self.assertEqual((p["action"], len(n)), ("stop_forever", 0))
 
 
+def to_list(d):
+    import mailer
+    return [d.get(h, "") for h in mailer.LOG_HEADER]
+
+
+class SevenStepRoute(unittest.TestCase):
+    """No-reply threads: days 1/3/7/14/30 as before, then 60 and 90, then done."""
+    STAMP = "%Y-%m-%d %H:%M"
+    DAYS = [(1, 1), (3, 2), (7, 3), (14, 4), (30, 5), (60, 6), (90, 7)]
+
+    def simulate(self, up_to=100):
+        import mailer
+        base = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+        r = {"status": "sent", "first_sent": base.strftime(self.STAMP), "next_action": ""}
+        r.update({c: "" for c in mailer.FU_COLS})
+        events = []
+        for age in range(0, up_to + 1):
+            today = base + timedelta(days=age)
+            nf = mailer.next_followup(r, today)
+            if nf:
+                events.append((age, nf[1])); r["status"] = f"followup{nf[1]} sent"; r[mailer.FU_COLS[nf[1] - 1]] = today.strftime(self.STAMP)
+        return events, r
+
+    def test_1_schedule_table_ages_0_to_100(self):
+        import mailer
+        events, final = self.simulate(100)
+        self.assertEqual(events, self.DAYS)                                    # exactly one follow-up becomes due on each of these ages, nothing in between
+        self.assertEqual(final["status"], "followup7 sent")
+        self.assertEqual(mailer.status_text(final), "Follow-up 7 sent (done)")
+        self.assertEqual(self.simulate(400)[0], self.DAYS)                     # and nothing after day 90, ever
+        base = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+        for age in range(0, 101):                                              # the full table: which follow-up a thread waiting at each stage is due, age by age
+            for stage, last_day in enumerate((0, 1, 3, 7, 14, 30, 60, 90)):    # stage k = follow-up k already sent
+                r = {"status": "sent" if stage == 0 else f"followup{stage} sent", "first_sent": base.strftime(self.STAMP), "next_action": ""}
+                r.update({c: (base + timedelta(days=d)).strftime(self.STAMP) for c, d in zip(mailer.FU_COLS, (1, 3, 7, 14, 30, 60, 90)) if d <= last_day})
+                got = mailer.next_followup(r, base + timedelta(days=age))
+                want = ("f%d" % (stage + 1), stage + 1) if stage < 7 and age >= self.DAYS[stage][0] else None
+                self.assertEqual(got, want, (stage, age))
+
+    def test_3_migration_of_old_follow_up_5_done_rows(self):
+        import mailer
+        base = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc)
+        f = lambda d: (base + timedelta(days=d)).strftime(self.STAMP)
+        old = lambda: {"status": "followup5 sent", "first_sent": f(0), "next_action": "", "followup1_sent": f(1), "followup2_sent": f(3), "followup3_sent": f(7),
+                       "followup4_sent": f(14), "followup5_sent": f(30), "followup6_sent": "", "followup7_sent": ""}
+        self.assertIsNone(mailer.next_followup(old(), base + timedelta(days=59)))
+        self.assertEqual(mailer.next_followup(old(), base + timedelta(days=60)), ("f6", 6))               # continues exactly where the old route ended
+        r = old(); r["status"], r["followup6_sent"] = "followup6 sent", f(100)                           # a 100-day-old thread gets #6 now ...
+        for d in (100, 101, 120, 129):
+            self.assertIsNone(mailer.next_followup(r, base + timedelta(days=d)), d)                       # ... and #7 no earlier than a normal 30-day interval later
+        self.assertEqual(mailer.next_followup(r, base + timedelta(days=130)), ("f7", 7))
+        self.assertIsNone(mailer.next_followup(dict(old(), status="followup4 sent", followup5_sent=""), base + timedelta(days=13)))      # statuses only ever move forward
+
+    def test_templates_are_new_and_do_not_repeat_earlier_wording(self):
+        import mailer
+        strip = lambda t: "\n".join(l for l in t.split("\n") if not l.startswith(("Hi ", "Thanks", "Best regards", "{my_")))
+        grams = lambda t: core._grams(t.replace("{role}", "").replace("{at_company}", ""))
+        earlier = [grams(strip(getattr(mailer, f"FOLLOWUP_{i}"))) for i in range(1, 6)]
+        for n in (6, 7):
+            g = grams(strip(getattr(mailer, f"FOLLOWUP_{n}")))
+            for e in earlier:
+                self.assertEqual(g & e, set(), n)
+        no_optout = lambda t: "\n".join(l for l in strip(t).split("\n") if "reply stop" not in l.lower())        # #6 and #7 deliberately share the plain opt-out line
+        self.assertEqual(grams(no_optout(mailer.FOLLOWUP_6)) & grams(no_optout(mailer.FOLLOWUP_7)), set())
+        for n in (6, 7):
+            t = getattr(mailer, f"FOLLOWUP_{n}")
+            self.assertIn("just reply stop and i won't write again", t.lower()); self.assertLess(len(t.split()), 90)
+        self.assertIn("any other roles open, product or adjacent", mailer.FOLLOWUP_6)
+
+
+class RouteEndToEnd(SendDueEndToEnd):
+    def stamp(self, d):
+        return (datetime.now(timezone.utc) - timedelta(days=d)).strftime("%Y-%m-%d %H:%M")
+
+    def test_2_new_follow_ups_use_templates_only_and_zero_model_calls(self):
+        import openai
+        calls = []
+        real = (core._chat, openai.OpenAI)
+        def boom(*a, **k): calls.append(1); raise AssertionError("OpenAI must not be called for follow-ups 6 and 7")
+        core._chat = boom
+        class Client:
+            def __init__(self, *a, **k): boom()
+        openai.OpenAI = Client; os.environ["OPENAI_API_KEY"] = "test-key"
+        rc = (core.connect, core.messages_from)
+        class M:
+            def logout(self): pass
+        core.connect = lambda u, p: M(); core.messages_from = lambda m, a, s: []
+        try:
+            by, mails = self.run_send([self.row("a@one.com", "followup5 sent", 61, post_url="u-none", followup5_sent=self.stamp(31)),
+                                       self.row("b@two.com", "followup6 sent", 91, post_url="u-none", followup5_sent=self.stamp(61), followup6_sent=self.stamp(31)),
+                                       self.row("c@three.com", "followup5 sent", 61)])      # u-de: Germany, Acme GmbH
+        finally:
+            core.connect, core.messages_from = rc
+            core._chat, openai.OpenAI = real; os.environ.pop("OPENAI_API_KEY", None)
+        self.assertEqual(calls, [])
+        prof = self.mailer.profile()
+        a, b, c = (mails[x].get_content() for x in ("a@one.com", "b@two.com", "c@three.com"))
+        self.assertEqual(a, self.mailer.FOLLOWUP_6.format(first_name="Priya", at_company="", **prof).strip() + "\n")
+        self.assertEqual(b, self.mailer.FOLLOWUP_7.format(first_name="Priya", at_company="", **prof).strip() + "\n")
+        self.assertTrue(c.startswith("Dear Priya,")); self.assertIn("application at Acme GmbH", c); self.assertIn("Kind regards,", c)       # country greeting + company, still only a template
+        self.assertEqual((by["a@one.com"]["status"], by["b@two.com"]["status"]), ("followup6 sent", "followup7 sent"))
+        self.assertTrue(by["a@one.com"]["followup6_sent"] and by["b@two.com"]["followup7_sent"])
+
+    def test_4_old_thread_never_gets_both_in_one_run_or_the_next_hour(self):
+        by, mails = self.run_send([self.row("old@one.com", "followup5 sent", 150, post_url="u-none", followup5_sent=self.stamp(120))])
+        self.assertEqual(len(self.sent), 1); self.assertEqual(by["old@one.com"]["status"], "followup6 sent")
+        self.assertIn("any other roles open", mails["old@one.com"].get_content())
+        self.sent.clear()                                                                      # the next hourly run, with the saved data
+        by2, mails2 = self.run_send([to_list(by["old@one.com"])])
+        self.assertEqual(self.sent, []); self.assertEqual(by2["old@one.com"]["status"], "followup6 sent")
+
+    def test_5_suppressed_soft_no_and_other_threads_never_get_them(self):
+        postpone = (datetime.now(timezone.utc) + timedelta(days=9)).strftime("%Y-%m-%d")
+        rows = [self.row("gone@one.com", "followup5 sent", 100, post_url="u-none", followup5_sent=self.stamp(70)),               # on the suppression list
+                self.row("soft@two.com", "no_roles_now", 100, post_url="u-none", next_action="done"),                           # polite no, schedule finished
+                self.row("soft@three.com", "no_roles_now", 100, post_url="u-none", next_action="checkin:3"),                    # polite no, day-60 check-in due: gets THAT, not the new note
+                self.row("opt@four.com", "opted_out", 100, post_url="u-none"), self.row("rep@five.com", "replied", 100, post_url="u-none"),
+                self.row("wait@six.com", "followup5 sent", 100, post_url="u-none", followup5_sent=self.stamp(70), next_action="postpone:" + postpone)]
+        by, mails = self.run_send(rows, suppressed=("gone@one.com",))
+        self.assertEqual(list(mails), ["soft@three.com"])
+        self.assertIn("reply 'stop'", mails["soft@three.com"].get_content()); self.assertNotIn("any other roles open", mails["soft@three.com"].get_content())
+        self.assertEqual(by["gone@one.com"]["status"], "suppressed")
+        self.assertEqual(by["opt@four.com"]["status"], "opted_out"); self.assertEqual(by["rep@five.com"]["status"], "replied")
+
+    def test_caps_still_apply_to_the_new_follow_ups(self):
+        self.mailer.MAX_PER_DOMAIN = 1
+        try:
+            self.run_send([self.row("x@same.com", "followup5 sent", 61, post_url="u-none", followup5_sent=self.stamp(31)),
+                           self.row("y@same.com", "followup5 sent", 62, post_url="u-none", followup5_sent=self.stamp(32))])
+        finally:
+            self.mailer.MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))
+        self.assertEqual(len(self.sent), 1)                                                    # the per-domain limit applies to #6 / #7 like any other email
+
+
+class DevRoute(unittest.TestCase):
+    def test_dev_templates_extended_without_a_model(self):
+        import dev_send
+        self.assertEqual(len(dev_send.FU), 7)
+        a = dev_send.FU[5].format(what="a product build", **dev_send.fu_names({"name": "anna berg", "company": "Acme"}))
+        self.assertTrue(a.startswith("Hi Anna,")); self.assertIn("at Acme", a); self.assertIn("just reply stop and I won't write again", a)
+        b = dev_send.FU[6].format(what="a product build", **dev_send.fu_names({"name": "", "company": ""}))
+        self.assertTrue(b.startswith("Hi there,")); self.assertIn("Just reply stop and I won't write again", b); self.assertNotIn(" at ", b.split("\n\n")[1][:25])
+
+
 class Schedule2(unittest.TestCase):
     def test_postpone_and_status_text(self):
         import mailer
@@ -641,7 +785,10 @@ class Schedule2(unittest.TestCase):
         self.assertIsNone(mailer.next_followup(r))
         self.assertEqual(mailer.status_text({"status": "opted_out"}), "Opted out (never contact again)")
         self.assertTrue(mailer.status_text({"status": "no_roles_now", "next_action": "checkin:2"}).startswith("No roles now"))
-        self.assertEqual(mailer.LOG_HEADER[-4:], ["reply_class", "reply_at", "next_action", "checkin_log"])
+        self.assertEqual(mailer.LOG_HEADER[-6:], ["reply_class", "reply_at", "next_action", "checkin_log", "followup6_sent", "followup7_sent"])
+        self.assertEqual(mailer.status_text({"status": "followup5 sent"}), "Follow-up 5 sent")          # no longer 'done'
+        self.assertEqual(mailer.status_text({"status": "followup6 sent"}), "Follow-up 6 sent")
+        self.assertEqual(mailer.status_text({"status": "followup7 sent"}), "Follow-up 7 sent (done)")
 
 
 class Learn(unittest.TestCase):
@@ -703,7 +850,7 @@ if __name__ == "__main__":
 class DevLane(unittest.TestCase):
     def test_dev_check_in_and_columns(self):
         import dev_send
-        self.assertEqual(dev_send.HEADER[-4:], ["reply_class", "reply_at", "next_action", "checkin_log"])
+        self.assertEqual(dev_send.HEADER[-6:], ["reply_class", "reply_at", "next_action", "checkin_log", "followup6_sent", "followup7_sent"])
         os.environ.pop("OPENAI_API_KEY", None)
         r = {"name": "Anna Berg", "email": "anna@acme.de", "subject": "Saas build for Acme", "body": "orig", "first_sent": "2026-12-01 09:00", "country": "Germany"}
         body = dev_send.checkin_body(r, 1, "me@x.com", "pw", {"DEV_NAME": "Yatharth", "DEV_PHONE": ""}, "", "building and launching a product")

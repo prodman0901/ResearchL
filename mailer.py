@@ -36,20 +36,30 @@ DELAY_MAX = float(os.getenv("SEND_DELAY_MAX_SECS", "14"))
 BATCH_PAUSE = float(os.getenv("BATCH_PAUSE_SECS", "90"))     # rest between batches
 FOLLOWUP1_DAYS, FOLLOWUP2_DAYS = 1, 3        # days after the first email
 FOLLOWUP3_DAYS, FOLLOWUP4_DAYS, FOLLOWUP5_DAYS = 7, 14, 30
-FU_COLS = ("followup1_sent", "followup2_sent", "followup3_sent", "followup4_sent", "followup5_sent")
-FU_DAYS = (FOLLOWUP1_DAYS, FOLLOWUP2_DAYS, FOLLOWUP3_DAYS, FOLLOWUP4_DAYS, FOLLOWUP5_DAYS)
-ACTIVE = {"sent"} | {f"followup{i} sent" for i in range(1, 5)}   # statuses that still get a next follow-up (and reply/bounce checks)
+FOLLOWUP6_DAYS, FOLLOWUP7_DAYS = 60, 90      # 'any other roles open?' notes for threads that never replied; the route ends after #7
+FU_COLS = ("followup1_sent", "followup2_sent", "followup3_sent", "followup4_sent", "followup5_sent", "followup6_sent", "followup7_sent")
+FU_DAYS = (FOLLOWUP1_DAYS, FOLLOWUP2_DAYS, FOLLOWUP3_DAYS, FOLLOWUP4_DAYS, FOLLOWUP5_DAYS, FOLLOWUP6_DAYS, FOLLOWUP7_DAYS)
+N_FOLLOWUPS = len(FU_DAYS)
+MIN_GAP_DAYS = {6: 14, 7: 30}                # least days since the previous follow-up: a thread already older than 60 days gets #6 now and #7 a normal interval later, never both in one go
+ACTIVE = {"sent"} | {f"followup{i} sent" for i in range(1, N_FOLLOWUPS)}   # statuses that still get a next follow-up (and reply/bounce checks)
 
 
-def next_followup(r):
-    """('f1'..'f5', n) when this row is due its next follow-up (days counted from the first email), else None."""
-    st, age = r.get("status", ""), days_since(r.get("first_sent", ""))
+def next_followup(r, today=None):
+    """('f1'..'f7', n) when this row is due its next follow-up (days counted from the first email), else None. Only threads that never replied are on
+    this route; soft-no threads use the check-in lane (next_checkin) instead and have a different status, so they never get #6 / #7."""
+    today = today or datetime.now(timezone.utc)
+    st, age = r.get("status", ""), days_since(r.get("first_sent", ""), today)
     na = r.get("next_action") or ""
-    if na.startswith("postpone:") and datetime.now(timezone.utc).strftime("%Y-%m-%d") < na[9:19]:
+    if na.startswith("postpone:") and today.strftime("%Y-%m-%d") < na[9:19]:
         return None                    # they asked us to come back later (reply_core.triage_rows): wait for that date
-    for n in range(1, 6):
+    for n in range(1, N_FOLLOWUPS + 1):
         if st == ("sent" if n == 1 else f"followup{n-1} sent"):
-            return (f"f{n}", n) if age >= FU_DAYS[n - 1] else None
+            if age < FU_DAYS[n - 1]:
+                return None
+            prev = r.get(FU_COLS[n - 2]) if n > 1 else ""
+            if n in MIN_GAP_DAYS and prev and days_since(prev, today) < MIN_GAP_DAYS[n]:
+                return None
+            return (f"f{n}", n)
     return None
 def next_checkin(r):
     """n (1..3) when a soft-no thread ('no roles right now') is due its check-in at day 14 / 30 / 60 from first_sent, else None. Threads with no reply never get this."""
@@ -66,7 +76,7 @@ def all_stamps(r):
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
               "author", "subject", "body", "post_url", "message_id", "sender",
-              "followup3_sent", "followup4_sent", "followup5_sent", "reply_class", "reply_at", "next_action", "checkin_log"]
+              "followup3_sent", "followup4_sent", "followup5_sent", "reply_class", "reply_at", "next_action", "checkin_log", "followup6_sent", "followup7_sent"]
 
 # ---- Generic follow-ups (same for everyone). Edit freely. -------------------
 FOLLOWUP_1 = """Hi {first_name},
@@ -108,6 +118,27 @@ Best regards,
 FOLLOWUP_5 = """Hi {first_name},
 
 A last note on the {role} role{at_company}. If it's still open or similar roles come up in the coming months, I'd be happy to talk. I won't write again after this. Thank you for your time.
+
+Best regards,
+{my_name}
+{my_phone}
+{my_linkedin}"""
+FOLLOWUP_6 = """Hi {first_name},
+
+It has been a couple of months since my application{at_company}, so I wanted to ask something broader: are there any other roles open, product or adjacent, that could suit me? I would be glad to send an updated resume.
+
+If you would rather I did not write again, just reply stop and I won't write again.
+
+Thanks,
+{my_name}
+{my_phone}
+{my_linkedin}"""
+
+FOLLOWUP_7 = """Hi {first_name},
+
+A final note from me, three months on. If any new roles{at_company} have opened up, product or adjacent, I would love to hear about them; if not, thank you for your time and I will leave it there.
+
+Just reply stop and I won't write again.
 
 Best regards,
 {my_name}
@@ -342,7 +373,9 @@ def status_text(r):
     if s == "bounced": return "Bounced (bad address)"
     if s == "stopped": return "Stopped (manual)"
     if s.startswith("DRY_RUN"): return "Drafted (dry run, not sent)"
-    if s.endswith("followup5 sent"): return "Follow-up 5 sent (done)"
+    if s.endswith("followup7 sent"): return "Follow-up 7 sent (done)"
+    if s.endswith("followup6 sent"): return "Follow-up 6 sent"
+    if s.endswith("followup5 sent"): return "Follow-up 5 sent"
     if s.endswith("followup4 sent"): return "Follow-up 4 sent"
     if s.endswith("followup3 sent"): return "Follow-up 3 sent"
     if s.endswith("followup2 sent"): return "Follow-up 2 sent"
@@ -358,9 +391,9 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
 
 
-def days_since(ts):
+def days_since(ts, today=None):
     try:
-        return (datetime.now(timezone.utc).date() - datetime.strptime(ts[:10], "%Y-%m-%d").date()).days
+        return ((today or datetime.now(timezone.utc)).date() - datetime.strptime(ts[:10], "%Y-%m-%d").date()).days
     except ValueError:
         return -1
 

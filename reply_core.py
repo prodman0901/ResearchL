@@ -528,7 +528,7 @@ def load_style(sp):
 
 
 # ---------- follow-up triage (used by mailer.send_due and dev_send) ----------
-TRIAGE_STATES = {"followup2 sent", "followup3 sent", "followup4 sent", "no_roles_now"}      # after the day-3 follow-up, and soft-no threads awaiting a check-in
+TRIAGE_STATES = {"followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "followup6 sent", "no_roles_now"}      # after the day-3 follow-up, and soft-no threads awaiting a check-in
 
 
 def apply_reply_to_row(r, c, now):

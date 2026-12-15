@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import mailer
 from devleads import HEADER as _BASE_HEADER, TAB
 
-HEADER = _BASE_HEADER + ["reply_class", "reply_at", "next_action", "checkin_log"]      # reply-aware follow-ups (reply_core.py); appended at the END of dev_leads
+HEADER = _BASE_HEADER + ["reply_class", "reply_at", "next_action", "checkin_log", "followup6_sent", "followup7_sent"]      # reply-aware follow-ups (reply_core.py); appended at the END of dev_leads
 
 PITCH = {   # key: (what we sell, what the buyer is working on). Always a complete engagement, with a paid discovery first, never a small task.
  "fde": ("forward-deployed AI engineering: we embed with your team, then design, build and deploy a production AI system inside your stack", "putting AI into production inside your own systems"),
@@ -23,7 +23,10 @@ FU = ["Quick follow-up on my note below. Happy to share a relevant example or do
       "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
       "A week on: still glad to help with {what}. A reply with just 'later' is fine too.",
       "Two weeks since my note. If priorities changed, no problem; if not, I'm happy to start with a short paid discovery phase.",
-      "Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time."]
+      "Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time.",
+      # days 60 and 90 (threads that never replied): plain templates, no model. {first_name} / {at_company} are filled in; the opt-out line is plain.
+      "Hi {first_name},\n\nA broader check-in{at_company}: are there any other projects or needs coming up where an extra pair of hands would help? Happy to share a relevant example.\n\nIf you would rather I did not write again, just reply stop and I won't write again.",
+      "Hi {first_name},\n\nA final note, three months on. If any new projects or needs come up, with {what} or anything adjacent, I would be glad to help; otherwise I will leave it there.\n\nJust reply stop and I won't write again."]
 
 
 def ident():
@@ -51,6 +54,13 @@ def first_email(l, me):
             f"Worth a 20-minute call this week?\n\nThanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\n"
             f"If this is not relevant, reply 'no' and I will not write again.")
     return subj, body
+
+
+def fu_names(r):
+    """Name and company for the plain follow-up templates; missing ones fall back to 'there' / nothing."""
+    first = (r.get("name") or "").split()[0].title() if (r.get("name") or "").split() else "there"
+    co = (r.get("company") or "").strip()
+    return {"first_name": first, "at_company": f" at {co}" if co else ""}
 
 
 def checkin_body(r, n, user, pw, me, style, what):
@@ -158,7 +168,7 @@ def run(spreadsheet):
     style_box = []                                                      # the style guide is loaded once, only when a check-in is due
     for r in order_rows:
         kind = None
-        if r["email"] and r["email"].lower() in sup and r["status"] in ("queued", "sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "no_roles_now", "replied"):
+        if r["email"] and r["email"].lower() in sup and r["status"] in ("queued", "sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "followup6 sent", "no_roles_now", "replied"):
             r["status"] = "suppressed"; continue                         # never contact an opted-out address again
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
@@ -183,7 +193,7 @@ def run(spreadsheet):
             msg = mailer.compose(r["email"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
                                  checkin_body(r, int(kind[1]), u, pw[u], me, style_box[0], what), reply_to_id=r["message_id"] or None, sender=u)
         else:
-            msg = mailer.compose(r["email"], "Re: " + r["subject"], reply_core.follow_style(FU[kind - 1].format(what=what) + f"\n\nThanks,\n{me['DEV_NAME']}", r.get("country", "")),
+            msg = mailer.compose(r["email"], "Re: " + r["subject"], reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + f"\n\nThanks,\n{me['DEV_NAME']}", r.get("country", ""), fu_names(r)["first_name"]),
                                  reply_to_id=r["message_id"] or None, sender=u)
         try:
             sv.send_message(msg)
