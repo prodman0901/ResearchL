@@ -13,6 +13,7 @@ a few retries keeps its original wording.
 """
 import argparse, concurrent.futures as cf, multiprocessing as mp, hashlib, json, os, re, subprocess, sys, time
 
+import country_profiles as CP
 import resume_layout as L
 
 BASE = os.getenv("BASE_RESUME", "resume.pdf")
@@ -71,6 +72,9 @@ def _vocab(blocks):
     words = {w.lower().strip(".'-") for w in _TOKEN.findall(text)}
     for w in list(words):                                 # 'in-call' also makes 'in' and 'call' usable on their own
         words.update(p for p in re.split(r"[-/&+.]", w) if len(p) > 1)
+    for w in list(words):                                 # and both spellings (optimization / optimisation) count as the resume's own word
+        for sp in ("UK", "US"):
+            words.add(CP.apply_spelling(w, sp).lower())
     return nums, words
 
 
@@ -144,7 +148,7 @@ def _problem(block, markup, nums, words, base_markup):
     return None
 
 
-def _prompt(jd, title, role_type, blocks, base, only=None, feedback=None):
+def _prompt(jd, title, role_type, blocks, base, only=None, feedback=None, country=""):
     items = []
     for b in blocks:
         if only is not None and b["id"] not in only:
@@ -155,11 +159,25 @@ def _prompt(jd, title, role_type, blocks, base, only=None, feedback=None):
         if feedback and b["id"] in feedback:
             it["your_previous_attempt"], it["fix"] = feedback[b["id"]]
         items.append(it)
-    return (f"JOB TITLE: {title}\nROLE TYPE: {role_type}\n\nJOB DESCRIPTION:\n{jd[:3500]}\n\n"
+    return (f"JOB TITLE: {title}\nROLE TYPE: {role_type}\n\n{CP.resume_prompt_block(country)}\n\nJOB DESCRIPTION:\n{jd[:3500]}\n\n"
             f"BLOCKS TO REWRITE (keep each one's line count):\n{json.dumps(items, ensure_ascii=False, indent=1)}")
 
 
-def tailor(jd, title="", role_type="", ask=None, rounds=3):
+def respell(blocks, base, final, country):
+    """Apply the country's spelling (US or UK) to every block, tailored or not, as long as each block keeps its exact line count."""
+    sp = CP.profile_for(country)["spelling"]
+    out = dict(final)
+    for b in blocks:
+        cur = out.get(b["id"], base[b["id"]])
+        new = CP.apply_spelling(cur, sp)
+        if new != cur:
+            n, _ = L.fits(b, new)
+            if n == (1 if b["kind"] == "tagline" else b["n_lines"]):
+                out[b["id"]] = new
+    return out
+
+
+def tailor(jd, title="", role_type="", ask=None, rounds=3, country=""):
     """-> ({block id: new markup} for blocks that changed, stats). `ask(prompt)->dict` is injectable for tests."""
     doc, blocks = L.read_blocks(BASE, V2)
     doc.close()
@@ -167,7 +185,7 @@ def tailor(jd, title="", role_type="", ask=None, rounds=3):
     nums, words = _vocab(blocks)
     by_id = {b["id"]: b for b in blocks}
     ask = ask or (lambda p: _chat(_client(), p))
-    cand = ask(_prompt(jd, title, role_type, blocks, base))
+    cand = ask(_prompt(jd, title, role_type, blocks, base, country=country))
     final, pending = {}, [b["id"] for b in blocks]
     for r in range(rounds + 1):
         bad = {}
@@ -182,7 +200,8 @@ def tailor(jd, title="", role_type="", ask=None, rounds=3):
         pending = list(bad)
         if not pending or r == rounds:
             break
-        cand = {**cand, **ask(_prompt(jd, title, role_type, blocks, base, only=pending, feedback=bad))}
+        cand = {**cand, **ask(_prompt(jd, title, role_type, blocks, base, only=pending, feedback=bad, country=country))}
+    final = respell(blocks, base, final, country)
     changed = {k: v for k, v in final.items() if v != base[k]}
     return changed, {"blocks": len(blocks), "changed": len(changed), "kept_original": len(pending)}
 
@@ -216,8 +235,8 @@ def one_page(path):
         d.close()
 
 
-def build_one(jd, title, role_type, out, ask=None):
-    changed, st = tailor(jd, title, role_type, ask=ask)
+def build_one(jd, title, role_type, out, ask=None, country=""):
+    changed, st = tailor(jd, title, role_type, ask=ask, country=country)
     if not changed:
         return False, st
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
@@ -267,12 +286,12 @@ def _publish(workdir, n, force=False):
 
 def _work(job):
     """One sheet row -> (row number, link or None, (openai tokens in, out)). Runs in its own process."""
-    i, text, title, role_type, key, workdir, repo, fname, base_link = job
+    i, text, title, role_type, key, workdir, repo, fname, base_link, country = job
     USAGE["in"] = USAGE["out"] = 0
     rid = row_id(key)
     out = os.path.join(workdir, "r", rid, fname)
     try:
-        ok, _ = build_one(text, title, role_type, out)
+        ok, _ = build_one(text, title, role_type, out, country=country)
         link = link_for(repo, rid, fname) if ok else base_link
     except Exception as e:
         if "insufficient_quota" in str(e):
@@ -303,6 +322,32 @@ def wanted(role_type, text, source, size=None):
     zone = first if (source != "LinkedIn post" and first.count("|") >= 2) else text[:700]
     loc = first.split("|")[-1] if (source != "LinkedIn post" and first.count("|") >= 2) else zone
     return bool(INDIA_OR_REMOTE.search(loc))
+
+
+def run_demo(n):
+    """Sample resumes for different countries from real sheet rows: written to r/demo/ on the resumes branch, nothing written to the sheet."""
+    import tracker
+    repo, token = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
+    workdir = os.getenv("RESUME_REPO_DIR", "resumes_out")
+    _prepare_branch(workdir, repo, token)
+    ws = tracker.open_sheet()
+    rows = ws.get_all_values()
+    head = rows[0]; col = {h: i for i, h in enumerate(head)}
+    seen, picked = set(), []
+    for r in rows[1:]:
+        r = r + [""] * (len(head) - len(r))
+        c = r[col["country"]].strip() or "India"
+        if r[col["role_type"]] in PM_TYPES and r[col["text"]].strip() and c not in seen and len(r[col["text"]]) > 500:
+            seen.add(c); picked.append((c, r))
+        if len(picked) >= n:
+            break
+    fname = f"{slug(os.getenv('MY_NAME', 'Resume'))}_Resume.pdf"
+    for c, r in picked:
+        text = r[col["text"]]; title = text.split("\n")[0].split("|")[0].strip()[:150]
+        out = os.path.join(workdir, "r", "demo", slug(c), fname)
+        ok, st = build_one(text, title, r[col["role_type"]], out, country=c)
+        print(f"DEMO {c}: {'tailored' if ok else 'unchanged'} {st} -> {link_for(repo, 'demo/' + slug(c), fname)}")
+    _publish(workdir, len(picked))
 
 
 def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
@@ -372,7 +417,7 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
             for i, r in batch:
                 text = r[col["text"]]
                 jobs.append((i, text, text.split("\n")[0].split("|")[0].strip()[:150], r[col["role_type"]],
-                             r[col["post_url"]] or f"row{i}", workdir, repo, fname, base_link))
+                             r[col["post_url"]] or f"row{i}", workdir, repo, fname, base_link, r[col["country"]] if "country" in col else ""))
             out = list(ex.map(_work, jobs, chunksize=1))
             res = [(i, u) for i, u, _ in out if u]
             for _, _, (ti, to) in out:
@@ -394,11 +439,13 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--jd"); ap.add_argument("--title", default=""); ap.add_argument("--out", default="tailored.pdf")
-    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--count", action="store_true"); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--count", action="store_true"); ap.add_argument("--demo", type=int, default=0); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--budget-min", type=int, default=int(os.getenv("BUDGET_MIN", "300")))
     ap.add_argument("--workers", type=int, default=int(os.getenv("RESUME_WORKERS", "16")))
     a = ap.parse_args()
-    if a.sheet:
+    if a.demo:
+        run_demo(a.demo)
+    elif a.sheet:
         run_sheet(a.limit, a.budget_min, a.workers, a.reset, a.count)
     else:
         ok, st = build_one(open(a.jd).read(), a.title, "", a.out)

@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       limit: {description: "max rows this run (0 = every row without a link)", default: "25"}
+      demo: {description: "N = make N sample resumes for different countries under r/demo and write nothing to the sheet (0 = normal run)", default: "0"}
 concurrency: {group: resumes, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -30,7 +31,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
-      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 200
+      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 200 --demo "${{ inputs.demo || 0 }}"
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

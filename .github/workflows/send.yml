@@ -35,6 +35,7 @@ jobs:
           MAX_PER_DOMAIN_24H: "0"    # 0 = no per-company limit (set e.g. 2 to cap emails to one domain per 24 h)
           SEND_WINDOW_IST: "6-24"    # emails go out from 06:00 IST until midnight; the search for new roles runs after midnight
           SMTP_USER: ${{ secrets.SMTP_USER }}
+          RESUME_PATH: resume_v2.pdf        # plain resume with the patent line, attached to new emails
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # reads replies before later follow-ups (reply_core.triage_rows); without it the old 'any reply stops follow-ups' check is used
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           SENDERS: ${{ secrets.SENDERS }}          # optional extra accounts: a@gmail.com:apppassword;b@gmail.com:apppassword

@@ -53,6 +53,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
           SMTP_USER: ${{ secrets.SMTP_USER }}
+          RESUME_PATH: resume_v2.pdf        # plain resume with the patent line, attached to new emails
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           MY_NAME: ${{ vars.MY_NAME }}
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
