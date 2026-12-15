@@ -225,6 +225,25 @@ def _work(job):
     return i, link, (USAGE["in"], USAGE["out"])
 
 
+# Only these rows get a tailored resume: Product Management roles (role_type column) in India or remote.
+PM_TYPES = {"PM", "Senior/Lead PM"}
+INDIA_OR_REMOTE = re.compile(
+    r"\bindia\b|bengaluru|bangalore|mumbai|navi mumbai|thane|delhi|\bncr\b|gurgaon|gurugram|noida|ghaziabad|faridabad|hyderabad|"
+    r"secunderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi|cochin|trivandrum|thiruvananthapuram|chandigarh|mohali|indore|"
+    r"nagpur|coimbatore|lucknow|bhubaneswar|vadodara|surat|visakhapatnam|mysuru|mysore|remote|work from home|\bwfh\b|anywhere", re.I)
+
+
+def wanted(role_type, text, source):
+    """Product role AND (India or remote). Job rows carry 'title | company | location' on line 1; for LinkedIn posts the
+    place is somewhere in the opening of the post."""
+    if role_type not in PM_TYPES:
+        return False
+    first = text.split("\n")[0]
+    zone = first if (source != "LinkedIn post" and first.count("|") >= 2) else text[:700]
+    loc = first.split("|")[-1] if (source != "LinkedIn post" and first.count("|") >= 2) else zone
+    return bool(INDIA_OR_REMOTE.search(loc))
+
+
 def run_sheet(limit, budget_min, workers):
     import tracker
     from gspread.utils import rowcol_to_a1
@@ -243,8 +262,10 @@ def run_sheet(limit, budget_min, workers):
         r = r + [""] * (len(head) - len(r))
         if r[link_col].strip() or not r[col["text"]].strip():
             continue
+        if not wanted(r[col["role_type"]], r[col["text"]], r[col["source"]] if "source" in col else ""):
+            continue
         todo.append((i, r))
-    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} without a resume link")
+    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote without a resume link")
     deadline = time.time() + budget_min * 60
     done, empty = 0, 0
     base_dir = os.path.join(workdir, "r", "base"); os.makedirs(base_dir, exist_ok=True)
