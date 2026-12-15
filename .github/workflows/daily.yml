@@ -71,3 +71,11 @@ jobs:
           waiting=$(gh api "repos/$GH_REPO/actions/runs?status=queued&per_page=20" --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
           waiting2=$(gh api "repos/$GH_REPO/actions/runs?status=waiting&per_page=20" --jq '.total_count')
           if [ "${waiting:-0}" = "0" ] && [ "${waiting2:-0}" = "0" ]; then gh api -X POST "repos/$GH_REPO/actions/workflows/send.yml/dispatches" -f ref=main; fi
+
+      - name: make resumes for the new roles
+        if: always() && steps.guard.outputs.skip != 'true'
+        continue-on-error: true
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          # city/country, company size, fit score and a resume for today's new roles (the workflow only touches rows that have no resume link yet)
+          gh api -X POST "repos/$GH_REPO/actions/workflows/resumes.yml/dispatches" -f ref=main -f 'inputs[limit]=0' -f 'inputs[demo]=0'
