@@ -29,6 +29,9 @@ Hard rules:
 - You may: reorder facts, lead with what the JD cares about, swap in the JD's own wording where the resume already supports it
   (for example 'monetization' vs 'revenue growth', 'stakeholder management' vs 'cross-functional collaboration'), shorten
   less relevant detail, expand relevant detail that is already in the resume.
+- Use only words that appear in the original resume, plus plain grammar words. Never import the job description's industry or
+  domain words (for example security, banking, health, enterprise, cloud) and never describe the candidate with adjectives such as
+  passionate, experienced, senior or expert. Never change the job title or add one.
 - Do not name the hiring company. Do not claim experience in an industry the resume does not show.
 - Keep the same voice as the original: terse, past tense, no first person, no filler.
 - Mark the key phrases of each block in **bold**, about as often as the original does (the JD's important keywords that the
@@ -64,7 +67,33 @@ def _vocab(blocks):
     text += " Lokal Spyne Melooha Anaflux Diyler Sahi Walmart Myntra Swiggy Cars24 Anaplan Shark Tank"
     nums = {n.rstrip(".,") for n in _NUM.findall(text)}
     words = {w.lower().strip(".'-") for w in _TOKEN.findall(text)}
+    for w in list(words):                                 # 'in-call' also makes 'in' and 'call' usable on their own
+        words.update(p for p in re.split(r"[-/&+.]", w) if len(p) > 1)
     return nums, words
+
+
+# Words that carry no claim about the candidate: grammar words, generic verbs and connectors. Every other word in the new
+# text must already be in the resume, so a job description's industry words (security, banking, health ...) can never leak in.
+NEUTRAL = set("""a an the and or but nor of in on at to for from by with without as into onto over under across via per than then that this
+these those it its their his her our your they we i you he she them who whom whose which what when where why how while so if not no yes
+is are was were be been being am do does did done has have had having will would can could may might must shall should
+also both each every other another such same more most less least many much some any all one two three first second new
+across within through during after before between among against about around up down out off again further only own very just
+owned built led ran grew cut lifted drove shipped launched scaled delivered improved increased reduced raised took taking made
+making working worked work works use used using uses driving driven helped help helping managed manage managing owning own
+leading lead leads building build builds launching launch launches scaling scale scales shipping ship delivering deliver
+improving improve increasing increase reducing reduce growing grow driving drive running run lifting lift owning delivered
+shaped shape shaping defined define defining set sets setting turned turn turning designed design designing enabled enable
+enabling aligned align aligning partnered partner partnering partnerships prioritised prioritized prioritising prioritizing
+across end-to-end endtoend cross-functional crossfunctional data-driven datadriven results result outcomes outcome impact
+resulting resulted result-oriented focus focused focusing strong strongly proven track record experience experienced
+years year month months week weeks day days per cent percent plus approx approximately roughly nearly almost over
+better faster higher lower bigger larger smaller earlier later best top key core main major minor full end start
+product products user users customer customers team teams stakeholder stakeholders business businesses company companies
+market markets revenue revenues growth profit margin margins cost costs value values quality speed time times
+""".split())
+SENIORITY = re.compile(r"\b(senior|sr|lead|head|principal|director|vp|chief|staff|junior|associate|intern|founder|co-?founder|cpo|ceo|cto)\b", re.I)
+_ALLOWED = lambda words: words | NEUTRAL
 
 
 def _clean(s):
@@ -88,15 +117,17 @@ def _problem(block, markup, nums, words, base_markup):
     for n in _NUM.findall(plain):
         if n.rstrip(".,") not in nums:
             return f"the number '{n}' is not in the resume; remove it"
-    sentence_start = True
+    allowed = _ALLOWED(words)
     for m in _TOKEN.finditer(plain):
-        w = m.group(0); lw = w.lower().strip(".'-")
-        before = plain[:m.start()].rstrip()
-        sentence_start = (not before) or before.endswith((".", ":", ";", "|"))
-        if lw in words or not lw:
+        w = m.group(0)
+        whole = w.lower().strip(".'-")
+        if not whole or whole in allowed:
             continue
-        if re.fullmatch(r"[A-Z0-9&/+]{2,}s?", w) or (w[0].isupper() and not sentence_start and len(w) > 2):
-            return f"'{w}' is not in the resume; remove it"
+        for part in (p for p in re.split(r"[-/&+.]", whole) if len(p) > 1 and not p.isdigit()):   # compound words: each part must be known
+            if part not in allowed:
+                return f"'{part}' is not in the resume; use only wording the resume already supports"
+    if SENIORITY.search(plain) and not SENIORITY.search(L.plain(base_markup)):
+        return "do not add seniority or title words (senior, lead, head, director ...) that the resume does not use"
     if block["kind"] == "tagline":
         if plain.count("|") < 2 or "Product Manager" not in plain:
             return "the tagline must be 3-5 phrases joined by ' | ' and include 'Product Manager'"
@@ -180,30 +211,35 @@ def _git(cwd, *a, check=True):
     return subprocess.run(["git", *a], cwd=cwd, check=check, capture_output=True, text=True)
 
 
-def _prepare_branch(workdir, repo, token):
+def _prepare_branch(workdir, repo, token, reset=False):
+    if reset:                                        # start the branch over: old files (and their history) disappear
+        import shutil
+        shutil.rmtree(workdir, ignore_errors=True)
     url = os.getenv("RESUME_REMOTE") or f"https://x-access-token:{token}@github.com/{repo}.git"
     if os.path.isdir(os.path.join(workdir, ".git")):
         _git(workdir, "pull", "--rebase", "origin", "resumes", check=False)
         return
     os.makedirs(workdir, exist_ok=True)
     have = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", url, "resumes"], capture_output=True).returncode == 0
-    if have:
+    if have and not reset:
         subprocess.run(["git", "clone", "--depth", "1", "-b", "resumes", url, workdir], check=True, capture_output=True)
     else:
         _git(workdir, "init", "-b", "resumes"); _git(workdir, "remote", "add", "origin", url)
     _git(workdir, "config", "user.name", "resume-bot"); _git(workdir, "config", "user.email", "resume-bot@users.noreply.github.com")
 
 
-def _publish(workdir, n):
+def _publish(workdir, n, force=False):
     _git(workdir, "add", "-A")
     if not _git(workdir, "status", "--porcelain").stdout.strip():
         return
     _git(workdir, "commit", "-m", f"resumes: +{n}")
     for i in range(4):
-        p = _git(workdir, "push", "origin", "resumes", check=False)
+        p = _git(workdir, "push", *(["--force"] if force else []), "origin", "resumes", check=False)
         if p.returncode == 0:
             return
-        _git(workdir, "pull", "--rebase", "origin", "resumes", check=False); time.sleep(3 * (i + 1))
+        if not force:
+            _git(workdir, "pull", "--rebase", "origin", "resumes", check=False)
+        time.sleep(3 * (i + 1))
     raise RuntimeError("git push failed: " + p.stderr[-300:])
 
 
@@ -244,19 +280,26 @@ def wanted(role_type, text, source):
     return bool(INDIA_OR_REMOTE.search(loc))
 
 
-def run_sheet(limit, budget_min, workers):
+def run_sheet(limit, budget_min, workers, reset=False):
     import tracker
     from gspread.utils import rowcol_to_a1
     repo, token = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
     name = os.getenv("MY_NAME", "Resume")
     fname = f"{slug(name)}_Resume.pdf"
     workdir = os.getenv("RESUME_REPO_DIR", "resumes_out")
-    _prepare_branch(workdir, repo, token)
+    _prepare_branch(workdir, repo, token, reset)
     ws = tracker.open_sheet()
     head = ws.row_values(1)
     col = {h: i for i, h in enumerate(head)}
     rows = ws.get_all_values()
     link_col = col["resume_link"]
+    if reset:                                        # forget every existing link: they are all regenerated below
+        stale = [n for n, r in enumerate(rows[1:], start=2) if len(r) > link_col and r[link_col].strip()]
+        for k in range(0, len(stale), 500):
+            ws.batch_update([{"range": rowcol_to_a1(n, link_col + 1), "values": [[""]]} for n in stale[k:k + 500]], value_input_option="RAW")
+        for n in stale:
+            rows[n - 1][link_col] = ""
+        print(f"reset: cleared {len(stale)} resume links")
     todo = []
     for i, r in enumerate(rows[1:], start=2):
         r = r + [""] * (len(head) - len(r))
@@ -294,7 +337,7 @@ def run_sheet(limit, budget_min, workers):
                 print("two batches in a row produced nothing (OpenAI out of credit or failing); stopping"); break
             continue
         empty = 0
-        _publish(workdir, len(res))
+        _publish(workdir, len(res), force=reset and done == 0)
         ws.batch_update([{"range": rowcol_to_a1(i, link_col + 1), "values": [[u]]} for i, u in res], value_input_option="RAW")
         done += len(res)
         usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
@@ -305,12 +348,12 @@ def run_sheet(limit, budget_min, workers):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--jd"); ap.add_argument("--title", default=""); ap.add_argument("--out", default="tailored.pdf")
-    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--budget-min", type=int, default=int(os.getenv("BUDGET_MIN", "300")))
     ap.add_argument("--workers", type=int, default=int(os.getenv("RESUME_WORKERS", "4")))
     a = ap.parse_args()
     if a.sheet:
-        run_sheet(a.limit, a.budget_min, a.workers)
+        run_sheet(a.limit, a.budget_min, a.workers, a.reset)
     else:
         ok, st = build_one(open(a.jd).read(), a.title, "", a.out)
         print(st, "->", a.out if ok else "no change")
