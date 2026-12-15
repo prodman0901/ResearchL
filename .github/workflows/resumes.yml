@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
     inputs:
       limit: {description: "max rows this run (0 = every row without a link)", default: "25"}
-      reset: {description: "true = wipe the resumes branch, clear every resume_link and regenerate", default: "false"}
 concurrency: {group: resumes, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
@@ -31,7 +30,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
-      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 200 ${{ inputs.reset == 'true' && '--reset' || '' }}
+      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 200
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

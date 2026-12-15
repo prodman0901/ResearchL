@@ -306,6 +306,8 @@ def wanted(role_type, text, source, size=None):
 
 
 def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
+    if reset and os.getenv("RESUME_ALLOW_RESET") != "yes":
+        raise SystemExit("--reset wipes every issued resume and link; it is disabled (set RESUME_ALLOW_RESET=yes to override on purpose)")
     import tracker
     from gspread.utils import rowcol_to_a1
     repo, token = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
@@ -345,13 +347,14 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
         return
     deadline = time.time() + budget_min * 60
     done, empty = 0, 0
-    base_dir = os.path.join(workdir, "r", "base"); os.makedirs(base_dir, exist_ok=True)
+    base_id = "base-v2" if V2 else "base"            # the v2 (patent) base lives in its own folder: resumes already issued are never touched
+    base_dir = os.path.join(workdir, "r", base_id); os.makedirs(base_dir, exist_ok=True)
     base_file = os.path.join(base_dir, fname)
     if V2:
         L.make_v2(BASE, base_file)                       # the untailored resume, with the patent line
     elif not os.path.exists(base_file):
         open(base_file, "wb").write(open(BASE, "rb").read())
-    base_link = link_for(repo, "base", fname)
+    base_link = link_for(repo, base_id, fname)
     def priority(item):                              # highest fit score first, then the biggest company; unscored rows go after
         r = item[1]
         fit = r[col["fit_score"]].strip() if "fit_score" in col else ""
