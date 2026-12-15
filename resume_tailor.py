@@ -283,7 +283,7 @@ def wanted(role_type, text, source, size=None):
     return bool(INDIA_OR_REMOTE.search(loc))
 
 
-def run_sheet(limit, budget_min, workers, reset=False):
+def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
     import tracker
     from gspread.utils import rowcol_to_a1
     repo, token = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_TOKEN"]
@@ -313,6 +313,14 @@ def run_sheet(limit, budget_min, workers, reset=False):
             continue
         todo.append((i, r))
     print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote at 300+ employee companies without a resume link")
+    if count_only:
+        pm = [r for r in rows[1:] if (r + [""] * len(head))[col["role_type"]] in PM_TYPES]
+        pm_loc = [r for r in pm if wanted("PM", (r + [""] * len(head))[col["text"]], (r + [""] * len(head))[col["source"]], 10**9)]
+        have = sum(1 for r in rows[1:] if len(r) > link_col and r[link_col].strip())
+        sized = sum(1 for r in pm_loc if (r + [""] * len(head))[col["company_size"]].strip().isdigit())
+        print(f"COUNT PM roles: {len(pm)}; PM in India/remote: {len(pm_loc)}; of those with a size estimate: {sized}; "
+              f"300+ (eligible): {len(todo) + sum(1 for r in pm_loc if len(r) > link_col and r[link_col].strip() and (r + [''] * len(head))[col['company_size']].strip().isdigit() and int((r + [''] * len(head))[col['company_size']]) >= MIN_SIZE)}; already have a link: {have}")
+        return
     deadline = time.time() + budget_min * 60
     done, empty = 0, 0
     base_dir = os.path.join(workdir, "r", "base"); os.makedirs(base_dir, exist_ok=True)
@@ -352,12 +360,12 @@ def run_sheet(limit, budget_min, workers, reset=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--jd"); ap.add_argument("--title", default=""); ap.add_argument("--out", default="tailored.pdf")
-    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--sheet", action="store_true"); ap.add_argument("--reset", action="store_true"); ap.add_argument("--count", action="store_true"); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--budget-min", type=int, default=int(os.getenv("BUDGET_MIN", "300")))
     ap.add_argument("--workers", type=int, default=int(os.getenv("RESUME_WORKERS", "4")))
     a = ap.parse_args()
     if a.sheet:
-        run_sheet(a.limit, a.budget_min, a.workers, a.reset)
+        run_sheet(a.limit, a.budget_min, a.workers, a.reset, a.count)
     else:
         ok, st = build_one(open(a.jd).read(), a.title, "", a.out)
         print(st, "->", a.out if ok else "no change")
