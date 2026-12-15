@@ -558,7 +558,7 @@ def funding_news():
     """Freshly funded startups (RSS) build products and hire vendors."""
     import xml.etree.ElementTree as ET
     out = []
-    for name, url in (("Inc42", "https://inc42.com/buzz/feed/"), ("Entrackr", "https://entrackr.com/feed"), ("YourStory", "https://yourstory.com/feed"),
+    for name, url in (("Inc42", "https://inc42.com/buzz/feed/"), ("Entrackr", "https://entrackr.com/rss"), ("YourStory", "https://yourstory.com/feed"),
                       ("TechCrunch", "https://techcrunch.com/category/startups/feed/")):
         try:
             r = requests.get(url, headers=UA, timeout=25)
@@ -655,7 +655,7 @@ def classify(l, pit):
     for k, rx in pit:
         if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
             return k
-    return "saas_build" if l["source"].startswith(("Funding", "YC", "Show HN")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
+    return "saas_build" if l["source"].startswith(("Funding", "YC", "Show HN", "Intel")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 
 
 PREFERRED = ("founder", "ceo", "hello", "contact", "info", "sales", "partnerships", "business", "team", "office", "enquiries", "inquiries", "admin", "support")
@@ -697,12 +697,21 @@ def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):
     print(f"DEV enrich: looked up {len(todo)} companies, {sum(1 for l in todo if l['email'])} got an address")
 
 
+def intel_feeds():
+    """Funding news (Dealroom, TechCrunch, Crunchbase News, Inc42, Entrackr, YourStory) and newsletters: companies that just raised,
+    launched or expanded, or whose problems an essay describes. See intel.py / intel_sources.txt."""
+    import intel
+    sp = intel._open()
+    intel.collect(sp)
+    return intel.dev_leads(sp)
+
+
 def collect(group="all"):
     """All sources run at the same time (threads). group: 'posts' (HN, Reddit, boards, funding, LinkedIn/X, YC),
     'tenders' (EU/UK/World Bank, ~200 government portals, award winners) or 'all'. Nothing waits on anything else."""
     pit = pitches()
     rx = re.compile(r"forward.?deployed|solutions? (engineer|architect)|implementation (engineer|consultant)|customer engineer|data engineer|analytics engineer|automation|ai (engineer|agent|transformation|lead)|agentic|\bmcp\b|integration (engineer|specialist)|etl|head of product|fractional|product strategy", re.I)
-    posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Reddit RSS", reddit_rss),
+    posts = [("HN", hn), ("Reddit", reddit), ("Remote boards", lambda: remote_boards(rx)), ("Funding news", funding_news), ("Intel feeds", intel_feeds), ("Reddit RSS", reddit_rss),
              ("YC hiring", yc_hiring), ("Show HN", show_hn), ("Stale jobs", stale_jobs), ("Partner directories", partner_directories), ("LinkedIn/X posts", social), ("Google LinkedIn posts", google_posts)]
     tend = [("EU tenders", tenders), ("UK tenders", uk_tenders), ("World Bank tenders", worldbank_tenders), ("Tender portals", portal_tenders), ("Award winners", award_winners), ("TED winners", ted_winners), ("WB winners", wb_winners), ("UK grants", uk_grants)]
     srcs = posts if group == "posts" else tend if group == "tenders" else posts + tend

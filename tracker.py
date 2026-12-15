@@ -304,6 +304,13 @@ def main():
         print(f"{kw!r}: {len(posts)} kept, {added} new")
     if os.getenv("ENABLE_JOBS", "true").lower() == "true":
         new_rows += add_jobs(seen, seen_text, now, ws.spreadsheet)
+    if os.getenv("ENABLE_INTEL", "true").lower() == "true":      # funding news + newsletters (intel_sources.txt)
+        try:
+            import intel
+            intel.collect(ws.spreadsheet)
+            new_rows += intel.job_rows(ws.spreadsheet, seen, now)
+        except Exception as e:
+            print(f"[warn] intel feeds failed: {e}", file=sys.stderr)
     import geo
     TEXT, SRC, LINK = HEADER.index("text"), HEADER.index("source"), HEADER.index("resume_link")
     new_rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) for r in new_rows]   # resume_link (filled later), city, country

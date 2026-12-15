@@ -177,9 +177,18 @@ def _tone_text(post_text):
     return t
 
 
+SPEC_RE = re.compile(r"\(open application\)", re.I)
+SPEC_NOTE = ("IMPORTANT: NO ROLE IS ADVERTISED at this company. This is a speculative approach to a company that has just raised money or "
+             "launched something (the news is in the post below). Set role_title to exactly 'Product Manager'. The opening must say, in one clause, "
+             "what impressed you about the news, then that you would like to be considered for product roles as the team grows. Never say or imply a "
+             "role is open. The closing asks for a short call or to be kept in mind.\n\n")
+
+
 def ai_write(first, post_text, prof):
     """Returns the model's JSON as a dict."""
     from openai import OpenAI
+    if SPEC_RE.search(post_text[:200]):
+        post_text = SPEC_NOTE + post_text
     r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
         model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0.3,
         response_format={"type": "json_object"},
@@ -194,20 +203,21 @@ def ai_write(first, post_text, prof):
     return json.loads(r.choices[0].message.content)
 
 
-def render(first, d, prof):
+def render(first, d, prof, spec=False):
     """Assemble the email from GPT's parts so the layout is always the same."""
     bullets = [b.strip().lstrip("-•* ") for b in d.get("bullets", []) if str(b).strip()]
     bullets = [b for b in bullets if numbers_ok(b)][:4]
     if len(bullets) < 2 or not d.get("opening"):
         raise ValueError("model output unusable (too few valid bullets)")
     role = (d.get("role_title") or prof["role"]).strip()
+    head = f"Why I could add value as a {role}:" if spec else f"Why I'm a strong fit for the {role} role:"
     body = (f"Hi {first},\n\n{d['opening'].strip()}\n\n"
-            f"Why I'm a strong fit for the {role} role:\n"
+            f"{head}\n"
             + "\n".join(f"\u2022 {b}" for b in bullets)
             + f"\n\n{(d.get('closing') or 'My resume is attached. Happy to talk whenever suits you.').strip()}"
             f"\n\nIf this isn't the right fit, just reply and I won't follow up."
             f"\n\nThanks,\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}")
-    return f"Application: {role} | {prof['my_name']}", body
+    return (f"{role} | {prof['my_name']}" if spec else f"Application: {role} | {prof['my_name']}"), body
 
 
 def profile():
@@ -269,7 +279,7 @@ def _role_from_text(text, default):
     m = roles.ROLE_RE.search(head)
     if not m:
         return default
-    return re.sub(r"\s+", " ", head.split(" at ")[0].split(" | ")[0].split(" - ")[0]).strip(" :-|") or default
+    return re.sub(r"\s*\(open application\)", "", re.sub(r"\s+", " ", head.split(" at ")[0].split(" | ")[0].split(" - ")[0])).strip(" :-|") or default
 
 
 def write_first(author, template, prof, post_text, to="", company=""):
@@ -279,7 +289,7 @@ def write_first(author, template, prof, post_text, to="", company=""):
     if os.getenv("OPENAI_API_KEY") and not OPENAI_DEAD["v"]:
         try:
             d = ai_write(first, post_text, prof)
-            return render(first, d, prof)
+            return render(first, d, prof, spec=bool(SPEC_RE.search(post_text[:200])))
         except Exception as e:
             print(f"[warn] OpenAI failed, using template: {e}")
             if re.search(r"quota|billing|insufficient|credit|429|rate.?limit|exceeded", str(e), re.I):

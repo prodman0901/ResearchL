@@ -27,6 +27,7 @@ jobs:
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           ENABLE_X: ${{ vars.ENABLE_X }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # intel feeds: reads funding news / newsletters
   tenders:
     if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}
     runs-on: ubuntu-latest

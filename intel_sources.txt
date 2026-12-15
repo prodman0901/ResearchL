@@ -1,0 +1,29 @@
+# Daily intelligence feeds. Format:  kind | name | RSS/Atom url        (a feed that cannot be reached is skipped and reported)
+# kind: funding   = startup funding / launch news            -> companies to approach for jobs (India) and for dev work (everywhere)
+#       career    = newsletters that list open jobs          -> job rows in the main sheet
+#       freelance = newsletters about companies, markets and founder problems -> dev-work leads
+#
+# Not scrapeable, so not listed: Crunchbase.com, PitchBook, CB Insights and Tracxn put their data behind logins/paywalls or bot
+# blocks. Crunchbase News (news.crunchbase.com) is the free Crunchbase source and is listed below. Dealroom is tried; if its
+# feed is unavailable it is skipped.
+
+funding | TechCrunch Funding | https://techcrunch.com/tag/funding/feed/
+funding | TechCrunch Startups | https://techcrunch.com/category/startups/feed/
+funding | Crunchbase News | https://news.crunchbase.com/feed/
+funding | Dealroom | https://dealroom.co/news/feed
+funding | Inc42 | https://inc42.com/buzz/feed/
+funding | Entrackr | https://entrackr.com/rss
+funding | YourStory | https://yourstory.com/feed
+
+career | Venture Capital Jobs | https://venturecapitaljobs.substack.com/feed
+career | VC Hiring | https://vchiring.substack.com/feed
+career | Ali Rohde Jobs | https://alirohde.substack.com/feed
+career | Next Play | https://nextplay.substack.com/feed
+career | Lenny's Newsletter Jobs | https://www.lennysnewsletter.com/feed
+
+freelance | Lenny's Newsletter | https://www.lennysnewsletter.com/feed
+freelance | The Pragmatic Engineer | https://newsletter.pragmaticengineer.com/feed
+freelance | The Generalist | https://www.generalist.com/feed
+freelance | Not Boring | https://www.notboring.co/feed
+freelance | First Round Review | https://review.firstround.com/feed.xml
+freelance | The Split | https://thesplit.substack.com/feed
