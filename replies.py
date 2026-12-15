@@ -144,16 +144,22 @@ def scan(user, pw, by_addr, by_msgid, since):
     try:
         typ, data = m.uid("SEARCH", None, f"(SINCE {since.strftime('%d-%b-%Y')})")
         nums = data[0].split()[-SCAN_MAX:] if typ == "OK" and data and data[0] else []
-        for num in nums:
-            t, d = m.uid("FETCH", num, f"(BODY.PEEK[HEADER.FIELDS ({HEADER_FIELDS})])")
-            if t != "OK" or not d or not d[0]:
+        for i in range(0, len(nums), 200):                      # headers are fetched 200 messages per request (one request each is far too slow)
+            t, d = m.uid("FETCH", b",".join(nums[i:i + 200]), f"(UID BODY.PEEK[HEADER.FIELDS ({HEADER_FIELDS})])")
+            if t != "OK":
                 continue
-            seen += 1
-            h = core.parse_message(d[0][1] + b"\r\n")
-            ids = set(re.findall(r"<[^>]+>", f"{h['in_reply_to']} {h['references']}"))
-            tgt = next((by_msgid[i] for i in ids if i in by_msgid), None) or by_addr.get(h["from"])
-            if tgt and h["from"] != user and tgt["account"] in (user, ""):
-                found.append((tgt, num, h["message_id"]))
+            for part in d or []:
+                if not isinstance(part, tuple):
+                    continue
+                um = re.search(rb"UID (\d+)", part[0])
+                if not um:
+                    continue
+                seen += 1
+                h = core.parse_message(part[1] + b"\r\n")
+                ids = set(re.findall(r"<[^>]+>", f"{h['in_reply_to']} {h['references']}"))
+                tgt = next((by_msgid[x] for x in ids if x in by_msgid), None) or by_addr.get(h["from"])
+                if tgt and h["from"] != user and tgt["account"] in (user, ""):
+                    found.append((tgt, um.group(1), h["message_id"]))
     finally:
         try: m.logout()
         except Exception: pass

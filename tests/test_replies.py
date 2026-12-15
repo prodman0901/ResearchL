@@ -242,3 +242,26 @@ class Env(unittest.TestCase):
         os.environ["X_TEST_N"] = ""; self.assertEqual(core.env_int("X_TEST_N", 20), 20)
         os.environ["X_TEST_N"] = "7"; self.assertEqual(core.env_int("X_TEST_N", 20), 7)
         os.environ["X_TEST_N"] = "abc"; self.assertEqual(core.env_int("X_TEST_N", 20), 20)
+
+
+class FakeIMAP:
+    def uid(self, cmd, *a):
+        if cmd == "SEARCH":
+            return "OK", [b"11 12 13"]
+        hdr = lambda i, frm, irt="": (f"{i} (UID {i} BODY[HEADER.FIELDS (FROM)] {{10}}".encode(), f"From: {frm}\r\nSubject: s\r\nMessage-ID: <m{i}@x>\r\n{('In-Reply-To: ' + irt + chr(13) + chr(10)) if irt else ''}".encode())
+        return "OK", [hdr(11, "A <hr@acme.com>"), b")", hdr(12, "News <news@spam.com>"), b")", hdr(13, "Z <z@other.com>", "<out1@x>"), b")"]
+    def logout(self): pass
+
+
+class Scan(unittest.TestCase):
+    def test_batch_scan_matches_only_our_threads(self):
+        import replies
+        real = core.connect; core.connect = lambda u, p: FakeIMAP()
+        try:
+            tgt1 = {"kind": "job", "row": {}, "addr": "hr@acme.com", "account": "me@x.com", "msgid": "<out0@x>"}
+            tgt2 = {"kind": "job", "row": {}, "addr": "other@z.com", "account": "me@x.com", "msgid": "<out1@x>"}
+            found, seen = replies.scan("me@x.com", "pw", {"hr@acme.com": tgt1}, {"<out1@x>": tgt2}, NOW)
+        finally:
+            core.connect = real
+        self.assertEqual(seen, 3)
+        self.assertEqual(sorted(x[1] for x in found), [b"11", b"13"])      # the newsletter (12) matched nothing and was dropped

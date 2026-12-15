@@ -108,18 +108,22 @@ def collect(sp):
         try:
             m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw)
             m.select(f'"{_find_sent(m)}"', readonly=True)
-            typ, data = m.search(None, f"(SINCE {since.strftime('%d-%b-%Y')})")
-            for num in (data[0].split()[-600:] if typ == "OK" and data and data[0] else [])[::-1]:
+            typ, data = m.uid("SEARCH", None, f"(SINCE {since.strftime('%d-%b-%Y')})")
+            uids = (data[0].split()[-600:] if typ == "OK" and data and data[0] else [])[::-1]
+            cand = []
+            for i in range(0, len(uids), 200):                  # headers 200 at a time; only replies to OTHER people's mail qualify
+                t, d = m.uid("FETCH", b",".join(uids[i:i + 200]), "(UID BODY.PEEK[HEADER.FIELDS (IN-REPLY-TO SUBJECT)])")
+                for part in (d or []) if t == "OK" else []:
+                    um = re.search(rb"UID (\d+)", part[0]) if isinstance(part, tuple) else None
+                    if not um:
+                        continue
+                    h = core.parse_message(part[1] + b"\r\n")
+                    if h["in_reply_to"] and h["in_reply_to"] not in ours and not re.match(r"(?i)\s*(fwd?:)", h["subject"]):
+                        cand.append(um.group(1))
+            for uid in cand:
                 if len(own) >= N_OWN * (1 if len(boxes) == 1 else 2):
                     break
-                t, d = m.fetch(num, "(BODY.PEEK[HEADER.FIELDS (IN-REPLY-TO SUBJECT)])")
-                if t != "OK" or not d or not d[0]:
-                    continue
-                h = core.parse_message(d[0][1] + b"\r\n")
-                irt = h["in_reply_to"]
-                if not irt or irt in ours or re.match(r"(?i)\s*(fwd?:)", h["subject"]):
-                    continue
-                t, d = m.fetch(num, "(BODY.PEEK[])")
+                t, d = m.uid("FETCH", uid, "(BODY.PEEK[])")
                 msg = core.parse_message(d[0][1]) if t == "OK" and d and d[0] else None
                 if msg and len(msg["text"].split()) >= 4:
                     own.append(sanitize(msg["text"], 700))
