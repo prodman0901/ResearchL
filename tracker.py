@@ -10,7 +10,7 @@ from google.oauth2.service_account import Credentials
 ACTOR = "harvestapi/linkedin-post-search"
 HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
-          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source", "resume_link", "city", "country"]
+          "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source", "resume_link", "city", "country", "fit_score", "company_size", "pay_lpa"]
 POST_URL_COL = HEADER.index("post_url")
 STATUS_COL = HEADER.index("status")
 
@@ -313,7 +313,7 @@ def main():
             print(f"[warn] intel feeds failed: {e}", file=sys.stderr)
     import geo
     TEXT, SRC, LINK = HEADER.index("text"), HEADER.index("source"), HEADER.index("resume_link")
-    new_rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) for r in new_rows]   # resume_link (filled later), city, country
+    new_rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in new_rows]   # resume_link (filled later), city, country, fit_score, company_size, pay_lpa (scoring.py fills the last three)
     new_rows.sort(key=lambda r: -r[HEADER.index("quality")])   # best posts first in the sheet
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")

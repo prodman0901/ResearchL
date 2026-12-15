@@ -269,10 +269,13 @@ INDIA_OR_REMOTE = re.compile(
     r"nagpur|coimbatore|lucknow|bhubaneswar|vadodara|surat|visakhapatnam|mysuru|mysore|remote|work from home|\bwfh\b|anywhere", re.I)
 
 
-def wanted(role_type, text, source):
+MIN_SIZE = int(os.getenv("RESUME_MIN_SIZE", "300"))      # estimated employees (scoring.py); unknown size = no resume yet
+
+
+def wanted(role_type, text, source, size=None):
     """Product role AND (India or remote). Job rows carry 'title | company | location' on line 1; for LinkedIn posts the
     place is somewhere in the opening of the post."""
-    if role_type not in PM_TYPES:
+    if role_type not in PM_TYPES or not (size and size >= MIN_SIZE):
         return False
     first = text.split("\n")[0]
     zone = first if (source != "LinkedIn post" and first.count("|") >= 2) else text[:700]
@@ -305,10 +308,11 @@ def run_sheet(limit, budget_min, workers, reset=False):
         r = r + [""] * (len(head) - len(r))
         if r[link_col].strip() or not r[col["text"]].strip():
             continue
-        if not wanted(r[col["role_type"]], r[col["text"]], r[col["source"]] if "source" in col else ""):
+        sz = r[col["company_size"]].strip() if "company_size" in col else ""
+        if not wanted(r[col["role_type"]], r[col["text"]], r[col["source"]] if "source" in col else "", int(sz) if sz.isdigit() else None):
             continue
         todo.append((i, r))
-    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote without a resume link")
+    print(f"{len(rows) - 1} rows in the sheet, {len(todo)} are PM roles in India/remote at 300+ employee companies without a resume link")
     deadline = time.time() + budget_min * 60
     done, empty = 0, 0
     base_dir = os.path.join(workdir, "r", "base"); os.makedirs(base_dir, exist_ok=True)

@@ -24,7 +24,14 @@ jobs:
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 335 ${{ inputs.reset == 'true' && '--reset' || '' }}
+      - name: company size for every company (decides which roles get a resume: 300+ people)
+        run: python scoring.py --sheet --sizes-only
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+      - run: python resume_tailor.py --sheet --limit "${{ inputs.limit || 0 }}" --budget-min 200 ${{ inputs.reset == 'true' && '--reset' || '' }}
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -32,3 +39,10 @@ jobs:
           OPENAI_MODEL: gpt-4o-mini
           MY_NAME: ${{ vars.MY_NAME }}
           GITHUB_TOKEN: ${{ github.token }}
+      - name: company size, pay and fit score for every row that has none
+        run: python scoring.py --sheet --budget-min 90
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
