@@ -16,6 +16,7 @@ import argparse, concurrent.futures as cf, multiprocessing as mp, hashlib, json,
 import resume_layout as L
 
 BASE = os.getenv("BASE_RESUME", "resume.pdf")
+V2 = os.getenv("RESUME_TEMPLATE", "v2") == "v2"        # v2 = adds the patent line (see resume_layout.py); "v1" = the original layout
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 USAGE = {"in": 0, "out": 0}
 
@@ -65,6 +66,7 @@ _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9&/+'.-]*")
 def _vocab(blocks):
     text = " ".join(L.plain(L.to_markup(b["runs"])) + " " + b.get("label", "") for b in blocks)
     text += " Lokal Spyne Melooha Anaflux Diyler Sahi Walmart Myntra Swiggy Cars24 Anaplan Shark Tank"
+    text += " " + L.PATENT_LABEL + " " + L.plain(L.PATENT_TEXT)                      # patent wording may be reused in the summary
     nums = {n.rstrip(".,") for n in _NUM.findall(text)}
     words = {w.lower().strip(".'-") for w in _TOKEN.findall(text)}
     for w in list(words):                                 # 'in-call' also makes 'in' and 'call' usable on their own
@@ -159,7 +161,7 @@ def _prompt(jd, title, role_type, blocks, base, only=None, feedback=None):
 
 def tailor(jd, title="", role_type="", ask=None, rounds=3):
     """-> ({block id: new markup} for blocks that changed, stats). `ask(prompt)->dict` is injectable for tests."""
-    doc, blocks = L.read_blocks(BASE)
+    doc, blocks = L.read_blocks(BASE, V2)
     doc.close()
     base = {b["id"]: L.to_markup(b["runs"]) for b in blocks}
     nums, words = _vocab(blocks)
@@ -198,12 +200,32 @@ def link_for(repo, rid, fname):
     return f"https://github.com/{repo}/raw/resumes/r/{rid}/{fname}"
 
 
+def one_page(path):
+    """Exactly one page, and no text below the bottom margin or past the right margin."""
+    import pymupdf as fitz
+    d = fitz.open(path)
+    try:
+        if len(d) != 1:
+            return False
+        for b in d[0].get_text("dict")["blocks"]:
+            for l in b.get("lines", []):
+                if l["bbox"][3] > d[0].rect.height - 1 or l["bbox"][2] > L.RIGHT_LIMIT + 1:
+                    return False
+        return True
+    finally:
+        d.close()
+
+
 def build_one(jd, title, role_type, out, ask=None):
     changed, st = tailor(jd, title, role_type, ask=ask)
     if not changed:
         return False, st
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    L.render(BASE, changed, out)
+    L.render(BASE, changed, out, v2=V2)
+    if not one_page(out):                                # never more than one page: a file that is not is discarded, the base resume is used
+        os.remove(out)
+        print("[warn] tailored resume was not a clean single page; using the base resume", file=sys.stderr)
+        return False, st
     return True, st
 
 
@@ -325,7 +347,9 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
     done, empty = 0, 0
     base_dir = os.path.join(workdir, "r", "base"); os.makedirs(base_dir, exist_ok=True)
     base_file = os.path.join(base_dir, fname)
-    if not os.path.exists(base_file):
+    if V2:
+        L.make_v2(BASE, base_file)                       # the untailored resume, with the patent line
+    elif not os.path.exists(base_file):
         open(base_file, "wb").write(open(BASE, "rb").read())
     base_link = link_for(repo, "base", fname)
     def priority(item):                              # highest fit score first, then the biggest company; unscored rows go after

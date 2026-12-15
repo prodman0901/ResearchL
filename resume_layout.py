@@ -147,7 +147,16 @@ def _join_lines(line_runs):
     return merged
 
 
-def read_blocks(path="resume.pdf"):
+# ---- template v2: one patent line under PROJECTS, same single page ----
+AI_LABEL = "AI-led execution:"          # this bullet shrinks from 3 lines to 2; everything below it moves up one line; the patent line fills the gap under PROJECTS
+AI_V2_TEXT = ("Use AI across the product workflow, from **data analysis** and **prototyping** to experiments outside the core product. "
+              "Built **Astrodial** to drive **supply-side feature adoption**.")
+PATENT_LABEL = "Patent (filed in India):"
+PATENT_TEXT = "**Multimodal biometric system** using **knuckle, iris and face**, built for high-security regions."
+SHIFT_PT = 11.25                         # one text line inside a bullet
+
+
+def read_blocks(path="resume.pdf", v2=False):
     """Returns (doc, blocks). Each block: id, kind, label (kept as is), label_style, runs (editable body),
     n_lines, x (left edge of every line), first_x (where the body starts on line 1), ys (baseline of each line), center."""
     doc = fitz.open(path)
@@ -199,6 +208,13 @@ def read_blocks(path="resume.pdf"):
             i = j
             continue
         i += 1
+    if v2:
+        ai = next(b for b in blocks if b.get("label") == AI_LABEL)
+        sahi = next(b for b in blocks if b.get("label") == "Sahi English:")
+        ai["ys_orig"] = list(ai["ys"]); ai["ys"] = ai["ys"][:2]; ai["n_lines"] = 2
+        ai["runs"] = to_runs(AI_V2_TEXT)
+        for b in blocks:
+            b["v2"] = {"ai_last_y": ai["ys_orig"][-1], "sahi_y": sahi["ys"][0], "sahi_x": sahi["x"]}
     return doc, blocks
 
 
@@ -248,18 +264,53 @@ def _ops(block, markup, names):
     return "\n".join(ops) + "\n"
 
 
-def render(src, texts, out):
+_UNIT = re.compile(r"/(?:NonStruct|Lbl) <</MCID \d+ >>BDC\n.*?\nEMC\n", re.S)
+_ANY_Y = re.compile(r"(?:Tm\b)")
+
+
+def _unit_y(u):
+    """Baseline (pt, top-down) of a drawn unit: its text run, or the centre of a bullet dot."""
+    tm = _TM.search(u)
+    if tm:
+        return float(tm.group(3)) * PX
+    m = re.search(r"([\d.]+) ([\d.]+) m\n", u)
+    return float(m.group(2)) * PX if m else None
+
+
+def _patent_ops(meta, names, sahi_dot, sahi_y_px):
+    x0 = meta["sahi_x"]
+    bx = x0 + width(PATENT_LABEL, True) + width(" ", False)
+    runs = to_runs(PATENT_TEXT)
+    if bx + sum(width(t, b) for t, b in runs) > RIGHT_LIMIT:
+        raise RuntimeError("patent line does not fit on one line")
+    ops = ["0 0 0 RG 0 0 0 rg", sahi_dot,                                   # bullet dot (copied from the line above), then the blue label colour
+           ".1216 .2275 .4314 RG .1216 .2275 .4314 rg",
+           f"BT\n/{names[True]} {SIZE / PX:.4f} Tf\n1 0 0 -1 {x0 / PX:.5f} {sahi_y_px:.5f} Tm\n<{_gids(BOLD, PATENT_LABEL)}> Tj\nET",
+           "0 0 0 RG 0 0 0 rg"]
+    x = bx
+    for t, b in runs:
+        ops.append(f"BT\n/{names[b]} {SIZE / PX:.4f} Tf\n1 0 0 -1 {x / PX:.5f} {sahi_y_px:.5f} Tm\n<{_gids(BOLD if b else REG, t)}> Tj\nET")
+        x += width(t, b)
+    return "\n".join(o.strip("\n") for o in ops) + "\n"
+
+
+def render(src, texts, out, v2=False):
     """Copy src with the body of each block named in `texts` ({block id: markup}) replaced. Everything else in the
-    file stays byte-for-byte as it was, and the new text sits in the same place in the content stream (reading order)."""
-    doc, blocks = read_blocks(src)
+    file stays byte-for-byte as it was, and the new text sits in the same place in the content stream (reading order).
+    v2=True also shortens the 'AI-led execution' bullet by one line and adds the patent line, still on one page."""
+    doc, blocks = read_blocks(src, v2)
     page = doc[0]
+    texts = dict(texts)
+    if v2:
+        ai = next(b for b in blocks if b.get("label") == AI_LABEL)
+        texts.setdefault(ai["id"], AI_V2_TEXT)
     todo = {b["id"]: b for b in blocks if b["id"] in texts}
     page.insert_font(fontname="TailoredReg", fontfile=REG_FILE)
     page.insert_font(fontname="TailoredBold", fontfile=BOLD_FILE)
     names = {False: "TailoredReg", True: "TailoredBold"}
     xref = page.get_contents()[0]
     data = doc.xref_stream(xref).decode("latin1")
-    done, removed = set(), {k: 0 for k in todo}
+    done = set()
 
     def hit(m):
         tm = _TM.search(m.group(1))
@@ -267,16 +318,32 @@ def render(src, texts, out):
             return m.group(0)
         x, y = float(tm.group(2)) * PX, float(tm.group(3)) * PX
         for bid, b in todo.items():
-            for k, by in enumerate(b["ys"]):
+            for k, by in enumerate(b.get("ys_orig", b["ys"])):
                 if abs(y - by) < 0.3 and (b["kind"] == "tagline" or k > 0 or x >= b["x"] + b.get("label_w", 0) - 1.5):
-                    removed[bid] += 1
                     if bid in done:
                         return ""
                     done.add(bid)
                     return _ops(b, texts[bid], names)
         return m.group(0)
 
-    new = _BT.sub(hit, data)
+    if not v2:
+        new = _BT.sub(hit, data)
+    else:
+        meta = blocks[0]["v2"]
+        units = list(_UNIT.finditer(data))
+        pre, tail, pieces, ys = data[:units[0].start()], data[units[-1].end():], [], []
+        for u in units:
+            pieces.append(_BT.sub(hit, u.group(0))); ys.append(_unit_y(u.group(0)))
+        lo = next(i for i, y in enumerate(ys) if y is not None and y > meta["ai_last_y"] + 1)
+        hi = max(i for i, y in enumerate(ys) if y is not None and y <= meta["sahi_y"] + 1)
+        dot_i = next(i for i in range(lo, hi + 1) if ys[i] is not None and "BT\n" not in units[i].group(0) and abs(ys[i] - (meta["sahi_y"] - 1.875)) < 0.6)
+        dot_body = "\n".join(units[dot_i].group(0).split("\n")[1:-3])          # the circle's path ops only (no BDC/EMC wrapper, no colour tail)
+        dy = SHIFT_PT / PX
+        body = "".join(pieces[:lo]) + f"1 0 0 1 0 -{dy:g} cm\n" + "".join(pieces[lo:hi + 1]) + f"1 0 0 1 0 {dy:g} cm\n"
+        body += _patent_ops(meta, names, dot_body, meta["sahi_y"] / PX) + "".join(pieces[hi + 1:])
+        new = pre + body + tail
+        # the PROJECTS heading rule sits at the top of the stream (px y=887): move it with the section
+        new = re.sub(r"(45 )(887)( 704 1 re)", lambda m: f"{m.group(1)}{887 - dy:g}{m.group(3)}", new, count=1)
     missing = [k for k in todo if k not in done]
     if missing:
         raise RuntimeError(f"blocks not found in the content stream: {missing}")
@@ -287,3 +354,8 @@ def render(src, texts, out):
         pass
     doc.save(out, garbage=4, deflate=True)
     doc.close()
+
+
+def make_v2(src, out):
+    """The base resume with the patent line (no tailoring)."""
+    render(src, {}, out, v2=True)
