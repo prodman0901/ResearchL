@@ -87,7 +87,7 @@ def quality(post):
 
 
 def keep(post):
-    """Keep quality hiring posts for product, strategy, founder's-office, partnerships, consulting and
+    """Keep quality hiring posts for product, strategy, partnerships and
     investment roles, any location (India, remote, abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
     text = post.get("content") or ""
     return (bool(PM_RE.search(text[:HEAD])) and not excluded(text) and not blocked_company(post.get("author", {}).get("name") if isinstance(post.get("author"), dict) else "", text[:600], "\n".join(EMAIL_RE.findall(text))) and not SEEKER_RE.search(text)

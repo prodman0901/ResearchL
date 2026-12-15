@@ -1,6 +1,6 @@
 """One definition of 'a role worth applying to', shared by tracker.py and mailer.py.
-Product roles plus the adjacent ones: consulting, investment,
-business/growth. Pharma is excluded separately (mailer.PHARMA / tracker.NOISE_RE)."""
+Product roles plus the adjacent ones: investment,
+business/growth. Consultant and founder's/CEO/MD-office roles are deliberately not searched for. Pharma is excluded separately (mailer.PHARMA / tracker.NOISE_RE)."""
 import re
 
 # Too junior: never applied to (checked on the post headline).
@@ -14,23 +14,20 @@ ROLE_RE = re.compile(
     r"|product (lead|head|strateg|ops|operations)"
     r"|corporate development|\bcorp ?dev\b"
     r"|digital transformation|digital (head|lead|manager|product)|transformation (lead|head|manager)"
-    r"|\bAI\b.{0,25}\b(lead|head|manager|transformation|product|program|specialist|consultant)"
+    r"|\bAI\b.{0,25}\b(lead|head|manager|transformation|product|program|specialist)"
     r"|(lead|head|manager|program)\b.{0,25}\bAI\b|\bGen ?AI\b.{0,25}\b(lead|manager|product)"
-    r"|\bMD.?s? office|managing director.?s? office|office of the (MD|CEO|CTO|managing director)|\bCEO.?s? office"
     r"|\bBizOps\b|business operations"
-    r"|growth (manager|lead|head)|head of growth|\bconsultan|\bconsulting\b"
+    r"|growth (manager|lead|head)|head of growth"
     r"|invest(ment|or relations)|venture|\bM&A\b|mergers (and|&) acquisitions|corporate development|private equity|\bVC\b|equity research|program(me)? manager"
     r"|general manager|\bGM\b|\bAVP\b|operations manager|category manager"
-    r"|strategy (manager|lead|head|consultant|director)|business (strategy|head|lead|manager|consultant)|\bfractional\b|\binterim (head|cpo|product)"
-    r"|(freelance|part[- ]?time|contract|contractor|independent)\W+(\w+\W+){0,3}(product|strategy|business|consultan)", re.I)
+    r"|strategy (manager|lead|head|director)|business (strategy|head|lead|manager)|\bfractional\b|\binterim (head|cpo|product)"
+    r"|(freelance|part[- ]?time|contract|contractor|independent)\W+(\w+\W+){0,3}(product|strategy|business)", re.I)
 
 
 def role_type(head):
     h = head
-    if re.search(r"freelance|part[- ]?time|contractor|\bcontract\b|fractional|interim|independent consultant", h, re.I) and re.search(r"product|strategy|business|consultan|\bCPO\b", h, re.I): return "Freelance/Contract"
+    if re.search(r"freelance|part[- ]?time|contractor|\bcontract\b|fractional|interim", h, re.I) and re.search(r"product|strategy|business|\bCPO\b", h, re.I): return "Freelance/Contract"
     if re.search(r"invest(ment|or relations)|venture|\bM&A\b|corporate development|private equity|\bVC\b|equity research", h, re.I): return "Investment"
-    if re.search(r"\bconsultan|\bconsulting\b", h, re.I): return "Consulting"
-    if re.search(r"\bMD.?s? office|managing director.?s? office|office of the|\bCEO.?s? office", h, re.I): return "MD/CEO Office"
     if re.search(r"digital transformation|transformation (lead|head|manager)|digital (head|lead|manager|strategy)", h, re.I): return "Digital Transformation"
     if re.search(r"\bAI\b|\bGen ?AI\b", h) and not re.search(r"product manage", h, re.I): return "AI"
     if re.search(r"corporate development|corp ?dev|bizops|business (head|lead|operations)", h, re.I): return "Business Ops"
@@ -56,11 +53,18 @@ ANALYST_RE = re.compile(r"\banalysts?\b", re.I)
 INVEST_TITLE_RE = re.compile(r"invest|venture|private equity|\bVC\b|\bM&A\b|equity research|corporate development|portfolio|credit|mergers", re.I)
 
 
+# Roles never searched for: consultants, and founder's / CEO / MD office (chief of staff) roles. A PM headline overrides.
+NOT_WANTED_RE = re.compile(r"consultan|consulting|founder.?s?.{0,3}office|\bfounders?.? ?office|\bCEO.?s? office|\bMD.?s? office"
+                           r"|managing director.?s? office|office of the (MD|CEO|CTO|founder|managing director)|chief of staff", re.I)
+
+
 def excluded(text):
-    """True for junior roles (intern/APM/trainee), engineering, sales and analyst roles."""
+    """True for junior roles (intern/APM/trainee), engineering, sales, analyst, consultant and founder's-office roles."""
     if JUNIOR_RE.search(text[:300]):
         return True
     t = text[:150]
+    if NOT_WANTED_RE.search(t) and not PRODUCT_TITLE_RE.search(t):
+        return True
     if ANALYST_RE.search(t) and not INVEST_TITLE_RE.search(t) and not PRODUCT_TITLE_RE.search(t):
         return True
     return bool((ENG_RE.search(t) or SALES_RE.search(t)) and not PRODUCT_TITLE_RE.search(t))

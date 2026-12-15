@@ -5,11 +5,11 @@ site:linkedin.com/posts "hiring" "head of product" Bangalore OR Mumbai OR Delhi 
 site:linkedin.com/posts "hiring" "product manager" Dubai OR Singapore OR London
 site:linkedin.com/posts "hiring" "AI product manager"
 site:linkedin.com/posts "hiring" "strategy manager" OR "head of strategy" "email"
-site:linkedin.com/posts "hiring" "business head" OR "chief of staff" "CEO office"
+site:linkedin.com/posts "hiring" "business head"
 site:linkedin.com/posts "hiring" "venture capital" OR "private equity" associate "product"
-site:linkedin.com/posts "hiring" "digital transformation" manager OR consultant
+site:linkedin.com/posts "hiring" "digital transformation" manager
 site:linkedin.com/posts "hiring" "growth" "product" "share your CV"
-site:linkedin.com/posts "hiring" "fractional" OR "part-time" "product" OR "strategy" consultant
+site:linkedin.com/posts "hiring" "fractional" OR "part-time" "product" OR "strategy"
 site:linkedin.com/posts "visa sponsorship" "product manager" hiring
 site:linkedin.com/posts "relocation" "product manager" hiring Germany OR Netherlands OR UK
 site:linkedin.com/posts "hiring" "technical product manager" remote

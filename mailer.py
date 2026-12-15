@@ -135,8 +135,8 @@ Rules for "bullets":
   domains or years. If the JD asks for something no fact supports, simply do not mention it.
 Plain text only: no markdown, no emojis, no bullet characters inside the strings.
 
-The post has already been judged relevant by code. The role may be product, strategy, founder's office,
-partnerships, consulting, investment, growth or business; adapt the bullets to that kind of role. Never refuse and never return a skip: always write the
+The post has already been judged relevant by code. The role may be product, strategy,
+partnerships, investment, growth or business; adapt the bullets to that kind of role. Never refuse and never return a skip: always write the
 email. Missing requirements are not a reason to hold back: lead with the closest facts (payments, fintech, Diylar
 BFSI/loans, marketplace, AI) and never claim experience that is not in CANDIDATE FACTS."""
 

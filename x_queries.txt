@@ -1,3 +1,2 @@
 # X (Twitter) searches, used only when ENABLE_X=true (the Apify actor is capped on the free plan).
 hiring "product manager" India
-"we are hiring" "founder's office" India
