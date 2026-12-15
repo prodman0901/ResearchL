@@ -152,7 +152,7 @@ def decide(c, mode="draft", auto_classes=AUTO_OK_DEFAULT, automated=False):
 def _chat(system, user, model=None, temperature=0):
     from openai import OpenAI
     r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
-        model=model or os.getenv("OPENAI_MODEL", "gpt-4.1-nano"), temperature=temperature, response_format={"type": "json_object"},
+        model=model or os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=temperature, response_format={"type": "json_object"},
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
     return json.loads(r.choices[0].message.content)
 

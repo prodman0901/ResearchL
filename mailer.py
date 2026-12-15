@@ -9,7 +9,7 @@ from roles import PHARMA_RE, ROLE_RE, blocked_company, excluded
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() != "false"
 MAX_PER_RUN = int(os.getenv("MAX_EMAILS_PER_RUN", "100"))
 STATS = {"first": 0, "f1": 0, "f2": 0, "skipped": 0}   # read by tracker.log_run
-OPENAI = {"usd": 0.0}                                  # running OpenAI cost this run (gpt-4.1-nano prices by default)
+OPENAI = {"usd": 0.0}                                  # running OpenAI cost this run (gpt-4o-mini prices by default)
 MAX_EMAILS_PER_POST = 3     # more than this = a recruiter digest post: never emailed
 PM_HEAD = ROLE_RE
 PHARMA = PHARMA_RE
@@ -193,7 +193,7 @@ def ai_write(first, post_text, prof):
     if SPEC_RE.search(post_text[:200]):
         post_text = SPEC_NOTE + post_text
     r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
-        model=os.getenv("OPENAI_MODEL", "gpt-4.1-nano"), temperature=0.3,
+        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0.3,
         response_format={"type": "json_object"},
         messages=[{"role": "system", "content": SYSTEM_PROMPT},
                   {"role": "user", "content": USER_PROMPT.format(
@@ -201,8 +201,8 @@ def ai_write(first, post_text, prof):
                       tone=_tone_text(post_text), **prof)}])
     u = getattr(r, "usage", None)
     if u:
-        OPENAI["usd"] += (u.prompt_tokens * float(os.getenv("OPENAI_IN_PER_M", "0.10"))
-                          + u.completion_tokens * float(os.getenv("OPENAI_OUT_PER_M", "0.40"))) / 1e6
+        OPENAI["usd"] += (u.prompt_tokens * float(os.getenv("OPENAI_IN_PER_M", "0.15"))
+                          + u.completion_tokens * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
     return json.loads(r.choices[0].message.content)
 
 

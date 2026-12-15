@@ -1,0 +1,22 @@
+name: openai-models
+# Read-only: prints the ids of the OpenAI models this key can use (ids only, nothing private) so the cheapest suitable one can be chosen.
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: pip install -q openai
+      - run: |
+          python - <<'PY'
+          import os
+          from openai import OpenAI
+          c = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+          ids = sorted(m.id for m in c.models.list().data)
+          print("MODELS", len(ids))
+          for i in ids:
+              if any(k in i for k in ("nano", "mini", "gpt-5", "gpt-4.1", "gpt-4o", "gpt-6")) and not any(x in i for x in ("audio", "realtime", "transcribe", "tts", "image", "search", "embedding", "moderation", "instruct", "codex")):
+                  print("MODEL", i)
+          PY
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
