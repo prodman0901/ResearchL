@@ -24,9 +24,9 @@ import reply_core as core
 
 MODE = os.getenv("REPLY_MODE", "draft").strip().lower() or "draft"
 AUTO = os.getenv("REPLY_AUTO_CLASSES", core.AUTO_OK_DEFAULT).strip() or core.AUTO_OK_DEFAULT
-DAILY_MAX = int(os.getenv("REPLY_DAILY_MAX", "20"))
-LOOKBACK = int(os.getenv("REPLY_LOOKBACK_DAYS", "3"))
-SCAN_MAX = int(os.getenv("REPLY_SCAN_MAX", "600"))          # inbox headers looked at per mailbox per run
+DAILY_MAX = core.env_int("REPLY_DAILY_MAX", 20)
+LOOKBACK = core.env_int("REPLY_LOOKBACK_DAYS", 3)
+SCAN_MAX = core.env_int("REPLY_SCAN_MAX", 600)          # inbox headers looked at per mailbox per run
 DRAFT_TAB = "reply_drafts"
 DRAFT_HEADER = ["received_at", "from", "subject", "class", "summary", "draft", "status", "incoming_id", "thread_id", "handled_at", "account", "reason"]
 PROFILE_TAB = "reply_profile"

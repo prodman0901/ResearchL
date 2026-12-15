@@ -27,6 +27,14 @@ SENSITIVE_RES = {
 }
 SENSITIVE = {k: re.compile(v, re.I) for k, v in SENSITIVE_RES.items()}
 AUTO_OK_DEFAULT = "ack,send_resume_again,confirm_interest"
+
+
+def env_int(name, default):
+    """Integer from an env var; an unset repo variable arrives as an empty string, which must mean 'use the default'."""
+    try:
+        return int((os.getenv(name) or "").strip() or default)
+    except ValueError:
+        return default
 CONF_MIN = 0.8
 
 

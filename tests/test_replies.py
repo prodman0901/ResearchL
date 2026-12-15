@@ -235,3 +235,10 @@ class WriterGuard(unittest.TestCase):
             self.assertFalse(used, bad); self.assertIn("Thank you for the update", body)
         body, used = core.write_reply("ack", "Thanks", "Priya", sign, "Lokal 20x", ask=lambda s, u, **k: {"body": "Thank you, that is helpful.\n\n" + sign})
         self.assertTrue(used)
+
+
+class Env(unittest.TestCase):
+    def test_blank_variable_means_default(self):
+        os.environ["X_TEST_N"] = ""; self.assertEqual(core.env_int("X_TEST_N", 20), 20)
+        os.environ["X_TEST_N"] = "7"; self.assertEqual(core.env_int("X_TEST_N", 20), 7)
+        os.environ["X_TEST_N"] = "abc"; self.assertEqual(core.env_int("X_TEST_N", 20), 20)

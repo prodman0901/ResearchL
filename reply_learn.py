@@ -18,8 +18,8 @@ from datetime import datetime, timedelta, timezone
 import reply_core as core
 
 PROFILE_TAB = "reply_profile"
-N_IN, N_OWN = int(os.getenv("LEARN_IN", "60")), int(os.getenv("LEARN_OWN", "40"))
-DAYS = int(os.getenv("LEARN_DAYS", "240"))
+N_IN, N_OWN = core.env_int("LEARN_IN", 60), core.env_int("LEARN_OWN", 40)
+DAYS = core.env_int("LEARN_DAYS", 240)
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 URL_RE = re.compile(r"https?://\S+|www\.\S+|\b[\w-]+\.(?:com|in|io|co|ai|org|net)(?:/\S*)?\b", re.I)
