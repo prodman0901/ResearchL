@@ -36,7 +36,7 @@ jobs:
           DRY_RUN: "false"
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: gpt-4o-mini
+          OPENAI_MODEL: gpt-4.1-nano
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
           APPLY_LIVE: ${{ inputs.live || 'false' }}

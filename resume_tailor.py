@@ -16,7 +16,7 @@ import argparse, concurrent.futures as cf, multiprocessing as mp, hashlib, json,
 import resume_layout as L
 
 BASE = os.getenv("BASE_RESUME", "resume.pdf")
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-nano")
 USAGE = {"in": 0, "out": 0}
 
 SYSTEM = """You tailor ONE candidate's resume wording to ONE job description. Output JSON only.
@@ -352,7 +352,7 @@ def run_sheet(limit, budget_min, workers, reset=False, count_only=False):
         _publish(workdir, len(res), force=reset and done == 0)
         ws.batch_update([{"range": rowcol_to_a1(i, link_col + 1), "values": [[u]]} for i, u in res], value_input_option="RAW")
         done += len(res)
-        usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
+        usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.10")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.40"))) / 1e6
         print(f"{done}/{len(todo)} linked (OpenAI ~${usd:.2f})", flush=True)
     print(f"done: {done} resume links written; {max(len(todo) - done, 0)} left")
 

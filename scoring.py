@@ -14,7 +14,7 @@ Columns written (main sheet):  company_size  (estimated employees)   pay_lpa  (e
 import argparse, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-nano")
 USAGE = {"in": 0, "out": 0}
 USD_INR, EUR_INR, GBP_INR = 88, 96, 112
 TARGET_SIZE, TARGET_LPA = 300, 35
@@ -216,7 +216,7 @@ def run_sheet(budget_min=150, workers=4, sizes_only=False):
             data.append({"range": f"{rowcol_to_a1(n, c_pay + 1)}", "values": [[fmt(lo, hi, stated) if lo is not None else ""]]})
         for i in range(0, len(data), 500):
             ws.batch_update(data[i:i + 500], value_input_option="RAW")
-        usd = (USAGE["in"] * 0.15 + USAGE["out"] * 0.60) / 1e6
+        usd = (USAGE["in"] * 0.10 + USAGE["out"] * 0.40) / 1e6
         print(f"scored {min(s + 200, len(todo))}/{len(todo)} (OpenAI ~${usd:.2f})", flush=True)
 
 

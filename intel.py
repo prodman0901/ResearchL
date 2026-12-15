@@ -30,7 +30,7 @@ FRESH_DAYS = int(os.getenv("INTEL_FRESH_DAYS", "3"))          # only items publi
 MAX_ITEMS = int(os.getenv("INTEL_MAX_ITEMS", "250"))          # per run, caps OpenAI cost
 RESOLVE_MAX = int(os.getenv("INTEL_RESOLVE_MAX", "150"))      # companies whose website/contacts are looked up per run
 JOB_ROWS_MAX = int(os.getenv("INTEL_JOB_ROWS_MAX", "15"))     # 'open application' emails queued per day (real roles are never crowded out)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-nano")
 USAGE = {"in": 0, "out": 0}
 INDIA_SOURCES = {"Inc42", "Entrackr", "YourStory"}
 SAFE_LOCAL = re.compile(r"(founders?|ceo|hello|hi|contact|info|team|business|office|enquiries|inquiries|partnerships|careers|jobs|hr|talent|people)$")
@@ -238,7 +238,7 @@ def collect(sp, ask=None, dry=False):
         if rows:
             ws.append_rows(rows, value_input_option="RAW")
         seen_ws.append_rows([[i["url"]] for i in items], value_input_option="RAW")
-    usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
+    usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.10")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.40"))) / 1e6
     by = {}
     for e in added:
         by[e["kind"]] = by.get(e["kind"], 0) + 1
