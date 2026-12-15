@@ -1,0 +1,278 @@
+"""Reply engine for replies to OUR outreach (job applications in sent_log, dev outreach in dev_leads). Safe by default.
+
+  REPLY_MODE=off     does nothing
+  REPLY_MODE=draft   (default) classifies replies and writes proposed replies to the private sheet tab 'reply_drafts'. Sends NOTHING.
+  REPLY_MODE=live    additionally sends replies, but ONLY for classes in REPLY_AUTO_CLASSES (default: ack, send_resume_again, confirm_interest),
+                     only when the model is confident (>= 0.8) and the message touches no sensitive topic. Everything else stays a draft
+                     or 'needs you'.
+
+Scope: only mail that matches something we sent (a Message-ID we generated, or a recipient we wrote to) is read in full. Personal mail,
+newsletters and anything else in the inbox is never opened. Bodies, subjects and addresses are never printed: logs carry counts only.
+
+Hard stops (never auto-replied): bounces and robots (mailer-daemon, no-reply, Auto-Submitted, Precedence: bulk, List-Unsubscribe, out-of-office),
+anything about pay, notice period, availability / interview times, offers, background checks, documents or legal terms, low confidence,
+and anything not covered by profile.md / reply_profile. 'Not interested' stops the thread forever. One auto-reply per thread per 24 h,
+REPLY_DAILY_MAX (20) per day.
+
+  python replies.py        run once (the workflow replies.yml runs it every two hours)
+"""
+import os, re, smtplib, ssl, sys
+from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr
+
+import reply_core as core
+
+MODE = os.getenv("REPLY_MODE", "draft").strip().lower() or "draft"
+AUTO = os.getenv("REPLY_AUTO_CLASSES", core.AUTO_OK_DEFAULT).strip() or core.AUTO_OK_DEFAULT
+DAILY_MAX = int(os.getenv("REPLY_DAILY_MAX", "20"))
+LOOKBACK = int(os.getenv("REPLY_LOOKBACK_DAYS", "3"))
+SCAN_MAX = int(os.getenv("REPLY_SCAN_MAX", "600"))          # inbox headers looked at per mailbox per run
+DRAFT_TAB = "reply_drafts"
+DRAFT_HEADER = ["received_at", "from", "subject", "class", "summary", "draft", "status", "incoming_id", "thread_id", "handled_at", "account", "reason"]
+PROFILE_TAB = "reply_profile"
+LIVE_STATES = {"sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "replied"}   # not_interested is absent on purpose: stopped forever
+HEADER_FIELDS = "FROM SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES AUTO-SUBMITTED PRECEDENCE LIST-UNSUBSCRIBE X-AUTOREPLY X-AUTORESPOND X-AUTO-RESPONSE-SUPPRESS"
+
+
+# ---------- the decision for one matched message (pure: no network, no sheet) ----------
+def handle(msg, target, mode=MODE, auto_classes=AUTO, ask=None, now=None):
+    """msg: parsed message (reply_core.parse_message). target: {'kind': 'job'|'dev', ...}. Returns a plan:
+       {action, reason, intent, summary, class, status, draft, attach_resume, row_update{...}}  (nothing is sent here)"""
+    now = now or datetime.now(timezone.utc)
+    stamp = now.strftime(core.STAMP)
+    automated = core.is_automated(msg["headers"], msg["from"], msg["subject"])
+    c = core.classify(msg["text"], msg["subject"], automated, ask)
+    c["sensitive"] = sorted(set(c.get("sensitive") or []) | set(core.sensitive_tags(f"{msg['subject']}\n{msg['text']}")))
+    if target["kind"] == "dev" and c["intent"] in ("send_resume_again", "confirm_interest"):
+        c["intent"], c["confidence"] = "asks_question", min(float(c.get("confidence") or 0), 0.5)     # a dev client asking for a 'resume' is not routine
+    action, reason = core.decide(c, mode, auto_classes, automated)
+    if target["kind"] == "dev" and action == "auto" and c["intent"] != "ack":
+        action, reason = "draft", "dev threads: only acknowledgements are auto-sent"
+    plan = {"action": action, "reason": reason, "intent": c["intent"], "summary": c["summary"], "class": core.fu_class(c["intent"]),
+            "draft": "", "attach_resume": False, "status": "", "row": {"reply_class": core.fu_class(c["intent"]), "reply_at": stamp}}
+    if action == "ignore":
+        plan["status"] = "ignored (automatic)"
+        if core.looks_like_ooo(msg["subject"], msg["text"]):
+            plan["row"]["next_action"] = "postpone:" + core.postpone_date(c.get("return_date"), now.date())
+        return plan
+    if action == "stop":
+        plan["status"] = "stopped (not interested)"
+        plan["row"].update(status="not_interested", next_action="stop")
+        return plan
+    if action == "postpone":
+        plan["status"] = "postponed"
+        plan["row"]["next_action"] = "postpone:" + core.postpone_date(c.get("return_date"), now.date())
+        return plan
+    # a person wrote and something has to be answered: write the reply (draft or live), thread stays 'replied' so no follow-up goes out
+    body, used_model = core.write_reply(c["intent"] if action in ("draft", "auto") else "other", msg["text"], target.get("first_name", ""),
+                                        target["signoff"], target["facts"], target.get("style", ""), ask)
+    plan["draft"] = body
+    plan["attach_resume"] = c["intent"] == "send_resume_again" and action in ("auto", "draft") and target["kind"] == "job"
+    plan["status"] = {"auto": "send now", "draft": "draft", "escalate": "needs you"}[action]
+    plan["row"].update(status="replied", next_action="needs you" if action == "escalate" else "engine")
+    return plan
+
+
+# ---------- sheet helpers ----------
+def _tab(sp, name, header):
+    try:
+        ws = sp.worksheet(name)
+    except Exception:
+        ws = sp.add_worksheet(name, 3000, len(header)); ws.update(range_name="A1", values=[header]); ws.freeze(rows=1)
+    return ws
+
+
+def load_style(sp):
+    """(style guide text, facts he has stated in past replies) from the private reply_profile tab."""
+    try:
+        rows = sp.worksheet(PROFILE_TAB).get_all_values()[1:]
+    except Exception:
+        return "", ""
+    style = "\n".join(f"{r[1]}: {r[2]}" for r in rows if len(r) > 2 and r[1] != "stated_facts")
+    facts = "\n".join(r[2] for r in rows if len(r) > 2 and r[1] == "stated_facts")
+    return style, facts
+
+
+def _first_name(row, kind):
+    import mailer
+    if kind == "dev":
+        n = (row.get("name") or "").split()
+        return n[0].title() if n else ""
+    g = mailer.greeting_name(row.get("author", ""), row.get("to", ""))
+    return "" if g.lower() in ("there", "team", "hiring team", "") else g
+
+
+def targets(sp):
+    """Every thread we started: [{'kind','row','addr','account','msgid','first_sent', ...}] plus the writers' context."""
+    import mailer, dev_send
+    out = []
+    try:
+        job_ws = sp.worksheet(mailer.LOG_TAB)
+        jobs = mailer.load_log_rows(job_ws)
+    except Exception:
+        job_ws, jobs = None, []
+    primary = mailer.senders()[0]["user"].lower()
+    for r in jobs:
+        if r["status"] in LIVE_STATES and r["first_sent"]:
+            out.append({"kind": "job", "row": r, "addr": r["to"].lower(), "account": (r.get("sender") or primary).lower(), "msgid": r["message_id"]})
+    dev_ws, dev_rows = None, []
+    try:
+        dev_ws = sp.worksheet(dev_send.TAB)
+        for i, v in enumerate(dev_ws.get_all_values()[1:], start=2):
+            r = dict(zip(dev_send.HEADER, v + [""] * len(dev_send.HEADER))); r["_row"] = i; r["_orig"] = tuple(r[h] for h in dev_send.HEADER); dev_rows.append(r)
+    except Exception:
+        pass
+    for r in dev_rows:
+        if r["status"] in LIVE_STATES and r["first_sent"] and r["email"]:
+            out.append({"kind": "dev", "row": r, "addr": r["email"].lower(), "account": (r.get("sender") or "").lower(), "msgid": r["message_id"]})
+    return out, job_ws, jobs, dev_ws, dev_rows
+
+
+def mailboxes():
+    import mailer
+    box = {a["user"].lower(): a["pw"] for a in mailer.senders()}
+    for pair in re.split(r"[;\n,]+", os.environ.get("DEV_SENDERS", "")):
+        if ":" in pair:
+            u, p = pair.split(":", 1); box[u.strip().lower()] = p.strip().replace(" ", "")
+    return box
+
+
+def scan(user, pw, by_addr, by_msgid, since):
+    """Headers of the last LOOKBACK days; returns [(target, uid)] for mail that matches a thread of ours. Nothing else is read or kept."""
+    m = core.connect(user, pw)
+    found, seen = [], 0
+    try:
+        typ, data = m.uid("SEARCH", None, f"(SINCE {since.strftime('%d-%b-%Y')})")
+        nums = data[0].split()[-SCAN_MAX:] if typ == "OK" and data and data[0] else []
+        for num in nums:
+            t, d = m.uid("FETCH", num, f"(BODY.PEEK[HEADER.FIELDS ({HEADER_FIELDS})])")
+            if t != "OK" or not d or not d[0]:
+                continue
+            seen += 1
+            h = core.parse_message(d[0][1] + b"\r\n")
+            ids = set(re.findall(r"<[^>]+>", f"{h['in_reply_to']} {h['references']}"))
+            tgt = next((by_msgid[i] for i in ids if i in by_msgid), None) or by_addr.get(h["from"])
+            if tgt and h["from"] != user and tgt["account"] in (user, ""):
+                found.append((tgt, num, h["message_id"]))
+    finally:
+        try: m.logout()
+        except Exception: pass
+    return found, seen
+
+
+def fetch_full(user, pw, num):
+    m = core.connect(user, pw)
+    try:
+        t, d = m.uid("FETCH", num, "(BODY.PEEK[])")
+        return core.parse_message(d[0][1]) if t == "OK" and d and d[0] else None
+    finally:
+        try: m.logout()
+        except Exception: pass
+
+
+def send(plan, msg, target, user, pw, resume):
+    import mailer
+    subj = "Re: " + re.sub(r"^(re:\s*)+", "", msg["subject"], flags=re.I)
+    out = mailer.compose(msg["from"], subj, plan["draft"], resume if plan["attach_resume"] else None, reply_to_id=msg["message_id"], sender=user)
+    refs = f"{msg['references']} {msg['message_id']}".strip()
+    out.replace_header("References", refs)
+    sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
+    try:
+        sv.login(user, pw); sv.send_message(out)
+    finally:
+        try: sv.quit()
+        except Exception: pass
+
+
+def run(sp):
+    import mailer, dev_send
+    if MODE == "off":
+        print("Reply engine is OFF (REPLY_MODE=off)."); return
+    if MODE not in ("draft", "live"):
+        print(f"Unknown REPLY_MODE={MODE!r}: running as draft");
+    mode = "live" if MODE == "live" else "draft"
+    now = datetime.now(timezone.utc)
+    tgts, job_ws, jobs, dev_ws, dev_rows = targets(sp)
+    drafts_ws = _tab(sp, DRAFT_TAB, DRAFT_HEADER)
+    dvals = drafts_ws.get_all_values()[1:]
+    done_ids = {r[7] for r in dvals if len(r) > 7}
+    day0 = (now + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+    sent_today = sum(1 for r in dvals if len(r) > 9 and r[6].startswith("sent") and (core._ts(r[9]) or now - timedelta(days=9)) >= day0)
+    recent_threads = {r[8] for r in dvals if len(r) > 9 and r[6].startswith("sent") and (core._ts(r[9]) or now - timedelta(days=9)) > now - timedelta(hours=24)}
+    style, stated = load_style(sp)
+    prof = mailer.profile()
+    resume = os.getenv("RESUME_PATH", "resume.pdf")
+    boxes = mailboxes()
+    print(f"Reply engine: mode={mode}, {len(tgts)} threads of ours, {len(boxes)} mailbox(es)")
+    new_rows, stats = [], {"matched": 0, "ignored": 0, "stopped": 0, "postponed": 0, "draft": 0, "needs you": 0, "sent": 0}
+    by_acct = {}
+    for t in tgts:
+        by_acct.setdefault(t["account"] or next(iter(boxes), ""), []).append(t)
+    for user, ts in by_acct.items():
+        if user not in boxes:
+            continue
+        by_addr = {t["addr"]: t for t in ts}
+        by_msgid = {t["msgid"]: t for t in ts if t["msgid"]}
+        try:
+            found, seen = scan(user, boxes[user], by_addr, by_msgid, now - timedelta(days=LOOKBACK))
+        except Exception as e:
+            print(f"[warn] mailbox scan failed ({type(e).__name__})"); continue
+        print(f"mailbox {user.split('@')[0][:3]}***: {seen} recent messages looked at, {len(found)} belong to our threads")
+        for tgt, num, mid in found:
+            if mid in done_ids:
+                continue
+            try:
+                msg = fetch_full(user, boxes[user], num)
+            except Exception as e:
+                print(f"[warn] fetch failed ({type(e).__name__})"); continue
+            if not msg or msg["date"] < (core._ts(tgt["row"].get("first_sent")) or now - timedelta(days=LOOKBACK)):
+                continue
+            stats["matched"] += 1
+            if tgt["kind"] == "job":
+                facts = mailer.CANDIDATE_FACTS + ('\nSTATED BY YATHARTH IN PAST REPLIES:\n' + stated if stated else '')
+                sign = f"Thanks,\n{prof['my_name']}\n{prof['my_phone']}\n{prof['my_linkedin']}"
+            else:
+                me = dev_send.ident(); facts = mailer.CANDIDATE_FACTS + ('\nSTATED BY YATHARTH IN PAST REPLIES:\n' + stated if stated else '')
+                sign = f"Thanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}".strip()
+            ctx = dict(tgt, first_name=_first_name(tgt["row"], tgt["kind"]), signoff=sign, facts=facts, style=style)
+            plan = handle(msg, ctx, mode)
+            thread = tgt["msgid"] or tgt["addr"]
+            action, status = plan["action"], plan["status"]
+            if action == "auto":
+                if sent_today >= DAILY_MAX:
+                    action, status = "draft", "draft (daily cap reached)"
+                elif thread in recent_threads:
+                    action, status = "draft", "draft (already replied in the last 24h)"
+                else:
+                    try:
+                        send(plan, msg, tgt, user, boxes[user], resume)
+                        action = status = "sent (auto)"; sent_today += 1; recent_threads.add(thread); stats["sent"] += 1
+                    except Exception as e:
+                        action, status = "draft", f"draft (send failed: {type(e).__name__})"
+            tgt["row"].update(plan["row"])
+            key = {"ignore": "ignored", "stop": "stopped", "postpone": "postponed"}.get(plan["action"]) or ("needs you" if plan["action"] == "escalate" else "draft")
+            if status.startswith("sent"):
+                key = None
+            if key:
+                stats[key] += 1
+            new_rows.append([msg["date"].strftime(core.STAMP), msg["from"], msg["subject"][:120], plan["class"], plan["summary"], plan["draft"], status,
+                             mid, thread, now.strftime(core.STAMP), user, plan["reason"]])
+            done_ids.add(mid)
+    if new_rows:
+        drafts_ws.append_rows(new_rows, value_input_option="RAW")
+    if job_ws is not None and jobs:
+        mailer.save_log(job_ws, jobs)
+    if dev_ws is not None:
+        from gspread.utils import rowcol_to_a1
+        for r in dev_rows:
+            if tuple(r[h] for h in dev_send.HEADER) != r["_orig"]:
+                dev_ws.update(range_name=f"A{r['_row']}:{rowcol_to_a1(r['_row'], len(dev_send.HEADER))}", values=[[r[h] for h in dev_send.HEADER]])
+    print("Reply engine done: " + ", ".join(f"{k} {v}" for k, v in stats.items()) + (" (draft mode: nothing was sent)" if mode == "draft" else ""))
+
+
+if __name__ == "__main__":
+    import json
+    import gspread
+    from google.oauth2.service_account import Credentials
+    creds = Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]), scopes=["https://www.googleapis.com/auth/spreadsheets"])
+    run(gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]))

@@ -1,0 +1,28 @@
+name: reply-learn
+# Learns how Yatharth writes from real replies, for the reply engine. Manual only. It reads the inbox INSIDE this job, strips names, addresses,
+# links and phone numbers, distils a style-and-facts guide with the model, and writes it ONLY to the private sheet tab `reply_profile`.
+# It prints counts only: this repo is public, so nothing from any email may appear in these logs. Re-run any time to refresh the guide.
+on:
+  workflow_dispatch:
+concurrency: {group: reply-learn, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python reply_learn.py
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SENDERS: ${{ secrets.SENDERS }}
+          DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
+          MY_NAME: ${{ vars.MY_NAME }}

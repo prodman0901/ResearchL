@@ -44,6 +44,9 @@ ACTIVE = {"sent"} | {f"followup{i} sent" for i in range(1, 5)}   # statuses that
 def next_followup(r):
     """('f1'..'f5', n) when this row is due its next follow-up (days counted from the first email), else None."""
     st, age = r.get("status", ""), days_since(r.get("first_sent", ""))
+    na = r.get("next_action") or ""
+    if na.startswith("postpone:") and datetime.now(timezone.utc).strftime("%Y-%m-%d") < na[9:19]:
+        return None                    # they asked us to come back later (reply_core.triage_rows): wait for that date
     for n in range(1, 6):
         if st == ("sent" if n == 1 else f"followup{n-1} sent"):
             return (f"f{n}", n) if age >= FU_DAYS[n - 1] else None
@@ -51,7 +54,7 @@ def next_followup(r):
 LOG_TAB = "sent_log"
 LOG_HEADER = ["to", "status", "first_sent", "followup1_sent", "followup2_sent",
               "author", "subject", "body", "post_url", "message_id", "sender",
-              "followup3_sent", "followup4_sent", "followup5_sent"]
+              "followup3_sent", "followup4_sent", "followup5_sent", "reply_class", "reply_at", "next_action"]
 
 # ---- Generic follow-ups (same for everyone). Edit freely. -------------------
 FOLLOWUP_1 = """Hi {first_name},
@@ -310,6 +313,7 @@ def write_first(author, template, prof, post_text, to="", company=""):
 def status_text(r):
     """Human-readable status for the main tracker sheet, from a sent_log row."""
     s, d = r.get("status", ""), (r.get("first_sent") or "")[:10]
+    if s == "not_interested": return "Not interested (stopped)"
     if s == "replied": return "Replied"
     if s == "queued": return "Queued to send (spread over 24h)"
     if s == "bounced": return "Bounced (bad address)"
@@ -392,9 +396,20 @@ def send_due(spreadsheet):
         print(f"DRY RUN: {len(queued)} emails queued, nothing sent"); return rows
     accts = senders(); primary = accts[0]["user"].lower()
     own = lambda r: (r.get("sender") or primary).lower()
+    pw_for = {a["user"].lower(): a["pw"] for a in accts}
+    try:                                                             # after the day-3 follow-up: read the reply (if any) before the next follow-up goes
+        import reply_core
+        n_tri = reply_core.triage_rows(rows, lambda r: r["to"], lambda r: bool(next_followup(r)), lambda r: (own(r), pw_for.get(own(r), accts[0]["pw"])))
+        if n_tri:
+            print(f"Reply triage: {n_tri} threads read before their next follow-up "
+                  f"(stopped {sum(1 for r in rows if r.get('_triaged') and r['status'] == 'not_interested')}, "
+                  f"handed to the reply engine {sum(1 for r in rows if r.get('_triaged') and r['next_action'] == 'engine')}, "
+                  f"postponed {sum(1 for r in rows if r.get('_triaged') and (r['next_action'] or '').startswith('postpone'))})")
+    except Exception as e:
+        print(f"[warn] reply triage skipped ({type(e).__name__})")
     for a in accts:                                                  # each mailbox checks the replies/bounces of its own emails
         mine = [r for r in rows if own(r) == a["user"].lower()]
-        check_replies(mine, ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
+        check_replies([r for r in mine if not r.get("_triaged")], ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
     now_utc = datetime.now(timezone.utc)
     stamps = [(parse_ts(r[c]), r["to"]) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
     kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
@@ -510,6 +525,7 @@ def send_due(spreadsheet):
                     else:
                         n = int(kind[1])
                         r["status"], r[FU_COLS[n - 1]] = f"followup{n} sent", now()
+                        r["next_action"] = ""
                     domains[dom] = domains.get(dom, 0) + 1
                     if sent_total[0] % 3 == 0: save_log(log, rows)
                 time.sleep(random.uniform(GAP_MIN, GAP_MAX))        # each account paces itself, all accounts run at the same time
@@ -530,6 +546,8 @@ def send_due(spreadsheet):
 def load_log_rows(log):
     """Reads sent_log. Every row remembers its sheet row number and original values, so a save only touches the rows that changed
     (the daily search and the sender can then run at the same time without overwriting each other)."""
+    if log.col_count < len(LOG_HEADER):
+        log.add_cols(len(LOG_HEADER) - log.col_count)            # reply_class / reply_at / next_action were added at the end
     vals = log.get_all_values()
     if not vals:
         log.update(range_name="A1", values=[LOG_HEADER]); vals = [LOG_HEADER]

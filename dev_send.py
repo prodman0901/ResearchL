@@ -3,7 +3,9 @@ Account order: job accounts first (spare quota only, and only when no job email 
 import os, random, re, smtplib, ssl, sys, time
 from datetime import datetime, timedelta, timezone
 import mailer
-from devleads import HEADER, TAB
+from devleads import HEADER as _BASE_HEADER, TAB
+
+HEADER = _BASE_HEADER + ["reply_class", "reply_at", "next_action"]      # reply-aware follow-ups (reply_core.py); appended at the END of dev_leads
 
 PITCH = {   # key: (what we sell, what the buyer is working on). Always a complete engagement, with a paid discovery first, never a small task.
  "fde": ("forward-deployed AI engineering: we embed with your team, then design, build and deploy a production AI system inside your stack", "putting AI into production inside your own systems"),
@@ -85,6 +87,10 @@ def run(spreadsheet):
     except Exception as e:
         print(f"[warn] could not read job log, using only the dedicated dev account: {e}")
     ws = spreadsheet.worksheet(TAB)
+    if ws.col_count < len(HEADER):
+        ws.resize(cols=len(HEADER))
+    if len(ws.row_values(1)) < len(HEADER):
+        ws.update(range_name="A1", values=[HEADER])
     vals = ws.get_all_values()
     rows = []
     for i, v in enumerate(vals[1:], start=2):
@@ -112,9 +118,18 @@ def run(spreadsheet):
     def stamp(r):
         from gspread.utils import rowcol_to_a1
         ws.update(range_name=f"A{r['_row']}:{rowcol_to_a1(r['_row'], len(HEADER))}", values=[[r[h] for h in HEADER]])
+    try:                                                   # after the day-3 follow-up: read the reply (if any) before the next follow-up goes
+        import reply_core
+        n_tri = reply_core.triage_rows([r for r in rows if r["email"]], lambda r: r["email"],
+                                       lambda r: bool(mailer.next_followup(r)) and (r["sender"] or "").lower() in pw,
+                                       lambda r: ((r["sender"] or "").lower(), pw.get((r["sender"] or "").lower(), "")))
+        if n_tri:
+            print(f"Dev reply triage: {n_tri} threads read before their next follow-up")
+    except Exception as e:
+        print(f"[warn] dev reply triage skipped ({type(e).__name__})")
     for u in {(r["sender"] or "").lower() for r in rows if r["status"] in mailer.ACTIVE} & set(pool):   # reply / bounce check per mailbox
         act = [{"to": r["email"], "status": r["status"], "first_sent": r["first_sent"], "_r": r} for r in rows if (r["sender"] or "").lower() == u and r["status"] in mailer.ACTIVE]
-        mailer.check_replies(act, mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
+        mailer.check_replies([x for x in act if not x["_r"].get("_triaged")], mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
         for a in act: a["_r"]["status"] = a["status"]
     sent = 0
     def tier_of(r):
@@ -150,6 +165,7 @@ def run(spreadsheet):
             r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u)
         else:
             r["status"], r[fu_cols[kind - 1]] = f"followup{kind} sent", mailer.now()
+            r["next_action"] = ""
         stamp(r)
         time.sleep(random.uniform(40, 120))
         if sent >= int(os.getenv("DEV_MAX_PER_RUN", "12")): break

@@ -63,6 +63,7 @@ jobs:
           DEV_SEND: ${{ vars.DEV_SEND }}
           DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # reads replies before later follow-ups (reply_core.triage_rows)
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           SENDERS: ${{ secrets.SENDERS }}
           DEV_NAME: ${{ vars.DEV_NAME }}
