@@ -22,13 +22,36 @@ def tab(sp, name, header):
         t = sp.add_worksheet(name, 3000, len(header)); t.update(range_name="A1", values=[header]); return t
 
 
+def _unwrap(href):
+    """LinkedIn-style redirect hrefs carry the real target in a url= / applyUrl= parameter."""
+    from urllib.parse import urlparse, parse_qs, unquote
+    q = parse_qs(urlparse(href).query)
+    for k in ("url", "applyUrl", "redirect", "redirectUrl", "target"):
+        for v in q.get(k, []):
+            v = unquote(v)
+            if v.startswith("http") and not BOARD_ONLY.search(v):
+                return v
+    return ""
+
+
 def external_apply_link(browser, url):
+    """Public job page -> the employer's own apply page (what the 'Apply' button redirects to)."""
     pg = browser.new_page()
     try:
         pg.goto(url, wait_until="domcontentloaded", timeout=30000); pg.wait_for_timeout(2500)
-        for h in pg.eval_on_selector_all("a[href^='http']", "e=>e.filter(a=>/apply|company site|employer|company website/i.test(a.innerText+a.title)).map(a=>a.href)"):
+        hrefs = pg.eval_on_selector_all("a[href^='http']", "e=>e.filter(a=>/apply|company site|employer|company website/i.test(a.innerText+a.title+a.getAttribute('data-tracking-control-name')+a.className+a.href)).map(a=>a.href)")
+        for h in hrefs:
             if not BOARD_ONLY.search(h):
                 return h
+        for h in hrefs:                                    # e.g. linkedin.com/jobs/view/externalApply/123?url=<employer>
+            real = _unwrap(h)
+            if real:
+                return real
+        for h in hrefs:                                    # no url= parameter: follow the redirect and take where it lands
+            if re.search(r"externalApply|/redirect|/apply", h, re.I):
+                r = pg.context.request.get(h, max_redirects=8, timeout=20000)
+                if r.url and not BOARD_ONLY.search(r.url):
+                    return r.url
     except Exception:
         pass
     finally:
@@ -173,7 +196,7 @@ def batch(sp, shard, shards):
     ws = sp.sheet1
     rows = ws.get_all_values(); h = rows[0]; ix = {c: i for i, c in enumerate(h)}
     log = tab(sp, "apply_log", LOG_H); assist = tab(sp, "assisted_apply", ASSIST_H)
-    done = {r[3] for r in log.get_all_values()[1:] if len(r) > 3}
+    done = {r[3] for r in log.get_all_values()[1:] if len(r) > 4 and r[4] == "applied"}     # failed tries are retried
     who0 = formfill.me()
     if not who0["email"] or not who0["name"]:
         print("MY_NAME / SMTP_USER missing: cannot fill forms"); return
@@ -214,6 +237,13 @@ def batch(sp, shard, shards):
                 upd.append((n, "Applied (auto)"))
             elif result == "fallback":
                 assistrows.append([comp, role, link, why, now]); upd.append((n, "To do: assisted apply"))
+            if LIVE and result == "applied":              # record every submission at once: a cancelled run must not lose it
+                try:
+                    log.append_rows([logrows[-1]], value_input_option="RAW")
+                    ws.update_cell(n, ix["status"] + 1, "Applied (auto)")
+                    logrows.pop(); upd.pop()
+                except Exception as e:
+                    print("  [warn] could not record immediately:", str(e)[:80])
         b.close()
     if logrows: log.append_rows(logrows, value_input_option="RAW")
     if assistrows: assist.append_rows(assistrows, value_input_option="RAW")
