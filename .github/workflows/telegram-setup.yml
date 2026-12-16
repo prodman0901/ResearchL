@@ -1,0 +1,11 @@
+name: Telegram setup
+on: workflow_dispatch
+jobs:
+  chat-id:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python telegram_setup.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
