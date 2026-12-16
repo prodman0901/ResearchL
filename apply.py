@@ -164,6 +164,66 @@ def run(sp):
         print("  ", r[1], "|", r[2], "|", r[4], "-", r[5])
 
 
+def batch(sp, shard, shards):
+    """Apply to sheet roles that have a tailored resume, with each role's own resume. One shard of N runs in parallel.
+    Rows are ordered by fit_score; links already in apply_log are skipped. Needs APPLY_LIVE=true to submit."""
+    import requests, tempfile
+    from playwright.sync_api import sync_playwright
+    from gspread.utils import rowcol_to_a1
+    ws = sp.sheet1
+    rows = ws.get_all_values(); h = rows[0]; ix = {c: i for i, c in enumerate(h)}
+    log = tab(sp, "apply_log", LOG_H); assist = tab(sp, "assisted_apply", ASSIST_H)
+    done = {r[3] for r in log.get_all_values()[1:] if len(r) > 3}
+    who0 = formfill.me()
+    if not who0["email"] or not who0["name"]:
+        print("MY_NAME / SMTP_USER missing: cannot fill forms"); return
+    cand = []
+    for n, r in enumerate(rows[1:], start=2):
+        r = r + [""] * len(h)
+        st = r[ix["status"]]
+        if st and not st.startswith("To do"):
+            continue                                      # already emailed / applied / replied / skipped
+        res = r[ix["resume_link"]].strip()
+        link = next((l.strip() for l in re.split(r"[,\s]+", r[ix["apply_links"]]) if l.startswith("http")), "") or \
+            (r[ix["post_url"]] if r[ix["post_url"]].startswith("http") and not st.startswith("To do: DM") else "")
+        if res.startswith("https://github.com/prodman0901/ResearchL/raw/resumes/r/") and link and link not in done:
+            try:
+                fs = float(r[ix["fit_score"]] or 0)
+            except ValueError:
+                fs = 0
+            cand.append((-fs, n, link, res, r[ix["company"]], (r[ix["role_type"]] or "")[:80]))
+    cand.sort()
+    mine = [c for i, c in enumerate(cand) if i % shards == shard][:MAX_PER_RUN]
+    print(f"shard {shard}/{shards}: {len(cand)} candidates overall, {len(mine)} for this shard (live={LIVE})", flush=True)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    logrows, assistrows, upd = [], [], []
+    tmp = tempfile.mkdtemp()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        for _, n, link, res, comp, role in mine:
+            try:
+                path = os.path.join(tmp, f"{n}.pdf")
+                open(path, "wb").write(requests.get(res, timeout=30).content)
+                formfill.CODE_COMPANY = comp
+                result, why = attempt(b, link, dict(who0, resume=path))
+            except Exception as e:
+                result, why = "fallback", f"error: {str(e)[:80]}"
+            print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)
+            logrows.append([now, comp, role, link, result, why])
+            if result == "applied":
+                upd.append((n, "Applied (auto)"))
+            elif result == "fallback":
+                assistrows.append([comp, role, link, why, now]); upd.append((n, "To do: assisted apply"))
+        b.close()
+    if logrows: log.append_rows(logrows, value_input_option="RAW")
+    if assistrows: assist.append_rows(assistrows, value_input_option="RAW")
+    if LIVE and upd:
+        ws.batch_update([{"range": rowcol_to_a1(n, ix["status"] + 1), "values": [[s]]} for n, s in upd])
+    c = {}
+    for r in logrows: c[r[4]] = c.get(r[4], 0) + 1
+    print("shard done:", c)
+
+
 def demo():
     """Dry run on one live job per ATS type, to see what the filler does. No submission."""
     import ats
@@ -208,6 +268,9 @@ if __name__ == "__main__":
         formfill.inbox_check()
     elif len(sys.argv) > 2 and sys.argv[1] == "url":
         single(sys.argv[2])
+    elif len(sys.argv) > 3 and sys.argv[1] == "batch":
+        import tracker
+        batch(tracker.open_sheet().spreadsheet, int(sys.argv[2]), int(sys.argv[3]))
     elif len(sys.argv) > 1 and sys.argv[1] == "demo":
         demo()
     else:

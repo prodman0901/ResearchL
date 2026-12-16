@@ -109,6 +109,9 @@ def fill(page, who=None):
     return filled, list(dict.fromkeys(m for m in missing if m))
 
 
+CODE_COMPANY = ""
+
+
 def _code_from_inbox(since_ts):
     """Newest Greenhouse security-code email received after since_ts (reads the applicant's own inbox via IMAP)."""
     import imaplib, email, time
@@ -124,6 +127,9 @@ def _code_from_inbox(since_ts):
             subj = str(email.header.make_header(email.header.decode_header(msg.get("Subject", ""))))
             if not re.search(r"security code", subj, re.I):
                 continue
+            tok = next((w for w in re.findall(r"[A-Za-z0-9]{3,}", CODE_COMPANY)), "")
+            if tok and tok.lower() not in subj.lower():
+                continue                                  # a code for another company's application (parallel runs)
             if parsedate_to_datetime(msg["Date"]).timestamp() < since_ts:
                 continue
             body = ""
@@ -159,7 +165,8 @@ def inbox_check():
         print("imap error:", str(e)[:150])
 
 
-def _wait_for_code(minutes=10, since=None):
+def _wait_for_code(minutes=None, since=None):
+    minutes = minutes or float(os.getenv("APPLY_CODE_MIN", "10"))
     """Poll for a run of apply-code.yml started after now; its run title carries the code ('code:12345678')."""
     import subprocess, json, time
     start = (since if since is not None else time.time()) - 5

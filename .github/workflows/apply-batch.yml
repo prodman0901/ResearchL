@@ -1,0 +1,53 @@
+name: apply-batch
+on:
+  workflow_dispatch:
+    inputs:
+      live: {description: "true = actually submit (default false = fill only)", default: "false"}
+      max_tries: {description: "most forms per shard", default: "100"}
+      shards: {description: "parallel jobs (1-6)", default: "4"}
+permissions: {contents: read, actions: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {shards: "${{ steps.s.outputs.shards }}"}
+    steps:
+      - id: s
+        run: |
+          n=${{ inputs.shards }}; [ "$n" -gt 6 ] && n=6; [ "$n" -lt 1 ] && n=1
+          echo "shards=$(python3 -c "print(list(range($n)))")" >> $GITHUB_OUTPUT
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix: {shard: "${{ fromJSON(needs.plan.outputs.shards) }}"}
+    concurrency: {group: "apply-batch-${{ matrix.shard }}", cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps chromium
+      - run: python apply.py batch ${{ matrix.shard }} ${{ inputs.shards }}
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          MY_NAME: ${{ vars.MY_NAME }}
+          MY_PHONE: ${{ vars.MY_PHONE }}
+          MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
+          MY_CITY: ${{ vars.MY_CITY }}
+          MY_COMPANY: ${{ vars.MY_COMPANY }}
+          MY_TITLE: "Product Manager 2"
+          MY_EXP_YEARS: "4"
+          MY_NOTICE: "15 days"
+          MY_CTC: "31 LPA"
+          MY_EXPECTED_CTC: "42 LPA"
+          APPLY_LIVE: ${{ inputs.live }}
+          APPLY_WAIT_CODE: "yes"
+          APPLY_CODE_MIN: "3"
+          APPLY_MAX_PER_RUN: ${{ inputs.max_tries }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
