@@ -27,7 +27,7 @@ def learn(rows, today):
     by = collections.defaultdict(lambda: {"n": 0, "ok": 0, "why": collections.Counter(), "last": ""})
     gaps = collections.Counter()
     for r in rows:
-        if len(r) < 6: continue
+        if len(r) < 6 or r[4] == "dry-run ok": continue          # test runs (nothing submitted) say nothing about what works
         h = host_of(r[3]); c = cat(r[4], r[5])
         d = by[h]; d["n"] += 1; d["ok"] += c == "applied"; d["why"][c] += 1; d["last"] = max(d["last"], r[0][:10])
         if c == "questions":

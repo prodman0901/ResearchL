@@ -15,6 +15,7 @@ STATS_H = ["run_at_utc", "attempts_24h", "applied_24h", "applied_total", "no_lin
 def cat(res, why):
     why = why.lower()
     if res == "applied": return "applied"
+    if res == "dry-run ok": return "dry_run"
     if "role not found" in why or "job-board link" in why: return "no_link"
     if "no application form" in why or "no resume upload" in why or "could not fill email" in why: return "no_form"
     if "cloudflare" in why or "captcha" in why: return "captcha"
@@ -36,7 +37,7 @@ def main():
     now = datetime.now(timezone.utc)
     log = sp.worksheet("apply_log").get_all_values()[1:]
     since = (now - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M")
-    day = [r for r in log if len(r) > 5 and r[0] >= since]
+    day = [r for r in log if len(r) > 5 and r[0] >= since and r[4] != "dry-run ok"]
     c = collections.Counter(cat(r[4], r[5]) for r in day)
     total_applied = sum(1 for r in log if len(r) > 4 and r[4] == "applied")
     rows = sp.sheet1.get_all_values(); h = rows[0]; ix = {x: i for i, x in enumerate(h)}
