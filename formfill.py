@@ -215,17 +215,62 @@ def has_captcha(page):
         return False
 
 
+JOBS = [  # employment history, newest first (from the resume; dates as given by the applicant)
+    {"company": "Lokal", "title": "Product Manager (PM-2)", "start": ("May", "2025"), "end": None},
+    {"company": "Spyne.AI", "title": "Associate Product Manager", "start": ("March", "2024"), "end": ("April", "2025")},
+    {"company": "Melooha", "title": "Product Manager Intern", "start": ("June", "2023"), "end": ("March", "2024")},
+]
+
+
+def _set(page, el, text):
+    if el.get_attribute("role") == "combobox" or "select__input" in (el.get_attribute("class") or ""):
+        return _combo_text(page, el, text)
+    el.fill(text); return True
+
+
+def fill_employment(page):
+    """Greenhouse 'Employment' block: fields are numbered company-name-0, title-0, start-date-month-0 ... Returns handled element ids."""
+    handled = set()
+    for i, j in enumerate(JOBS):
+        rows = {"company-name": j["company"], "title": j["title"], "start-date-month": j["start"][0], "start-date-year": j["start"][1]}
+        if j["end"]:
+            rows.update({"end-date-month": j["end"][0], "end-date-year": j["end"][1]})
+        for base, val in rows.items():
+            el = page.query_selector(f'[id="{base}-{i}"]')
+            if not el:
+                continue
+            try:
+                if el.get_attribute("type") != "file" and not (el.input_value() or "").strip():
+                    _set(page, el, val)
+            except Exception:
+                pass
+            handled.add(f"{base}-{i}")
+        cb = page.query_selector(f'[id="current-role-{i}"]')
+        if cb:
+            try:
+                if j["end"] is None and not cb.is_checked(): cb.check(force=True)
+            except Exception:
+                pass
+            handled.add(f"current-role-{i}")
+    return handled
+
+
 def fill(page, who=None):
     """Fills what it can. Returns (filled_keys, unfilled_required_labels)."""
     who = who or me()
     filled, missing = [], []
     done_radio = set()
+    handled = fill_employment(page)
+    if handled:
+        filled.append("work-history")
     els = page.query_selector_all("input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, select")
     for el in els:
         try:
             if not el.is_visible() and (el.get_attribute("type") or "") != "file":
                 continue
             typ = (el.get_attribute("type") or el.evaluate("e=>e.tagName").lower()).lower()
+            if (el.get_attribute("id") or "") in handled:
+                continue
             if "requiredInput" in (el.get_attribute("class") or ""):
                 continue                                    # validation proxy behind a custom select, not a field to type in
             label = _label(page, el)
