@@ -6,6 +6,7 @@ on:
       live: {description: "true = actually submit applications (default false = fill only, nothing is sent)", default: "false"}
       max_tries: {description: "most forms to try this run", default: "40"}
       url: {description: "one job link to try (blank = normal run). Fills the form; submits only if live=true", default: ""}
+      resume_url: {description: "optional: attach this resume instead of the default (must be a link on this repo's resumes branch)", default: ""}
 concurrency: {group: "${{ inputs.mode == 'demo' && 'apply-demo' || 'apply' }}", cancel-in-progress: false}
 jobs:
   apply:
@@ -17,6 +18,12 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
       - run: playwright install --with-deps chromium
+      - name: fetch the chosen resume
+        if: ${{ inputs.resume_url != '' }}
+        env: {RESUME_URL: "${{ inputs.resume_url }}", REPO: "${{ github.repository }}"}
+        run: |
+          case "$RESUME_URL" in "https://github.com/$REPO/raw/resumes/r/"*.pdf) ;; *) echo "resume_url must be a PDF on this repo's resumes branch"; exit 1;; esac
+          curl -sSL --fail -o chosen_resume.pdf "$RESUME_URL" && echo "RESUME fetched: $(wc -c < chosen_resume.pdf) bytes"
       - run: |
           if [ -n "$APPLY_URL" ]; then python apply.py url "$APPLY_URL"; elif [ "$APPLY_MODE" = demo ]; then python apply.py demo; else python apply.py; fi
         env:
@@ -35,7 +42,7 @@ jobs:
           MY_NOTICE: "15 days"
           MY_CTC: "31 LPA"
           MY_EXPECTED_CTC: "42 LPA"
-          RESUME_PATH: resume_v2.pdf
+          RESUME_PATH: ${{ inputs.resume_url != '' && 'chosen_resume.pdf' || 'resume_v2.pdf' }}
           MAIL_MODE: queue
           DRY_RUN: "false"
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
