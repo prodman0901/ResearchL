@@ -26,10 +26,12 @@ def me():
 FIELDS = [  # (regex on label/name/placeholder, key)
     (r"first.?name|given.?name", "first"), (r"last.?name|sur.?name|family.?name", "last"),
     (r"full.?name|^name$|your name|legal name", "name"), (r"e-?mail", "email"), (r"phone|mobile|contact number|whatsapp", "phone"),
+    (r"^company name|employer name|name of (the )?(company|employer)|company\b.*name", "company"),
+    (r"^(job )?title\b|position title", "title"),
     (r"preferred (first )?name|nick.?name|name you go by", "first"),
     (r"how did you (hear|find|learn)|where did you (hear|find)|source of (application|referral)|referral source", "hear"),
     (r"country(?!.*code)|country of residence|nationality(?!x)", "country"),
-    (r"^state\b|state/province|province|\bstate\*", "state"),
+    (r"what (u\.?s\.? )?state|which state|state (do|of)|state/province|province|\bstate\b", "state"),
     (r"linkedin", "linkedin"), (r"current (location|city)|^location|city", "city"), (r"current (company|employer)|employer", "company"),
     (r"expected (ctc|salary|compensation)|desired (salary|compensation)", "ectc"), (r"current (ctc|salary|compensation)", "ctc"),
     (r"notice period|available to start|when can you (start|join)", "notice"), (r"(total |years of )?(work )?experience|years of", "exp"),
@@ -58,6 +60,64 @@ def _required(page, el, label):
 HEAR_PREF = ["linkedin", "job board", "career", "company website", "internet", "other"]   # LinkedIn always first
 
 
+# ---- standing answers (given by the applicant; the same everywhere) ---------------------------------------------------
+DECLINE = re.compile(r"decline|prefer not|do not wish|don.t wish|choose not|not to (say|answer|disclose|identify)|rather not", re.I)
+US_CA = re.compile(r"united states|^usa?$|u\.s|canada", re.I)
+
+
+def location_answers(country):
+    """Country/state/city to state for a role in `country` (blank = remote/unknown = India)."""
+    c = (country or "").strip() or "India"
+    if re.match(r"united states|^usa?$|u\.s", c, re.I):
+        return {"country": "United States", "state": "New York", "city": "New York"}
+    if c.lower() == "india":
+        return {"country": "India", "state": "Karnataka", "city": "Bengaluru"}
+    return {"country": c, "state": c, "city": c}
+
+
+def qa(label, who):
+    """Answer text for a screening question, or None. '__decline__' = pick a 'prefer not to say' option."""
+    l = re.sub(r"\s+", " ", label).lower()
+    if re.search(r"sponsor|(require|need).{0,40}(visa|immigration|work permit)", l) and not re.search(r"authori[sz]ed|eligible", l.split("sponsor")[0] if "sponsor" in l else ""):
+        return "No"
+    if re.search(r"(authori[sz]ed|eligible|permitted|right|legally).{0,25}work|work authori[sz]ation|legally (able|allowed)", l):
+        return "Yes"
+    if re.search(r"(worked|employed|consulted|contracted|interned).{0,30}\b(at|for|by|with)\b|former (employee|worker)", l) and re.search(r"previously|before|ever|formerly|in the past|former|prior", l) \
+            and not re.search(r"product|experience|years|manager|team|tools|technolog|industry", l):
+        return "No"
+        return "No"
+    if re.search(r"(based|located|reside|resident|live|currently in).{0,40}(united states|u\.s\.|\busa\b|\bus\b|canada)|in the usa or canada", l):
+        return "Yes" if US_CA.search(who.get("country", "")) else "No"
+    if re.search(r"pronoun", l):
+        return "He/Him"
+    if re.search(r"\bgender\b(?!.{0,15}(race|ethnic))|^sex\b", l) and not re.search(r"transgender|orientation", l):
+        return "Male"
+    if re.search(r"race|ethnic|veteran|disabilit|hispanic|latino|sexual orientation|transgender|protected", l):
+        return "__decline__"
+    return None
+
+
+def _match(texts, ans):
+    """Index of the option that best matches the answer, or -1."""
+    low = [t.strip().lower() for t in texts]
+    if ans == "__decline__":
+        return next((i for i, t in enumerate(texts) if DECLINE.search(t)), -1)
+    a = ans.lower()
+    for test in (lambda t: t == a, lambda t: t.startswith(a), lambda t: a.split("/")[0] in re.split(r"[\s/,()-]+", t)):
+        for i, t in enumerate(low):
+            if t and test(t):
+                return i
+    return -1
+
+
+def _group_label(el):
+    try:
+        return el.evaluate("""e => { const g = e.closest('fieldset,[role=radiogroup],[role=group],.application-question,[class*=question],[class*=field]');
+            return g ? (((g.querySelector('legend,label,[class*=label]')||{}).innerText || '') + ' ' + g.innerText).slice(0, 300) : ''; }""")
+    except Exception:
+        return ""
+
+
 def _pick_option(sel, want, key):
     """Choose an <option> for a harmless question. Returns True if one was picked."""
     opts = sel.evaluate("e => [...e.options].map(o => [o.value, o.text.trim()])")
@@ -74,6 +134,24 @@ def _pick_option(sel, want, key):
         if t.lower() == want.lower() or want.lower() in t.lower():
             sel.select_option(value=v); return True
     return False
+
+
+def _combo_text(page, el, ans):
+    """Open a custom dropdown and click the option matching the standing answer."""
+    try:
+        el.click(); page.wait_for_timeout(300)
+        if ans != "__decline__":
+            el.type(ans.split("/")[0], delay=60); page.wait_for_timeout(600)
+        else:
+            el.press("ArrowDown"); page.wait_for_timeout(500)
+        opts = page.locator("[role=option]")
+        texts = opts.all_inner_texts()
+        i = _match(texts, ans)
+        if i < 0:
+            el.press("Escape"); return False
+        opts.nth(i).click(); page.wait_for_timeout(200); return True
+    except Exception:
+        return False
 
 
 def _combo(page, el, want, key):
@@ -120,6 +198,7 @@ def fill(page, who=None):
     """Fills what it can. Returns (filled_keys, unfilled_required_labels)."""
     who = who or me()
     filled, missing = [], []
+    done_radio = set()
     els = page.query_selector_all("input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, select")
     for el in els:
         try:
@@ -148,16 +227,43 @@ def fill(page, who=None):
                     missing.append(_dbg(el, label, typ))
                 continue
             if typ == "radio":
+                name = el.get_attribute("name") or ""
+                if name in done_radio:
+                    continue
+                done_radio.add(name)
+                glabel = _group_label(el)
+                ans = qa(glabel, who)
+                group = page.query_selector_all(f'input[type=radio][name="{name}"]') if name else [el]
+                if any(r.is_checked() for r in group):
+                    continue
+                if ans:
+                    texts = [(_label(page, r) or "") for r in group]
+                    texts = [re.sub(r"\s+", " ", t.split("*")[0]).strip() for t in texts]
+                    i = _match([re.sub(r"\b[a-z_0-9\[\]]*question[a-z_0-9\[\]]*\b", "", t, flags=re.I).strip() for t in texts], ans)
+                    if i >= 0:
+                        group[i].check(force=True); filled.append("answer"); continue
+                if _required(page, el, glabel):
+                    missing.append(_dbg(el, glabel[:60], "radio"))
                 continue
             if typ in ("select", "select-one"):
                 if el.evaluate("e => e.value"):
                     continue
+                ans = qa(label, who)
+                if ans:
+                    o = el.evaluate("e => [...e.options].map(o => o.text.trim())")
+                    i = _match(o, ans)
+                    if i >= 0:
+                        el.select_option(index=i); filled.append("answer"); continue
                 skey = next((k for pat, k in FIELDS if k in ("country", "hear", "state") and re.search(pat, label, re.I)), None)
                 if skey and _pick_option(el, who.get(skey, ""), skey):
                     filled.append(skey)
                 elif req:
                     missing.append(_dbg(el, label, typ))
                 continue
+            ans = qa(label, who) if typ in ("text", "textarea", "search") else None
+            if ans and (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or "select__input" in (el.get_attribute("class") or "")):
+                if _combo_text(page, el, ans):
+                    filled.append("answer"); continue
             key = None
             if typ == "email": key = "email"
             elif typ == "tel": key = "phone"

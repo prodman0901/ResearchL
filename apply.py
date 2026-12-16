@@ -263,7 +263,7 @@ def batch(sp, shard, shards):
             except ValueError:
                 fs = 0
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
-            cand.append((-fs, n, link, res, r[ix["company"]], ttl))
+            cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
     try:
         for b in sp.worksheet("boards").get_all_values()[1:]:
@@ -278,12 +278,12 @@ def batch(sp, shard, shards):
     tmp = tempfile.mkdtemp()
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        for _, n, link, res, comp, role in mine:
+        for _, n, link, res, comp, role, ctry in mine:
             try:
                 path = os.path.join(tmp, f"{n}.pdf")
                 open(path, "wb").write(requests.get(res, timeout=30).content)
                 formfill.CODE_COMPANY = comp
-                result, why = attempt(b, link, dict(who0, resume=path), comp, role)
+                result, why = attempt(b, link, dict(who0, resume=path, **formfill.location_answers(ctry)), comp, role)
             except Exception as e:
                 result, why = "fallback", f"error: {str(e)[:80]}"
             print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)
