@@ -12,7 +12,7 @@ LIVE = os.getenv("APPLY_LIVE", "false").lower() == "true"
 MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN", "40"))
 BOARD_ONLY = re.compile(r"linkedin\.|naukri\.|indeed\.|iimjobs\.|instahyre\.|glassdoor\.|shine\.|bayt\.|gulftalent\.|cutshort\.|hirist\.|weworkremotely|ycombinator|remoteok|remotive|adzuna|jooble", re.I)
 LOG_H = ["when", "company", "role", "link", "result", "reason"]
-ASSIST_H = ["company", "role", "link", "why not auto", "added"]
+ASSIST_H = ["company", "role", "link", "why not auto", "added", "resume"]
 
 
 def tab(sp, name, header):
@@ -248,6 +248,11 @@ def batch(sp, shard, shards):
     ws = sp.sheet1
     rows = ws.get_all_values(); h = rows[0]; ix = {c: i for i, c in enumerate(h)}
     log = tab(sp, "apply_log", LOG_H); assist = tab(sp, "assisted_apply", ASSIST_H)
+    try:
+        if (assist.row_values(1) + [""] * 6)[5] != "resume":
+            assist.update_acell("F1", "resume")                 # assisted rows now carry the role's own resume
+    except Exception:
+        pass
     done = {r[3] for r in log.get_all_values()[1:] if len(r) > 4 and r[4] == "applied"}     # failed tries are retried
     who0 = formfill.me()
     if not who0["email"] or not who0["name"]:
@@ -298,7 +303,7 @@ def batch(sp, shard, shards):
             if result == "applied":
                 upd.append((n, "Applied (auto)"))
             elif result == "fallback":
-                assistrows.append([comp, role, link, why, now]); upd.append((n, "To do: assisted apply"))
+                assistrows.append([comp, role, link, why, now, res]); upd.append((n, "To do: assisted apply"))
             if LIVE and result == "applied":              # record every submission at once: a cancelled run must not lose it
                 try:
                     log.append_rows([logrows[-1]], value_input_option="RAW")

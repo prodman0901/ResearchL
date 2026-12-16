@@ -20,7 +20,14 @@ def main(path):
             pg = ctx.new_page()
             try:
                 pg.goto(formfill.apply_url(link), wait_until="domcontentloaded", timeout=45000); pg.wait_for_timeout(3000)
-                filled, missing = formfill.fill(pg, who)
+                who_r = who
+                if (r.get("resume") or "").startswith("https://github.com/"):          # this role's own tailored resume
+                    import requests, tempfile, os
+                    p = os.path.join(tempfile.gettempdir(), "assist_" + r["resume"].split("/")[-2] + ".pdf")
+                    if not os.path.exists(p):
+                        open(p, "wb").write(requests.get(r["resume"], timeout=30).content)
+                    who_r = dict(who, resume=p)
+                filled, missing = formfill.fill(pg, who_r)
                 print("   filled:", ", ".join(dict.fromkeys(filled)) or "nothing", "| still needed:", "; ".join(missing[:5]) or "-")
             except Exception as e:
                 print("   could not open the form automatically:", str(e)[:80])

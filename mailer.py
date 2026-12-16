@@ -526,6 +526,8 @@ def send_due(spreadsheet):
         print("Outside send window or at the daily cap: nothing sent this hour")
         save_log(log, rows); return rows
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
+    import resume_pick
+    picker = resume_pick.Picker(spreadsheet, resume)                 # each role gets its own tailored resume
     pw_of = {a["user"].lower(): a["pw"] for a in accts}
     import threading
     lock = threading.Lock()
@@ -590,7 +592,9 @@ def send_due(spreadsheet):
                     dom = r["to"].split("@")[-1].lower()
                     if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue
                 if kind == "first":
-                    msg = compose(r["to"], r["subject"], r["body"], resume, sender=u)
+                    if picker.should_hold(r.get("post_url", "")):
+                        continue                                       # its tailored resume is still being generated: send next hour
+                    msg = compose(r["to"], r["subject"], r["body"], picker.path(r.get("post_url", "")), sender=u)
                 elif kind[0] == "c":                                  # soft-no check-in: written from the whole thread, in the recipient's country style
                     subj, body = checkin_message(r, int(kind[1]), u, pw_of[u], meta.get(r.get("post_url", ""), ("", ""))[0], prof, style)
                     msg = compose(r["to"], subj, body, reply_to_id=r["message_id"] or None, sender=u)
@@ -689,6 +693,8 @@ def send_applications(spreadsheet, new_rows, header):
     sup = suppression.load(spreadsheet)                      # permanent do-not-contact list
     template = open(os.getenv("TEMPLATE", "email_template.txt")).read()
     resume, prof = os.getenv("RESUME_PATH", "resume.pdf"), profile()
+    import resume_pick
+    picker = resume_pick.Picker(spreadsheet, resume)
     P = "DRY_RUN " if DRY_RUN else ""
     FIRST, F1, F2 = ("DRY_RUN" if DRY_RUN else "sent"), P + "followup1 sent", P + "followup2 sent"
     stats = {"first": 0, "f1": 0, "f2": 0}
@@ -744,7 +750,7 @@ def send_applications(spreadsheet, new_rows, header):
         if not DRY_RUN and not QUEUE:
             for r in rows:
                 if r["status"] == "DRY_RUN" and stats["first"] < MAX_PER_RUN:
-                    msg = compose(r["to"], r["subject"], r["body"], resume)
+                    msg = compose(r["to"], r["subject"], r["body"], picker.path(r.get("post_url", "")))
                     res = deliver(msg)
                     r["status"] = "sent" if res == "ok" else res
                     if res == "ok": r["first_sent"], r["message_id"] = now(), msg["Message-ID"]; stats["first"] += 1
@@ -771,7 +777,7 @@ def send_applications(spreadsheet, new_rows, header):
             elif QUEUE and not DRY_RUN:
                 rec.update(status="queued", subject=w[0], body=w[1]); stats["first"] += 1
             else:
-                msg = compose(to, w[0], w[1], resume)
+                msg = compose(to, w[0], w[1], picker.path(nr[ix["post_url"]]))
                 res = deliver(msg)
                 rec.update(status=FIRST if res == "ok" else res, first_sent=now(),
                            subject=w[0], body=w[1], message_id=msg["Message-ID"])
