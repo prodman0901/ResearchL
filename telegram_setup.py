@@ -5,7 +5,11 @@ if not tok:
     raise SystemExit("TELEGRAM_BOT_TOKEN secret is not set")
 me = requests.get(f"https://api.telegram.org/bot{tok}/getMe", timeout=20).json()
 print("bot:", (me.get("result") or {}).get("username"), "| ok:", me.get("ok"))
-up = requests.get(f"https://api.telegram.org/bot{tok}/getUpdates", timeout=20).json().get("result", [])
+wh = requests.get(f"https://api.telegram.org/bot{tok}/getWebhookInfo", timeout=20).json().get("result", {})
+print("webhook url set:", bool(wh.get("url")), "| pending updates:", wh.get("pending_update_count"))
+r = requests.get(f"https://api.telegram.org/bot{tok}/getUpdates", timeout=20).json()
+print("getUpdates ok:", r.get("ok"), "| error:", r.get("description"), "| updates:", len(r.get("result", [])))
+up = r.get("result", [])
 seen = {}
 for u in up:
     m = u.get("message") or u.get("channel_post") or u.get("my_chat_member") or {}
