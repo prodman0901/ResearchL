@@ -122,7 +122,12 @@ def attempt(browser, url, who, company="", title=""):
             btn = pg.locator("a:has-text('Apply'), button:has-text('Apply')").first       # job page with an Apply button
             if btn.count():
                 btn.click(); pg.wait_for_timeout(3500)
-        if not pg.query_selector("input[type=email], input[name*=email i], input[id*=email i], input[autocomplete=email], input[aria-label*=email i], input[placeholder*=email i]"):
+        EMAILSEL = "input[type=email], input[name*=email i], input[id*=email i], input[autocomplete=email], input[aria-label*=email i], input[placeholder*=email i]"
+        if not pg.query_selector(EMAILSEL):                 # company careers page that embeds the ATS form in an iframe
+            src = pg.evaluate("() => { const f = [...document.querySelectorAll('iframe')].map(i => i.src).find(s => /greenhouse\\.io|lever\\.co|ashbyhq\\.com|smartrecruiters|workable\\.com|recruitee/i.test(s)); return f || ''; }")
+            if src:
+                pg.goto(src, wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
+        if not pg.query_selector(EMAILSEL):
             return "fallback", "no application form found"
         if formfill.has_captcha(pg):
             return "fallback", "captcha"

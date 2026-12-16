@@ -18,12 +18,18 @@ def me():
             "company": os.environ.get("MY_COMPANY", "") or "Lokal",
             "title": os.environ.get("MY_TITLE", "Product Manager 2"), "exp": os.environ.get("MY_EXP_YEARS", "4"),
             "notice": os.environ.get("MY_NOTICE", "15 days"), "ctc": os.environ.get("MY_CTC", "31 LPA"),
+            "country": os.environ.get("MY_COUNTRY", "India"), "state": os.environ.get("MY_STATE", ""),
+            "hear": os.environ.get("MY_HEAR", "Company website"),
             "ectc": os.environ.get("MY_EXPECTED_CTC", "42 LPA"), "resume": os.environ.get("RESUME_PATH", "resume.pdf")}
 
 
 FIELDS = [  # (regex on label/name/placeholder, key)
     (r"first.?name|given.?name", "first"), (r"last.?name|sur.?name|family.?name", "last"),
     (r"full.?name|^name$|your name|legal name", "name"), (r"e-?mail", "email"), (r"phone|mobile|contact number|whatsapp", "phone"),
+    (r"preferred (first )?name|nick.?name|name you go by", "first"),
+    (r"how did you (hear|find|learn)|where did you (hear|find)|source of (application|referral)|referral source", "hear"),
+    (r"country(?!.*code)|country of residence|nationality(?!x)", "country"),
+    (r"^state\b|state/province|province|\bstate\*", "state"),
     (r"linkedin", "linkedin"), (r"current (location|city)|^location|city", "city"), (r"current (company|employer)|employer", "company"),
     (r"expected (ctc|salary|compensation)|desired (salary|compensation)", "ectc"), (r"current (ctc|salary|compensation)", "ctc"),
     (r"notice period|available to start|when can you (start|join)", "notice"), (r"(total |years of )?(work )?experience|years of", "exp"),
@@ -45,6 +51,47 @@ def _label(page, el):
 def _required(page, el, label):
     try:
         return page.evaluate("e => e.required || e.getAttribute('aria-required') === 'true'", el) or bool(re.search(r"\*|✱|\(required\)", label))
+    except Exception:
+        return False
+
+
+HEAR_PREF = ["company website", "career", "linkedin", "job board", "website", "internet", "online", "other"]
+
+
+def _pick_option(sel, want, key):
+    """Choose an <option> for a harmless question. Returns True if one was picked."""
+    opts = sel.evaluate("e => [...e.options].map(o => [o.value, o.text.trim()])")
+    opts = [o for o in opts if o[0] and not re.match(r"select|choose|--|please", o[1], re.I)]
+    if key == "hear":
+        for pref in HEAR_PREF:
+            for v, t in opts:
+                if pref in t.lower():
+                    sel.select_option(value=v); return True
+        return False
+    if not want:
+        return False
+    for v, t in opts:
+        if t.lower() == want.lower() or want.lower() in t.lower():
+            sel.select_option(value=v); return True
+    return False
+
+
+def _combo(page, el, want, key):
+    """React-select style combobox: type, pick the first matching option."""
+    try:
+        el.click(); 
+        if key == "hear":
+            for pref in HEAR_PREF:
+                el.fill(pref.split()[0]); page.wait_for_timeout(400)
+                opt = page.locator("[role=option]").first
+                if opt.count():
+                    opt.click(); return True
+            return False
+        el.fill(want); page.wait_for_timeout(500)
+        opt = page.locator("[role=option]").first
+        if not opt.count():
+            return False
+        opt.click(); return True
     except Exception:
         return False
 
@@ -88,7 +135,12 @@ def fill(page, who=None):
             if typ == "radio":
                 continue
             if typ in ("select", "select-one"):
-                if req and not el.evaluate("e => e.value"):
+                if el.evaluate("e => e.value"):
+                    continue
+                skey = next((k for pat, k in FIELDS if k in ("country", "hear", "state") and re.search(pat, label, re.I)), None)
+                if skey and _pick_option(el, who.get(skey, ""), skey):
+                    filled.append(skey)
+                elif req:
                     missing.append(label[:60])
                 continue
             key = None
@@ -98,7 +150,12 @@ def fill(page, who=None):
                 for pat, k in FIELDS:
                     if re.search(pat, label, re.I): key = k; break
             if key and who.get(key):
-                if not el.input_value(): el.fill(who[key])
+                if el.get_attribute("role") == "combobox" or "select__input" in (el.get_attribute("class") or ""):
+                    if not _combo(page, el, who[key], key):
+                        if req: missing.append(label[:60])
+                        continue
+                elif not el.input_value():
+                    el.fill(who[key])
                 filled.append(key)
             elif req and not el.input_value():
                 missing.append(label[:60])
