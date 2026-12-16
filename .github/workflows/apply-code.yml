@@ -1,0 +1,11 @@
+name: apply-code
+run-name: "code:${{ inputs.code }}"
+on:
+  workflow_dispatch:
+    inputs:
+      code: {description: "the security code Greenhouse emailed you", required: true}
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "code handed to the waiting apply run"

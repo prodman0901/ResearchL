@@ -6,8 +6,10 @@ on:
       live: {description: "true = actually submit applications (default false = fill only, nothing is sent)", default: "false"}
       max_tries: {description: "most forms to try this run", default: "40"}
       url: {description: "one job link to try (blank = normal run). Fills the form; submits only if live=true", default: ""}
+      wait_code: {description: "yes = if Greenhouse asks for an emailed security code, wait up to 10 min for you to run apply-code.yml with it", default: "no"}
       resume_url: {description: "optional: attach this resume instead of the default (must be a link on this repo's resumes branch)", default: ""}
 concurrency: {group: "${{ inputs.mode == 'demo' && 'apply-demo' || 'apply' }}", cancel-in-progress: false}
+permissions: {contents: read, actions: read}
 jobs:
   apply:
     runs-on: ubuntu-latest
@@ -51,6 +53,9 @@ jobs:
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
           APPLY_LIVE: ${{ inputs.live || 'false' }}
+          APPLY_WAIT_CODE: ${{ inputs.wait_code || 'no' }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           APPLY_MAX_PER_RUN: ${{ inputs.max_tries || '40' }}
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.mode != 'demo' && inputs.url == '' }}

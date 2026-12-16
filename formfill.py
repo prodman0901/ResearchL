@@ -109,6 +109,47 @@ def fill(page, who=None):
     return filled, list(dict.fromkeys(m for m in missing if m))
 
 
+def _wait_for_code(minutes=10):
+    """Poll for a run of apply-code.yml started after now; its run title carries the code ('code:12345678')."""
+    import subprocess, json, time
+    start = time.time() - 5
+    repo = os.environ.get("GITHUB_REPOSITORY", "prodman0901/ResearchL")
+    end = time.time() + minutes * 60
+    print(f"WAITING for a security code (up to {minutes} min): dispatch apply-code.yml with it", flush=True)
+    while time.time() < end:
+        try:
+            out = subprocess.run(["gh", "api", f"repos/{repo}/actions/workflows/apply-code.yml/runs?per_page=5"],
+                                 capture_output=True, text=True, timeout=30).stdout
+            for r in json.loads(out).get("workflow_runs", []):
+                created = time.mktime(time.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+                m = re.fullmatch(r"code:(\S{4,12})", (r.get("display_title") or "").strip())
+                if m and created >= start:
+                    return m.group(1)
+        except Exception as e:
+            print("poll error:", str(e)[:100])
+        time.sleep(10)
+    return None
+
+
+def _enter_code(page, before):
+    code = _wait_for_code()
+    if not code:
+        return False, "security code was not supplied in time"
+    boxes = page.locator("input[id^=security-input], input[autocomplete=one-time-code], input[name*=code i]")
+    if boxes.count():
+        boxes.first.click()
+    page.keyboard.type(code, delay=120)
+    page.wait_for_timeout(500)
+    btn = page.locator("button[type=submit], button:has-text('Submit'), button:has-text('Verify')").last
+    if btn.count():
+        btn.click()
+    page.wait_for_timeout(10000)
+    body = page.inner_text("body")[:6000]
+    if SUCCESS_TXT.search(body) or (page.url != before and SUCCESS_URL.search(page.url)):
+        return True, "submitted (security code)"
+    return False, "code entered but not confirmed | page: " + re.sub(r"\s+", " ", body[:250])
+
+
 def submit(page):
     """Click the submit button and decide the outcome. Returns (ok, reason)."""
     btn = page.locator("button[type=submit], input[type=submit], button:has-text('Submit'), button:has-text('Apply')").last
@@ -123,6 +164,8 @@ def submit(page):
     err = page.locator("[class*=error], [role=alert], .invalid-feedback").first
     msg = err.inner_text()[:100] if err.count() else "no confirmation seen"
     if re.search(r"security code|verification code|verify your email", body, re.I):
+        if os.getenv("APPLY_WAIT_CODE") == "yes":
+            return _enter_code(page, before)
         msg = "email security code required (check the inbox)"
     msg += " | page: " + re.sub(r"\s+", " ", body[:250])
     return False, f"not accepted: {msg}"
