@@ -204,7 +204,9 @@ def single(url):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[1] == "url":
+    if len(sys.argv) > 2 and sys.argv[1] == "url" and sys.argv[2] == "inbox-test":
+        formfill.inbox_check()
+    elif len(sys.argv) > 2 and sys.argv[1] == "url":
         single(sys.argv[2])
     elif len(sys.argv) > 1 and sys.argv[1] == "demo":
         demo()

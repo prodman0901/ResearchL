@@ -140,6 +140,25 @@ def _code_from_inbox(since_ts):
     return None
 
 
+def inbox_check():
+    """Diagnostics: can we read the inbox, and which Greenhouse emails are there? (subjects and dates only)"""
+    import imaplib, email
+    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    print("creds present:", bool(user), bool(pw))
+    try:
+        m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
+        for box in ("INBOX", '"[Gmail]/All Mail"', '"[Gmail]/Spam"'):
+            if m.select(box, readonly=True)[0] != "OK":
+                print(box, "cannot select"); continue
+            data = m.search(None, '(FROM "greenhouse")')[1]
+            print(box, "greenhouse emails:", len(data[0].split()))
+            for num in data[0].split()[-5:]:
+                h = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[HEADER.FIELDS (SUBJECT DATE FROM)])")[1][0][1])
+                print("  ", h.get("Date"), "|", h.get("From", "")[:40], "|", h.get("Subject", "")[:80])
+    except Exception as e:
+        print("imap error:", str(e)[:150])
+
+
 def _wait_for_code(minutes=10):
     """Poll for a run of apply-code.yml started after now; its run title carries the code ('code:12345678')."""
     import subprocess, json, time
