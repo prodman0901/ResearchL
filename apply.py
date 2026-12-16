@@ -149,6 +149,8 @@ def attempt(browser, url, who, company="", title=""):
             return "fallback", "needs answers: " + "; ".join(missing[:4])
         if not ({"email"} <= set(filled)):
             return "fallback", "could not fill email"
+        if "resume" not in filled:
+            return "fallback", "no resume upload field (not a real application form)"
         if formfill.has_captcha(pg):
             return "fallback", "captcha"
         if not LIVE:
