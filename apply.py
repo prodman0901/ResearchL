@@ -128,6 +128,12 @@ def attempt(browser, url, who, company="", title=""):
             if src:
                 pg.goto(src, wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
         if not pg.query_selector(EMAILSEL):
+            try:
+                fr = [f.url[:90] for f in pg.frames][:6]
+                btn = pg.eval_on_selector_all("a,button", "e=>e.map(x=>(x.innerText||'').trim()).filter(t=>/apply|submit/i.test(t)).slice(0,4)")
+                print("  [probe]", pg.url[:100], "| frames:", fr, "| buttons:", btn, flush=True)
+            except Exception:
+                pass
             return "fallback", "no application form found"
         if formfill.has_captcha(pg):
             return "fallback", "captcha"

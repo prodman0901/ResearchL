@@ -4,7 +4,7 @@ on:
     inputs:
       live: {description: "true = actually submit (default false = fill only)", default: "false"}
       max_tries: {description: "most forms per shard", default: "100"}
-      shards: {description: "parallel jobs (1-6)", default: "4"}
+      shards: {description: "parallel jobs (1-20)", default: "4"}
 permissions: {contents: read, actions: read}
 jobs:
   plan:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - id: s
         run: |
-          n=${{ inputs.shards }}; [ "$n" -gt 6 ] && n=6; [ "$n" -lt 1 ] && n=1
+          n=${{ inputs.shards }}; [ "$n" -gt 20 ] && n=20; [ "$n" -lt 1 ] && n=1
           echo "shards=$(python3 -c "print(list(range($n)))")" >> $GITHUB_OUTPUT
   apply:
     needs: plan
