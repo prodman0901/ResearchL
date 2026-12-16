@@ -119,7 +119,7 @@ def attempt(browser, url, who, company="", title=""):
     if m and not re.search(r"greenhouse\.io", url):          # branded careers page (Cloudflare-protected): go to the Greenhouse form itself
         for slug in ([BOARDS.get(company.strip().lower(), ("", ""))[1]] if company else []) + (__import__("sources").slugs(company) if company else []):
             if slug and BOARDS.get(company.strip().lower(), ("gh",))[0] in ("greenhouse", "gh", ""):
-                url = f"https://job-boards.greenhouse.io/{slug}/jobs/{m.group(1)}"
+                url = f"https://job-boards.greenhouse.io/embed/job_app?for={slug}&token={m.group(1)}"   # the embed form does not redirect to the branded page
                 break
     pg = browser.new_page()
     pg.set_default_timeout(12000)                      # fail fast: a stuck click costs 12s, not 30s
