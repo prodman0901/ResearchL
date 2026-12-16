@@ -118,6 +118,11 @@ def qa(label, who):
         return "__agree__"
     if re.search(r"relocat", l) and re.search(r"bangalore|bengaluru", l):
         return "Yes"
+    if re.search(r"(citizen|national|resident|located|ordinarily).{0,60}(cuba|iran|north korea|syria|crimea|donetsk|luhansk|belarus|russia)", l) \
+            or re.search(r"export control|sanctioned (country|countr)", l):
+        return "No"
+    if re.search(r"i understand|i certify|i have read|ai (tools|policy|guidelines)|use only my own words|processed in accordance|privacy (policy|notice)", l):
+        return "__agree__"
     if re.search(r"github|gitlab", l):
         return "https://github.com/yatharthaitools-tech"
     if re.search(r"(currently|presently).{0,20}(employee of|employed (by|at|with) (a|an|the)\b)|are you.{0,12}an? (current )?employee of", l):
@@ -323,7 +328,10 @@ def fill(page, who=None):
                         missing.append("resume file")
                 continue
             if typ == "checkbox":
-                if CONSENT.search(label):
+                plain = re.sub(r"\s+", " ", re.sub(r"question_\d+\S*|[*]", "", label)).strip().lower()
+                if re.match(r"^(none of the above|not applicable|n/a|linkedin)\b", plain) and not el.is_checked():
+                    el.check(force=True); filled.append("answer"); continue       # option of a required group: 'none of the above' / how I heard = LinkedIn
+                if CONSENT.search(label) or qa(label, who) == "__agree__":
                     if not el.is_checked(): el.check()
                     filled.append("consent")
                 elif req:
