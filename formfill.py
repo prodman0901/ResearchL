@@ -19,7 +19,7 @@ def me():
             "title": os.environ.get("MY_TITLE", "Product Manager 2"), "exp": os.environ.get("MY_EXP_YEARS", "4"),
             "notice": os.environ.get("MY_NOTICE", "15 days"), "ctc": os.environ.get("MY_CTC", "31 LPA"),
             "country": os.environ.get("MY_COUNTRY", "India"), "state": os.environ.get("MY_STATE", ""),
-            "hear": os.environ.get("MY_HEAR", "Company website"),
+            "hear": os.environ.get("MY_HEAR", "LinkedIn"),
             "ectc": os.environ.get("MY_EXPECTED_CTC", "42 LPA"), "resume": os.environ.get("RESUME_PATH", "resume.pdf")}
 
 
@@ -55,7 +55,7 @@ def _required(page, el, label):
         return False
 
 
-HEAR_PREF = ["company website", "career", "linkedin", "job board", "website", "internet", "online", "other"]
+HEAR_PREF = ["linkedin", "job board", "career", "company website", "internet", "other"]   # LinkedIn always first
 
 
 def _pick_option(sel, want, key):
@@ -82,13 +82,13 @@ def _combo(page, el, want, key):
         el.click(); 
         if key == "hear":
             for pref in HEAR_PREF:
-                el.fill(pref.split()[0]); page.wait_for_timeout(400)
-                opt = page.locator("[role=option]").first
+                el.fill(pref.split()[0]); page.wait_for_timeout(600)
+                opt = page.locator("[role=option], [class*=option]").first
                 if opt.count():
                     opt.click(); return True
             return False
-        el.fill(want); page.wait_for_timeout(500)
-        opt = page.locator("[role=option]").first
+        el.fill(want); page.wait_for_timeout(1200)             # place-search boxes need a moment for suggestions
+        opt = page.locator("[role=option], .pac-item, [class*=option]").first
         if not opt.count():
             return False
         opt.click(); return True
@@ -150,7 +150,8 @@ def fill(page, who=None):
                 for pat, k in FIELDS:
                     if re.search(pat, label, re.I): key = k; break
             if key and who.get(key):
-                if el.get_attribute("role") == "combobox" or "select__input" in (el.get_attribute("class") or ""):
+                if (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or el.get_attribute("aria-haspopup")
+                        or "select__input" in (el.get_attribute("class") or "")):
                     if not _combo(page, el, who[key], key):
                         if req: missing.append(label[:60])
                         continue
