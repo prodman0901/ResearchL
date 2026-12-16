@@ -27,7 +27,7 @@ FIELDS = [  # (regex on label/name/placeholder, key)
     (r"first.?name|given.?name", "first"), (r"last.?name|sur.?name|family.?name", "last"),
     (r"full.?name|^name$|your name|legal name", "name"), (r"e-?mail", "email"), (r"phone|mobile|contact number|whatsapp", "phone"),
     (r"^company name|employer name|name of (the )?(company|employer)|company\b.*name", "company"),
-    (r"^(job )?title\b|position title", "title"),
+    (r"^(job )?title\b|position title|(current|most recent|previous|recent).{0,25}title", "title"),
     (r"preferred (first )?name|nick.?name|name you go by", "first"),
     (r"how did you (hear|find|learn)|where did you (hear|find)|source of (application|referral)|referral source", "hear"),
     (r"country(?!.*code)|country of residence|nationality(?!x)", "country"),
@@ -88,6 +88,12 @@ def qa(label, who):
         return "No"
     if re.search(r"(based|located|reside|resident|live|currently in).{0,40}(united states|u\.s\.|\busa\b|\bus\b|canada)|in the usa or canada", l):
         return "Yes" if US_CA.search(who.get("country", "")) else "No"
+    if re.search(r"acknowledge|i agree|by submitting|by selecting|you confirm|confirm that you|read and (understood|agree)|candidate privacy|privacy (notice|policy)", l):
+        return "__agree__"
+    if re.search(r"relocat", l) and re.search(r"bangalore|bengaluru", l):
+        return "Yes"
+    if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
+        return "N/A"
     if re.search(r"pronoun", l):
         return "He/Him"
     if re.search(r"\bgender\b(?!.{0,15}(race|ethnic))|^sex\b", l) and not re.search(r"transgender|orientation", l):
@@ -102,6 +108,8 @@ def _match(texts, ans):
     low = [t.strip().lower() for t in texts]
     if ans == "__decline__":
         return next((i for i, t in enumerate(texts) if DECLINE.search(t)), -1)
+    if ans == "__agree__":
+        return next((i for i, t in enumerate(texts) if re.search(r"acknowledge|agree|accept|^yes|confirm|i understand", t, re.I)), -1)
     a = ans.lower()
     for test in (lambda t: t == a, lambda t: t.startswith(a), lambda t: a.split("/")[0] in re.split(r"[\s/,()-]+", t)):
         for i, t in enumerate(low):
@@ -261,6 +269,9 @@ def fill(page, who=None):
                     missing.append(_dbg(el, label, typ))
                 continue
             ans = qa(label, who) if typ in ("text", "textarea", "search") else None
+            if ans == "N/A" and typ in ("text", "textarea"):
+                if not el.input_value(): el.fill("N/A")
+                filled.append("answer"); continue
             if ans and (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or "select__input" in (el.get_attribute("class") or "")):
                 if _combo_text(page, el, ans):
                     filled.append("answer"); continue
