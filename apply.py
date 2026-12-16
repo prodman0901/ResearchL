@@ -65,11 +65,11 @@ def attempt(browser, url, who):
     pg = browser.new_page()
     try:
         pg.goto(formfill.apply_url(url), wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
-        if not pg.query_selector("input[type=email], input[type=file], input[name*=email i]"):
+        if not pg.query_selector("input[type=email], input[name*=email i], input[id*=email i], input[autocomplete=email], input[aria-label*=email i], input[placeholder*=email i], input[type=file]"):
             btn = pg.locator("a:has-text('Apply'), button:has-text('Apply')").first       # job page with an Apply button
             if btn.count():
                 btn.click(); pg.wait_for_timeout(3500)
-        if not pg.query_selector("input[type=email], input[name*=email i]"):
+        if not pg.query_selector("input[type=email], input[name*=email i], input[id*=email i], input[autocomplete=email], input[aria-label*=email i], input[placeholder*=email i]"):
             return "fallback", "no application form found"
         if formfill.has_captcha(pg):
             return "fallback", "captcha"
