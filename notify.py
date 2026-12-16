@@ -22,11 +22,12 @@ def send(text):
 
 
 def blocked_digest(items, title="Needs you"):
-    """items: (company, role, link, reason). One message per ~12 jobs so a big run doesn't flood the chat."""
+    """items: (company, role, form_link, reason, resume_link). One message per ~8 jobs so a big run doesn't flood the chat.
+    Everything the tool could do is already recorded; what is left is the captcha / challenge and pressing Submit."""
     if not items:
         return
-    for i in range(0, len(items), 12):
-        lines = [f"{title} ({i + 1}-{min(i + 12, len(items))} of {len(items)}):"]
-        for comp, role, link, why in items[i:i + 12]:
-            lines.append(f"\n• {comp} - {role[:60]}\n  {why[:90]}\n  {link}")
+    for i in range(0, len(items), 8):
+        lines = [f"{title} ({i + 1}-{min(i + 8, len(items))} of {len(items)}) - open the form, attach the resume, solve the captcha, Submit:"]
+        for comp, role, link, why, res in items[i:i + 8]:
+            lines.append(f"\n• {comp} - {role[:60]}\n  why: {why[:80]}\n  form: {link}\n  resume: {res}")
         send("\n".join(lines))

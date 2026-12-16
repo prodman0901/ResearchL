@@ -78,6 +78,7 @@ def find_emails(link):
     return out[:3]
 
 
+LAST = {"url": ""}   # the form page the last attempt actually reached (for the Telegram link)
 BOARDS = {}      # company (lower) -> (ats, token), filled from the 'boards' tab
 
 
@@ -162,6 +163,10 @@ def attempt(browser, url, who, company="", title=""):
     except Exception as e:
         return "fallback", f"error: {str(e)[:80]}"
     finally:
+        try:
+            LAST["url"] = pg.url
+        except Exception:
+            pass
         pg.close()
 
 
@@ -299,7 +304,7 @@ def batch(sp, shard, shards):
             print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)
             logrows.append([now, comp, role, link, result, why])
             if result == "fallback" and re.search(r"captcha|cloudflare|security code|code entered|error:|not confirmed|not accepted: *(\||$)", why):
-                blocked.append((comp, role or "role", link, why))          # exception: needs a human, other jobs carry on
+                blocked.append((comp, role or "role", LAST["url"] or link, why, res))          # exception: needs a human, other jobs carry on
             if result == "applied":
                 upd.append((n, "Applied (auto)"))
             elif result == "fallback":
