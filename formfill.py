@@ -78,6 +78,8 @@ def location_answers(country):
 def qa(label, who):
     """Answer text for a screening question, or None. '__decline__' = pick a 'prefer not to say' option."""
     l = re.sub(r"\s+", " ", label).lower()
+    if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
+        return "N/A"
     if re.search(r"sponsor|(require|need).{0,40}(visa|immigration|work permit)", l) and not re.search(r"authori[sz]ed|eligible", l.split("sponsor")[0] if "sponsor" in l else ""):
         return "No"
     if re.search(r"(authori[sz]ed|eligible|permitted|right|legally).{0,25}work|work authori[sz]ation|legally (able|allowed)", l):
@@ -92,8 +94,6 @@ def qa(label, who):
         return "__agree__"
     if re.search(r"relocat", l) and re.search(r"bangalore|bengaluru", l):
         return "Yes"
-    if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
-        return "N/A"
     if re.search(r"pronoun", l):
         return "He/Him"
     if re.search(r"\bgender\b(?!.{0,15}(race|ethnic))|^sex\b", l) and not re.search(r"transgender|orientation", l):
