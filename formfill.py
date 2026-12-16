@@ -9,6 +9,14 @@ SUCCESS_TXT = re.compile(r"thank you for (applying|your (application|interest))|
 SUCCESS_URL = re.compile(r"confirm|thank|submitted|success|applied", re.I)
 
 
+def next_month_first():
+    """Availability date: the 1st of next month (e.g. applying in Dec 2026 -> 01 Jan 2027)."""
+    import datetime
+    t = datetime.date.today()
+    y, m = (t.year + 1, 1) if t.month == 12 else (t.year, t.month + 1)
+    return datetime.date(y, m, 1).strftime("%d %b %Y")
+
+
 def me():
     name = os.environ.get("MY_NAME", "").strip()
     parts = name.split()
@@ -20,12 +28,16 @@ def me():
             "notice": os.environ.get("MY_NOTICE", "15 days"), "ctc": os.environ.get("MY_CTC", "31 LPA"),
             "country": os.environ.get("MY_COUNTRY", "India"), "state": os.environ.get("MY_STATE", ""),
             "hear": os.environ.get("MY_HEAR", "LinkedIn"),
+            "school": "Shri Ramdeobaba College of Engineering and Management (RCOEM), Nagpur", "degree": "B.Tech", "discipline": "Computer Science Engineering",
+            "startdate": next_month_first(),
             "ectc": os.environ.get("MY_EXPECTED_CTC", "42 LPA"), "resume": os.environ.get("RESUME_PATH", "resume.pdf")}
 
 
 FIELDS = [  # (regex on label/name/placeholder, key)
     (r"first.?name|given.?name", "first"), (r"last.?name|sur.?name|family.?name", "last"),
     (r"full.?name|^name$|your name|legal name", "name"), (r"e-?mail", "email"), (r"phone|mobile|contact number|whatsapp", "phone"),
+    (r"(earliest |available |desired |expected )?start date(?!.*(month|year|day))|date available|available (from|on)(?!.*\bnotice)", "startdate"),
+    (r"^school|university|college|institution", "school"), (r"^degree\b", "degree"), (r"discipline|field of study|\bmajor\b", "discipline"),
     (r"^company name|employer name|name of (the )?(company|employer)|company\b.*name", "company"),
     (r"^(job )?title\b|position title|(current|most recent|previous|recent).{0,25}title", "title"),
     (r"preferred (first )?name|nick.?name|name you go by", "first"),
@@ -165,7 +177,8 @@ def _combo_text(page, el, ans):
 def _combo(page, el, want, key):
     """React-select style combobox: type, pick the first matching option."""
     try:
-        el.click(); 
+        el.click();
+        want = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science"}.get(key, want)
         if key == "hear":
             for pref in HEAR_PREF:
                 el.fill(pref.split()[0]); page.wait_for_timeout(600)
@@ -223,7 +236,7 @@ def fill(page, who=None):
                         if req: missing.append("cover letter file")
                         continue
                     if os.path.exists(who["resume"]):
-                        el.set_input_files(who["resume"]); filled.append("resume")
+                        el.set_input_files(who["resume"]); page.wait_for_timeout(4000); filled.append("resume")   # parsers (Lever "autofill") need a moment
                     elif req:
                         missing.append("resume file")
                 continue

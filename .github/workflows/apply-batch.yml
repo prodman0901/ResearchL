@@ -51,5 +51,7 @@ jobs:
           APPLY_WAIT_CODE: "yes"
           APPLY_CODE_MIN: "3"
           APPLY_MAX_PER_RUN: ${{ inputs.max_tries }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

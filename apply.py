@@ -136,6 +136,8 @@ def attempt(browser, url, who, company="", title=""):
                 pg.goto(src, wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
         if not pg.query_selector(EMAILSEL):
             try:
+                if any("challenges.cloudflare.com" in f.url for f in pg.frames):
+                    return "fallback", "cloudflare challenge blocks the browser"
                 fr = [f.url[:90] for f in pg.frames][:6]
                 btn = pg.eval_on_selector_all("a,button", "e=>e.map(x=>(x.innerText||'').trim()).filter(t=>/apply|submit/i.test(t)).slice(0,4)")
                 print("  [probe]", pg.url[:100], "| frames:", fr, "| buttons:", btn, flush=True)
@@ -267,6 +269,7 @@ def batch(sp, shard, shards):
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
             cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
+    blocked = []
     try:
         for b in sp.worksheet("boards").get_all_values()[1:]:
             if len(b) > 2 and b[1]:
@@ -290,6 +293,8 @@ def batch(sp, shard, shards):
                 result, why = "fallback", f"error: {str(e)[:80]}"
             print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)
             logrows.append([now, comp, role, link, result, why])
+            if result == "fallback" and re.search(r"captcha|cloudflare|security code|code entered|error:|not confirmed|not accepted: *(\||$)", why):
+                blocked.append((comp, role or "role", link, why))          # exception: needs a human, other jobs carry on
             if result == "applied":
                 upd.append((n, "Applied (auto)"))
             elif result == "fallback":
@@ -306,6 +311,8 @@ def batch(sp, shard, shards):
     if assistrows: assist.append_rows(assistrows, value_input_option="RAW")
     if LIVE and upd:
         ws.batch_update([{"range": rowcol_to_a1(n, ix["status"] + 1), "values": [[s]]} for n, s in upd])
+    import notify
+    notify.blocked_digest(blocked)
     c = {}
     for r in logrows: c[r[4]] = c.get(r[4], 0) + 1
     print("shard done:", c)
