@@ -303,12 +303,7 @@ def _work(job):
 
 
 # Only these rows get a tailored resume: Product Management roles (role_type column) in India or remote.
-PM_TYPES = {"PM", "Senior/Lead PM"}
-INDIA_OR_REMOTE = re.compile(
-    r"\bindia\b|bengaluru|bangalore|mumbai|navi mumbai|thane|delhi|\bncr\b|gurgaon|gurugram|noida|ghaziabad|faridabad|hyderabad|"
-    r"secunderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi|cochin|trivandrum|thiruvananthapuram|chandigarh|mohali|indore|"
-    r"nagpur|coimbatore|lucknow|bhubaneswar|vadodara|surat|visakhapatnam|mysuru|mysore|remote|work from home|\bwfh\b|anywhere", re.I)
-
+from resume_scope import PM_TYPES, INDIA_OR_REMOTE
 
 MIN_SIZE = int(os.getenv("RESUME_MIN_SIZE", "0"))        # 0 = every role gets a resume; the fit score / company size only set the ORDER (see run_sheet)
 

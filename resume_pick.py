@@ -17,13 +17,13 @@ class Picker:
             h = rows[0]; ix = {c: i for i, c in enumerate(h)}
             need = ("post_url", "resume_link", "role_type", "text", "source", "scraped_at")
             if all(c in ix for c in need):
-                import resume_tailor
+                import resume_scope
                 for r in rows[1:]:
                     r = r + [""] * len(h)
                     u = r[ix["post_url"]]
                     if not u:
                         continue
-                    want = resume_tailor.wanted(r[ix["role_type"]], r[ix["text"]], r[ix["source"]])
+                    want = resume_scope.wanted(r[ix["role_type"]], r[ix["text"]], r[ix["source"]])
                     self.by_url[u] = (r[ix["resume_link"]].strip(), want, r[ix["scraped_at"]])
         except Exception as e:
             print("[warn] resume lookup failed, default resume will be used:", str(e)[:100])

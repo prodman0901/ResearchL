@@ -255,12 +255,33 @@ def fill_employment(page):
     return handled
 
 
+EDU = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science", "start-date-year": "2020", "end-date-year": "2024"}
+
+
+def fill_education(page):
+    """Greenhouse 'Education' block (ids like school--0, degree--0, end-date-year--0). B.Tech 2020-2024; months are not given, so
+    month fields are left for the form to ask about (and the job falls back if they are required)."""
+    handled = set()
+    for i in range(3):
+        for base, val in EDU.items():
+            el = page.query_selector(f'[id="{base}--{i}"]')
+            if not el:
+                continue
+            try:
+                if not (el.input_value() or "").strip():
+                    _set(page, el, val)
+            except Exception:
+                pass
+            handled.add(f"{base}--{i}")
+    return handled
+
+
 def fill(page, who=None):
     """Fills what it can. Returns (filled_keys, unfilled_required_labels)."""
     who = who or me()
     filled, missing = [], []
     done_radio = set()
-    handled = fill_employment(page)
+    handled = fill_employment(page) | fill_education(page)
     if handled:
         filled.append("work-history")
     els = page.query_selector_all("input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, select")
