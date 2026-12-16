@@ -115,6 +115,12 @@ def attempt(browser, url, who, company="", title=""):
         if not ext:
             return "fallback", "job-board link, role not found on the company's career page"
         url = ext
+    m = re.search(r"[?&]gh_jid=(\d+)", url)
+    if m and not re.search(r"greenhouse\.io", url):          # branded careers page (Cloudflare-protected): go to the Greenhouse form itself
+        for slug in ([BOARDS.get(company.strip().lower(), ("", ""))[1]] if company else []) + (__import__("sources").slugs(company) if company else []):
+            if slug and BOARDS.get(company.strip().lower(), ("gh",))[0] in ("greenhouse", "gh", ""):
+                url = f"https://job-boards.greenhouse.io/{slug}/jobs/{m.group(1)}"
+                break
     pg = browser.new_page()
     pg.set_default_timeout(12000)                      # fail fast: a stuck click costs 12s, not 30s
     try:

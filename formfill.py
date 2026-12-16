@@ -91,6 +91,8 @@ def _combo(page, el, want, key):
         opt = page.locator("[role=option], .pac-item, [class*=option]").first
         if opt.count():
             opt.click(); return True
+        if "select__input" in (el.get_attribute("class") or ""):          # react-select: Enter takes the highlighted match
+            el.press("Enter"); page.wait_for_timeout(300); return True
         el.press("ArrowDown"); page.wait_for_timeout(300); el.press("Enter"); page.wait_for_timeout(300)   # place-search: keyboard pick
         return bool(el.input_value())
     except Exception:
