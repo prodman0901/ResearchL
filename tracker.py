@@ -8,11 +8,28 @@ from apify_client import ApifyClient
 from google.oauth2.service_account import Credentials
 
 ACTOR = "harvestapi/linkedin-post-search"
-HEADER = ["scraped_at", "keyword", "posted_at", "author", "author_url",
+# LEGACY is the order the row builders (to_row, job_to_row, intel.job_rows) produce; the sheet itself may use
+# any column order: everything below reads the live header and reorders rows to it before appending.
+LEGACY = ["scraped_at", "keyword", "posted_at", "author", "author_url",
           "reach_via", "emails", "phones", "apply_links", "contact_found",
           "text", "likes", "comments", "shares", "post_url", "quality", "role_type", "why_quality", "status", "company", "source", "resume_link", "city", "country", "fit_score", "company_size", "pay_lpa"]
-POST_URL_COL = HEADER.index("post_url")
-STATUS_COL = HEADER.index("status")
+# Preferred sheet order (used for a brand-new sheet and by migrate_columns.py).
+HEADER = ["role_type", "source", "company", "reach_via", "apply_links", "resume_link", "post_url", "author_url",
+          "fit_score", "pay_lpa", "contact_found", "emails", "phones", "city", "country", "quality", "keyword",
+          "posted_at", "scraped_at", "author", "text", "likes", "comments", "shares", "why_quality", "status",
+          "company_size"]
+assert sorted(HEADER) == sorted(LEGACY)
+POST_URL_COL = LEGACY.index("post_url")      # position inside builder rows only (not the sheet)
+
+
+def reorder(rows, header):
+    """Rows in LEGACY order -> rows in the sheet's actual column order (extra unknown columns left blank)."""
+    pos = [LEGACY.index(h) if h in LEGACY else None for h in header]
+    return [[r[p] if p is not None and p < len(r) else "" for p in pos] for r in rows]
+
+
+def sheet_col(ws, name):
+    return ws.row_values(1).index(name) + 1
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # 10+ digits, optional +country code, spaces/dashes/dots/brackets allowed
@@ -150,15 +167,18 @@ def open_sheet():
     ws = gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
     first = ws.row_values(1)
     if ws.col_count < len(HEADER):
-        ws.add_cols(len(HEADER) - ws.col_count)           # a new column was added to HEADER
-    if first != HEADER:                      # make sure row 1 is always the header
-        if first and first == HEADER[:len(first)]:
-            ws.update(range_name="A1", values=[HEADER])   # older header: just add the new columns
-        elif not any(c.strip() for c in first):
-            ws.update(range_name="A1", values=[HEADER])   # empty/blank first row
-        else:
-            ws.insert_row(HEADER, 1)                      # data already there: push it down
+        ws.add_cols(len(HEADER) - ws.col_count)
+    if set(first) >= set(HEADER):
+        return ws                            # any order is fine: all code finds columns by name
+    if first and first == LEGACY[:len(first)]:
+        ws.update(range_name="A1", values=[LEGACY])      # older header: just add the new columns
         ws.freeze(rows=1)
+    elif first and first == HEADER[:len(first)]:
+        ws.update(range_name="A1", values=[HEADER]); ws.freeze(rows=1)
+    elif not any(c.strip() for c in first):
+        ws.update(range_name="A1", values=[HEADER]); ws.freeze(rows=1)
+    else:
+        ws.insert_row(HEADER, 1); ws.freeze(rows=1)       # data already there: push it down
     return ws
 
 
@@ -232,10 +252,11 @@ def sync_status(ws, log_rows):
     from mailer import status_text
     from gspread.utils import rowcol_to_a1
     by_url = {r["post_url"]: status_text(r) for r in log_rows if r.get("post_url")}
-    urls = ws.col_values(POST_URL_COL + 1)
-    cur = ws.col_values(STATUS_COL + 1)
+    PU, ST = sheet_col(ws, "post_url"), sheet_col(ws, "status")
+    urls = ws.col_values(PU)
+    cur = ws.col_values(ST)
     cur += [""] * (len(urls) - len(cur))
-    data = [{"range": rowcol_to_a1(i + 1, STATUS_COL + 1), "values": [[by_url[u]]]}
+    data = [{"range": rowcol_to_a1(i + 1, ST), "values": [[by_url[u]]]}
             for i, u in enumerate(urls) if i and u in by_url and cur[i] != by_url[u]]
     if data:
         ws.batch_update(data, value_input_option="RAW")
@@ -276,7 +297,7 @@ def log_run(spreadsheet, new_roles):
 
 def main():
     ws = open_sheet()
-    seen = set(ws.col_values(POST_URL_COL + 1))
+    seen = set(ws.col_values(sheet_col(ws, "post_url")))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     new_rows, seen_text = [], set()
     for kw in load_keywords():
@@ -312,14 +333,16 @@ def main():
         except Exception as e:
             print(f"[warn] intel feeds failed: {e}", file=sys.stderr)
     import geo
-    TEXT, SRC, LINK = HEADER.index("text"), HEADER.index("source"), HEADER.index("resume_link")
+    TEXT, SRC, LINK = LEGACY.index("text"), LEGACY.index("source"), LEGACY.index("resume_link")
     new_rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in new_rows]   # resume_link (filled later), city, country, fit_score, company_size, pay_lpa (scoring.py fills the last three)
-    new_rows.sort(key=lambda r: -r[HEADER.index("quality")])   # best posts first in the sheet
+    new_rows.sort(key=lambda r: -r[LEGACY.index("quality")])   # best posts first in the sheet
+    sheet_header = ws.row_values(1)
+    new_rows = reorder(new_rows, sheet_header)       # builders use LEGACY order; the sheet may differ
     if new_rows:
         ws.append_rows(new_rows, value_input_option="RAW")
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
         from mailer import send_applications
-        rows = send_applications(ws.spreadsheet, new_rows, HEADER)
+        rows = send_applications(ws.spreadsheet, new_rows, sheet_header)
         sync_status(ws, rows)
     log_run(ws.spreadsheet, len(new_rows))
     print(f"Appended {len(new_rows)} rows")
