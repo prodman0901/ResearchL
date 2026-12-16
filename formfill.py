@@ -201,6 +201,10 @@ def _combo(page, el, want, key):
         el.click();
         want = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science"}.get(key, want)
         if key == "hear":
+            for choice in ("LinkedIn", "Job board", "Career", "Company website", "Other"):      # LinkedIn always first
+                if _combo_text(page, el, choice):
+                    return True
+                el.click()
             for pref in HEAR_PREF:
                 el.fill(pref.split()[0]); page.wait_for_timeout(600)
                 opt = page.locator("[role=option], [class*=option]").first
@@ -266,7 +270,7 @@ def fill_employment(page):
             except Exception:
                 pass
             handled.add(f"{base}-{i}")
-        cb = page.query_selector(f'[id="current-role-{i}"]')
+        cb = page.query_selector(f'input[type=checkbox][name="current-role-{i}"], [id="current-role-{i}"], [id="current-role-{i}_1"]')
         if cb:
             try:
                 if j["end"] is None and not cb.is_checked(): cb.check(force=True)
