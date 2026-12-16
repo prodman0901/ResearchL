@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: "run = try the sheet's apply links; demo = dry run on a few live jobs", default: "run"}
-      live: {description: "true = actually submit applications (default false = fill only, nothing is sent)", default: "false"}
+      live: {description: "true = submit applications (the default); false = fill only, nothing is sent", default: "true"}
       max_tries: {description: "most forms to try this run", default: "40"}
       url: {description: "one job link to try (blank = normal run). Fills the form; submits only if live=true", default: ""}
       wait_code: {description: "yes = if Greenhouse asks for an emailed security code, wait up to 10 min for you to run apply-code.yml with it", default: "no"}
@@ -52,7 +52,7 @@ jobs:
           OPENAI_MODEL: gpt-4o-mini
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
-          APPLY_LIVE: ${{ inputs.live || 'false' }}
+          APPLY_LIVE: ${{ inputs.live || 'true' }}
           APPLY_WAIT_CODE: ${{ inputs.wait_code || 'no' }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
