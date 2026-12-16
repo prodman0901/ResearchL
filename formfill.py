@@ -119,7 +119,7 @@ def qa(label, who):
     if re.search(r"relocat", l) and re.search(r"bangalore|bengaluru", l):
         return "Yes"
     if re.search(r"github|gitlab", l):
-        return "N/A"                                       # the applicant has no profile to share
+        return "https://github.com/yatharthaitools-tech"
     if re.search(r"(currently|presently).{0,20}(employee of|employed (by|at|with) (a|an|the)\b)|are you.{0,12}an? (current )?employee of", l):
         return "No"
     if re.search(r"pronoun", l):
