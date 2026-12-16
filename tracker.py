@@ -164,7 +164,11 @@ def open_sheet():
     info = json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])
     creds = Credentials.from_service_account_info(
         info, scopes=["https://www.googleapis.com/auth/spreadsheets"])
-    ws = gspread.authorize(creds).open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
+    try:                                         # back off and retry on Google's per-minute read quota (many parallel jobs share it)
+        client = gspread.authorize(creds, http_client=gspread.BackOffHTTPClient)
+    except Exception:
+        client = gspread.authorize(creds)
+    ws = client.open_by_key(os.environ["GOOGLE_SHEET_ID"]).sheet1
     first = ws.row_values(1)
     if ws.col_count < len(HEADER):
         ws.add_cols(len(HEADER) - ws.col_count)

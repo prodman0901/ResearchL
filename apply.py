@@ -19,7 +19,11 @@ def tab(sp, name, header):
     try:
         return sp.worksheet(name)
     except Exception:
-        t = sp.add_worksheet(name, 3000, len(header)); t.update(range_name="A1", values=[header]); return t
+        try:
+            t = sp.add_worksheet(name, 3000, len(header)); t.update(range_name="A1", values=[header]); return t
+        except Exception:                                  # another shard created it a moment ago (or a quota hiccup)
+            import time; time.sleep(5)
+            return sp.worksheet(name)
 
 
 def _unwrap(href):
@@ -247,9 +251,10 @@ def run(sp):
 def batch(sp, shard, shards):
     """Apply to sheet roles that have a tailored resume, with each role's own resume. One shard of N runs in parallel.
     Rows are ordered by fit_score; links already in apply_log are skipped. Needs APPLY_LIVE=true to submit."""
-    import requests, tempfile
+    import requests, tempfile, time
     from playwright.sync_api import sync_playwright
     from gspread.utils import rowcol_to_a1
+    time.sleep(shard * 4)                                  # stagger the shards: Google allows ~60 sheet reads a minute in total
     ws = sp.sheet1
     rows = ws.get_all_values(); h = rows[0]; ix = {c: i for i, c in enumerate(h)}
     log = tab(sp, "apply_log", LOG_H); assist = tab(sp, "assisted_apply", ASSIST_H)
