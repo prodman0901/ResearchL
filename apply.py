@@ -116,8 +116,9 @@ def attempt(browser, url, who, company="", title=""):
             return "fallback", "job-board link, role not found on the company's career page"
         url = ext
     pg = browser.new_page()
+    pg.set_default_timeout(12000)                      # fail fast: a stuck click costs 12s, not 30s
     try:
-        pg.goto(formfill.apply_url(url), wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
+        pg.goto(formfill.apply_url(url), wait_until="domcontentloaded", timeout=25000); pg.wait_for_timeout(2500)
         if not pg.query_selector("input[type=email], input[name*=email i], input[id*=email i], input[autocomplete=email], input[aria-label*=email i], input[placeholder*=email i], input[type=file]"):
             btn = pg.locator("a:has-text('Apply'), button:has-text('Apply')").first       # job page with an Apply button
             if btn.count():
