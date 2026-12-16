@@ -144,10 +144,10 @@ def _enter_code(page, before):
     if btn.count():
         btn.click()
     page.wait_for_timeout(10000)
-    body = page.inner_text("body")[:6000]
+    body = page.inner_text("body")
     if SUCCESS_TXT.search(body) or (page.url != before and SUCCESS_URL.search(page.url)):
         return True, "submitted (security code)"
-    return False, "code entered but not confirmed | page: " + re.sub(r"\s+", " ", body[:250])
+    return False, "code entered but not confirmed | page end: " + re.sub(r"\s+", " ", body[-350:])
 
 
 def submit(page):
@@ -158,7 +158,7 @@ def submit(page):
     before = page.url
     btn.click()
     page.wait_for_timeout(9000)
-    body = page.inner_text("body")[:6000]
+    body = page.inner_text("body")          # whole page: the code prompt / errors sit below a long job description
     if SUCCESS_TXT.search(body) or (page.url != before and SUCCESS_URL.search(page.url)):
         return True, "submitted"
     err = page.locator("[class*=error], [role=alert], .invalid-feedback").first
@@ -167,7 +167,7 @@ def submit(page):
         if os.getenv("APPLY_WAIT_CODE") == "yes":
             return _enter_code(page, before)
         msg = "email security code required (check the inbox)"
-    msg += " | page: " + re.sub(r"\s+", " ", body[:250])
+    msg += " | page end: " + re.sub(r"\s+", " ", body[-350:])
     return False, f"not accepted: {msg}"
 
 
