@@ -83,6 +83,13 @@ def find_emails(link):
 
 
 LAST = {"url": ""}   # the form page the last attempt actually reached (for the Telegram link)
+def job_key(company, title):
+    """One application per company + role title, however many listings (LinkedIn, WeWorkRemotely, the ATS...) carry the same job."""
+    n = lambda t: re.sub(r"[^a-z0-9]+", "", (t or "").lower())
+    t = re.sub(r"\(r?\d+\)|\b(remote|hybrid|india|bangalore|bengaluru)\b", "", (title or "").lower())
+    return n(company) + "|" + n(t)[:60]
+
+
 BOARDS = {}      # company (lower) -> (ats, token), filled from the 'boards' tab
 
 
@@ -271,6 +278,7 @@ def batch(sp, shard, shards):
             cool[r[3]] = max(cool.get(r[3], ""), r[0])
     _cut = (datetime.now(timezone.utc) - __import__("datetime").timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
     done |= {l for l, t in cool.items() if t >= _cut}
+    applied_keys = {job_key(r[1], r[2]) for r in logrows_all if len(r) > 4 and r[4] == "applied"}
     who0 = formfill.me()
     if not who0["email"] or not who0["name"]:
         print("MY_NAME / SMTP_USER missing: cannot fill forms"); return
@@ -291,6 +299,14 @@ def batch(sp, shard, shards):
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
             cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
+    seen_keys, uniq = set(applied_keys), []
+    for c in cand:                                         # c = (-fit, row, link, resume, company, title, country)
+        k = job_key(c[4], c[5])
+        if k in seen_keys and c[5]:
+            continue                                       # already applied to (or another row in this pass is the same job)
+        seen_keys.add(k); uniq.append(c)
+    print(f"dedupe: {len(cand) - len(uniq)} duplicate listings skipped", flush=True)
+    cand = uniq
     try:
         import tg_questions
         tg_questions.load_answers(sp)                      # standing answers you gave over Telegram

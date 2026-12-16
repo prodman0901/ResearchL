@@ -6,6 +6,7 @@ on:
       live: {description: "true = submit (the default); false = fill only, nothing is sent", default: "true"}
       max_tries: {description: "most forms per shard", default: "100"}
       shards: {description: "parallel jobs (1-20)", default: "4"}
+concurrency: {group: apply-batch, cancel-in-progress: false}     # one pass at a time: two passes overlapping applied twice to the same job
 permissions: {contents: read, actions: read}
 jobs:
   plan:
@@ -23,7 +24,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix: {shard: "${{ fromJSON(needs.plan.outputs.shards) }}"}
-    concurrency: {group: "apply-batch-${{ matrix.shard }}", cancel-in-progress: false}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
