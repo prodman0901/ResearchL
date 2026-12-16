@@ -118,6 +118,10 @@ def qa(label, who):
         return "__agree__"
     if re.search(r"relocat", l) and re.search(r"bangalore|bengaluru", l):
         return "Yes"
+    if re.search(r"github|gitlab", l):
+        return "N/A"                                       # the applicant has no profile to share
+    if re.search(r"(currently|presently).{0,20}(employee of|employed (by|at|with) (a|an|the)\b)|are you.{0,12}an? (current )?employee of", l):
+        return "No"
     if re.search(r"pronoun", l):
         return "He/Him"
     if re.search(r"\bgender\b(?!.{0,15}(race|ethnic))|^sex\b", l) and not re.search(r"transgender|orientation", l):
@@ -267,7 +271,7 @@ def fill_employment(page):
     return handled
 
 
-EDU = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science", "start-date-year": "2020", "end-date-year": "2024"}
+EDU = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science", "start-date-year": "2020", "end-date-month": "March", "end-date-year": "2024"}
 
 
 def fill_education(page):
