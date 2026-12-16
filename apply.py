@@ -273,8 +273,13 @@ def batch(sp, shard, shards):
     logrows_all = log.get_all_values()[1:]
     done = {r[3] for r in logrows_all if len(r) > 4 and r[4] == "applied"}
     cool = {}                                                                               # failed tries are retried, but not within 12 h unless it was waiting for an answer
+    try:                                                   # newest standing answer: a question failure is only worth retrying after a newer answer exists
+        _sa = [x[3] for x in sp.worksheet("standing_answers").get_all_values()[1:] if len(x) > 3]
+        newest_answer = max(_sa) if _sa else ""
+    except Exception:
+        newest_answer = ""
     for r in logrows_all:
-        if len(r) > 5 and r[4] == "fallback" and "needs answers" not in r[5]:
+        if len(r) > 5 and r[4] == "fallback" and ("needs answers" not in r[5] or r[0] >= newest_answer):
             cool[r[3]] = max(cool.get(r[3], ""), r[0])
     _cut = (datetime.now(timezone.utc) - __import__("datetime").timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
     done |= {l for l, t in cool.items() if t >= _cut}
