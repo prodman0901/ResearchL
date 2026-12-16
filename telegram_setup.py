@@ -17,3 +17,6 @@ for u in up:
     if c.get("id"):
         seen[c["id"]] = c.get("username") or c.get("title") or c.get("first_name")
 print("CHAT IDS:", seen or "none yet - open your bot in Telegram, press Start, send 'hi', then run this again")
+if os.environ.get("TELEGRAM_CHAT_ID"):
+    import notify
+    print("TEST MESSAGE SENT:", notify.send("✅ ResearchL is connected. You'll only get a message here when a job needs you (captcha, Cloudflare block, failed submit)."))
