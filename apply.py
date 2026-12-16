@@ -78,12 +78,42 @@ def find_emails(link):
     return out[:3]
 
 
-def attempt(browser, url, who):
+BOARDS = {}      # company (lower) -> (ats, token), filled from the 'boards' tab
+
+
+def career_link(company, title):
+    """Find the role on the company's own ATS board (Greenhouse/Lever/Ashby/SmartRecruiters/Workable/...) by name + title."""
+    import difflib, ats, sources
+    if not company or not title:
+        return ""
+    key = company.strip().lower()
+    slugs = []
+    if BOARDS.get(key, ("", ""))[1]:
+        slugs.append(BOARDS[key][1])
+    slugs += [x for x in sources.slugs(company) if x not in slugs]
+    norm = lambda t: re.sub(r"[^a-z0-9 ]", " ", t.lower()).split()
+    want = " ".join(norm(title))
+    best, score = "", 0.0
+    for slug in slugs[:3]:
+        try:
+            jobs = ats.one(slug)
+        except Exception:
+            continue
+        for j in jobs:
+            r = difflib.SequenceMatcher(None, want, " ".join(norm(j.get("title") or ""))).ratio()
+            if r > score and j.get("url"):
+                best, score = j["url"], r
+        if score >= 0.85:
+            break
+    return best if score >= 0.72 else ""
+
+
+def attempt(browser, url, who, company="", title=""):
     """-> (result, reason) where result is 'applied', 'dry-run ok' or 'fallback'."""
-    if BOARD_ONLY.search(url):                    # public listing page: look for the employer's own "apply on company site" link
-        ext = external_apply_link(browser, url)
+    if BOARD_ONLY.search(url):                    # public listing page: the employer's own apply page, else the role on its career board
+        ext = external_apply_link(browser, url) or career_link(company, title)
         if not ext:
-            return "fallback", "job-board link (apply on the board)"
+            return "fallback", "job-board link, role not found on the company's career page"
         url = ext
     pg = browser.new_page()
     try:
@@ -214,8 +244,15 @@ def batch(sp, shard, shards):
                 fs = float(r[ix["fit_score"]] or 0)
             except ValueError:
                 fs = 0
-            cand.append((-fs, n, link, res, r[ix["company"]], (r[ix["role_type"]] or "")[:80]))
+            ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
+            cand.append((-fs, n, link, res, r[ix["company"]], ttl))
     cand.sort()
+    try:
+        for b in sp.worksheet("boards").get_all_values()[1:]:
+            if len(b) > 2 and b[1]:
+                BOARDS[b[0].strip().lower()] = (b[1], b[2])
+    except Exception:
+        pass
     mine = [c for i, c in enumerate(cand) if i % shards == shard][:MAX_PER_RUN]
     print(f"shard {shard}/{shards}: {len(cand)} candidates overall, {len(mine)} for this shard (live={LIVE})", flush=True)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -228,7 +265,7 @@ def batch(sp, shard, shards):
                 path = os.path.join(tmp, f"{n}.pdf")
                 open(path, "wb").write(requests.get(res, timeout=30).content)
                 formfill.CODE_COMPANY = comp
-                result, why = attempt(b, link, dict(who0, resume=path))
+                result, why = attempt(b, link, dict(who0, resume=path), comp, role)
             except Exception as e:
                 result, why = "fallback", f"error: {str(e)[:80]}"
             print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)
