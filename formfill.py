@@ -97,6 +97,14 @@ def _combo(page, el, want, key):
         return False
 
 
+def _dbg(el, label, typ):
+    try:
+        info = el.evaluate("e => [e.tagName, e.type||'', e.getAttribute('role')||'', (e.getAttribute('class')||'').slice(0,30), e.getAttribute('aria-haspopup')||'', e.getAttribute('aria-autocomplete')||''].join('/')")
+    except Exception:
+        info = typ
+    return f"{label[:45].strip()} <{info}>"
+
+
 def has_captcha(page):
     try:
         return page.locator(CAPTCHA_SEL).count() > 0
@@ -131,7 +139,7 @@ def fill(page, who=None):
                     if not el.is_checked(): el.check()
                     filled.append("consent")
                 elif req:
-                    missing.append(label[:60])
+                    missing.append(_dbg(el, label, typ))
                 continue
             if typ == "radio":
                 continue
@@ -142,7 +150,7 @@ def fill(page, who=None):
                 if skey and _pick_option(el, who.get(skey, ""), skey):
                     filled.append(skey)
                 elif req:
-                    missing.append(label[:60])
+                    missing.append(_dbg(el, label, typ))
                 continue
             key = None
             if typ == "email": key = "email"
@@ -154,13 +162,13 @@ def fill(page, who=None):
                 if (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or el.get_attribute("aria-haspopup")
                         or "select__input" in (el.get_attribute("class") or "")):
                     if not _combo(page, el, who[key], key):
-                        if req: missing.append(label[:60])
+                        if req: missing.append(_dbg(el, label, typ))
                         continue
                 elif not el.input_value():
                     el.fill(who[key])
                 filled.append(key)
             elif req and not el.input_value():
-                missing.append(label[:60])
+                missing.append(_dbg(el, label, typ))
         except Exception:
             continue
     radios_missing = page.evaluate("""() => [...new Set([...document.querySelectorAll('input[type=radio][required]')].filter(r => !document.querySelector('input[type=radio][name="'+r.name+'"]:checked')).map(r => r.name))]""")
