@@ -87,7 +87,7 @@ def _combo(page, el, want, key):
                 if opt.count():
                     opt.click(); return True
             return False
-        el.fill(""); el.press_sequentially(want, delay=90); page.wait_for_timeout(1800)   # real key events + time for place suggestions
+        el.fill(""); el.type(want, delay=90); page.wait_for_timeout(1800)   # real key events + time for place suggestions
         if "select__input" in (el.get_attribute("class") or ""):          # react-select: Enter takes the highlighted match
             el.press("Enter"); page.wait_for_timeout(400); return True
         opt = page.locator("[role=option], .pac-item, [class*=option]").first
