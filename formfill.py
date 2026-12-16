@@ -87,9 +87,21 @@ def location_answers(country):
     return {"country": c, "state": c, "city": c}
 
 
+ANSWERS = []      # (normalised question fragment, answer) learned from the owner's Telegram replies (standing_answers tab)
+
+
+def norm_q(text):
+    t = re.sub(r"<[^>]*>|question_\d+\S*|[\[\]*]", " ", text.lower())
+    return re.sub(r"[^a-z0-9 ]+", " ", re.sub(r"\s+", " ", t)).strip()
+
+
 def qa(label, who):
     """Answer text for a screening question, or None. '__decline__' = pick a 'prefer not to say' option."""
     l = re.sub(r"\s+", " ", label).lower()
+    nl = norm_q(label)
+    for key, ans in ANSWERS:                              # answers the owner gave over Telegram win over the built-in rules
+        if key and key in nl:
+            return ans
     if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
         return "N/A"
     if re.search(r"sponsor|(require|need).{0,40}(visa|immigration|work permit)", l) and not re.search(r"authori[sz]ed|eligible", l.split("sponsor")[0] if "sponsor" in l else ""):
@@ -205,7 +217,7 @@ def _dbg(el, label, typ):
         info = el.evaluate("e => [e.tagName, e.type||'', e.getAttribute('role')||'', (e.getAttribute('class')||'').slice(0,30), e.getAttribute('aria-haspopup')||'', e.getAttribute('aria-autocomplete')||''].join('/')")
     except Exception:
         info = typ
-    return f"{label[:45].strip()} <{info}>"
+    return f"{re.sub(chr(92)+'s+', ' ', label)[:140].strip()} <{info}>"
 
 
 def has_captcha(page):
@@ -348,8 +360,9 @@ def fill(page, who=None):
                     missing.append(_dbg(el, label, typ))
                 continue
             ans = qa(label, who) if typ in ("text", "textarea", "search") else None
-            if ans == "N/A" and typ in ("text", "textarea"):
-                if not el.input_value(): el.fill("N/A")
+            if ans and typ in ("text", "textarea") and not ans.startswith("__") and (ans == "N/A" or ans.lower() not in ("yes", "no")) \
+                    and not (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or "select__input" in (el.get_attribute("class") or "")):
+                if not el.input_value(): el.fill(ans)
                 filled.append("answer"); continue
             if ans and (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or "select__input" in (el.get_attribute("class") or "")):
                 if _combo_text(page, el, ans):

@@ -279,6 +279,11 @@ def batch(sp, shard, shards):
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
             cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
+    try:
+        import tg_questions
+        tg_questions.load_answers(sp)                      # standing answers you gave over Telegram
+    except Exception as e:
+        print("[warn] standing answers not loaded:", str(e)[:80])
     try:                                                   # what the daily learner found: try sites that work first, pause hopeless ones
         import learner
         act = {r[0]: r[6] for r in sp.worksheet("apply_learnings").get_all_values()[1:] if len(r) > 6}
