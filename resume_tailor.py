@@ -159,7 +159,7 @@ def _prompt(jd, title, role_type, blocks, base, only=None, feedback=None, countr
         if feedback and b["id"] in feedback:
             it["your_previous_attempt"], it["fix"] = feedback[b["id"]]
         items.append(it)
-    return (f"JOB TITLE: {title}\nROLE TYPE: {role_type}\n\n{CP.resume_prompt_block(country)}\n\nJOB DESCRIPTION:\n{jd[:3500]}\n\n"
+    return (f"JOB TITLE: {title}\nROLE TYPE: {role_type}\n\n{CP.resume_prompt_block(country)}\n\nJOB DESCRIPTION:\n{jd[:2500]}\n\n"
             f"BLOCKS TO REWRITE (keep each one's line count):\n{json.dumps(items, ensure_ascii=False, indent=1)}")
 
 
@@ -177,7 +177,7 @@ def respell(blocks, base, final, country):
     return out
 
 
-def tailor(jd, title="", role_type="", ask=None, rounds=3, country=""):
+def tailor(jd, title="", role_type="", ask=None, rounds=2, country=""):
     """-> ({block id: new markup} for blocks that changed, stats). `ask(prompt)->dict` is injectable for tests."""
     doc, blocks = L.read_blocks(BASE, V2)
     doc.close()
@@ -235,8 +235,23 @@ def one_page(path):
         d.close()
 
 
+def _cache_path(jd, title, role_type, country):
+    d = os.getenv("RESUME_CACHE_DIR")
+    if not d:
+        return None
+    spelling = CP.profile_for(country)["spelling"]
+    key = hashlib.sha1(f"{re.sub(chr(92) + 's+', ' ', jd[:2500].lower())}|{title.lower()}|{role_type}|{spelling}".encode()).hexdigest()[:20]
+    return os.path.join(d, key + ".json")
+
+
 def build_one(jd, title, role_type, out, ask=None, country=""):
-    changed, st = tailor(jd, title, role_type, ask=ask, country=country)
+    cp = _cache_path(jd, title, role_type, country) if ask is None else None
+    if cp and os.path.exists(cp):                         # the same posting seen again (re-listed / several locations): no model call
+        changed, st = json.load(open(cp)), {"cached": True}
+    else:
+        changed, st = tailor(jd, title, role_type, ask=ask, country=country)
+        if cp and changed:
+            os.makedirs(os.path.dirname(cp), exist_ok=True); json.dump(changed, open(cp, "w"))
     if not changed:
         return False, st
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
@@ -290,6 +305,7 @@ def _work(job):
     USAGE["in"] = USAGE["out"] = 0
     rid = row_id(key)
     out = os.path.join(workdir, "r", rid, fname)
+    os.environ["RESUME_CACHE_DIR"] = os.path.join(workdir, "r", "_cache")
     try:
         ok, _ = build_one(text, title, role_type, out, country=country)
         link = link_for(repo, rid, fname) if ok else base_link
@@ -316,7 +332,7 @@ def wanted(role_type, text, source, size=None):
     first = text.split("\n")[0]
     zone = first if (source != "LinkedIn post" and first.count("|") >= 2) else text[:700]
     loc = first.split("|")[-1] if (source != "LinkedIn post" and first.count("|") >= 2) else zone
-    return bool(INDIA_OR_REMOTE.search(loc))
+    return True            # scope widened: every product role, any country (the country profile picks the resume template)
 
 
 def run_demo(n):

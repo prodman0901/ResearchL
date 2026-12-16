@@ -279,6 +279,15 @@ def batch(sp, shard, shards):
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
             cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
+    try:                                                   # what the daily learner found: try sites that work first, pause hopeless ones
+        import learner
+        act = {r[0]: r[6] for r in sp.worksheet("apply_learnings").get_all_values()[1:] if len(r) > 6}
+        paused = [c for c in cand if act.get(learner.host_of(c[2])) == "pause"]
+        cand = [c for c in cand if act.get(learner.host_of(c[2])) != "pause"]
+        cand.sort(key=lambda c: (0 if act.get(learner.host_of(c[2])) == "prefer" else 1, c[0]))
+        print(f"learner: {len(paused)} roles skipped on paused sites, preferred sites first", flush=True)
+    except Exception:
+        pass
     blocked = []
     try:
         for b in sp.worksheet("boards").get_all_values()[1:]:

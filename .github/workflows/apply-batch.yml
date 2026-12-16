@@ -1,5 +1,6 @@
 name: apply-batch
 on:
+  schedule: [{cron: "30 3,15 * * *"}]        # 09:00 and 21:00 IST: new roles with a resume are applied to automatically, in parallel shards
   workflow_dispatch:
     inputs:
       live: {description: "true = actually submit (default false = fill only)", default: "false"}
@@ -13,7 +14,7 @@ jobs:
     steps:
       - id: s
         run: |
-          n=${{ inputs.shards }}; [ "$n" -gt 20 ] && n=20; [ "$n" -lt 1 ] && n=1
+          n=${{ inputs.shards || '10' }}; [ "$n" -gt 20 ] && n=20; [ "$n" -lt 1 ] && n=1
           echo "shards=$(python3 -c "print(list(range($n)))")" >> $GITHUB_OUTPUT
   apply:
     needs: plan
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/cache@v4
         with: {path: ~/.cache/ms-playwright, key: "pw-${{ runner.os }}-v1"}
       - run: playwright install --with-deps chromium
-      - run: python apply.py batch ${{ matrix.shard }} ${{ inputs.shards }}
+      - run: python apply.py batch ${{ matrix.shard }} ${{ inputs.shards || '10' }}
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -47,10 +48,10 @@ jobs:
           MY_NOTICE: "15 days"
           MY_CTC: "31 LPA"
           MY_EXPECTED_CTC: "42 LPA"
-          APPLY_LIVE: ${{ inputs.live }}
+          APPLY_LIVE: ${{ inputs.live || (github.event_name == 'schedule' && 'true') || 'false' }}
           APPLY_WAIT_CODE: "yes"
           APPLY_CODE_MIN: "3"
-          APPLY_MAX_PER_RUN: ${{ inputs.max_tries }}
+          APPLY_MAX_PER_RUN: ${{ inputs.max_tries || '40' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}

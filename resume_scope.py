@@ -9,10 +9,7 @@ INDIA_OR_REMOTE = re.compile(
 
 
 def wanted(role_type, text, source):
-    """Product role AND (India or remote)."""
+    """Every product role (the India/remote limit was lifted)."""
     if role_type not in PM_TYPES:
         return False
-    first = text.split("\n")[0]
-    structured = source != "LinkedIn post" and first.count("|") >= 2
-    loc = first.split("|")[-1] if structured else text[:700]
-    return bool(INDIA_OR_REMOTE.search(loc))
+    return True                    # every product role, any country

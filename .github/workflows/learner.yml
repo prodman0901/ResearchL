@@ -1,0 +1,19 @@
+name: apply-learner
+on:
+  schedule: [{cron: "30 20 * * *"}]         # 02:00 IST: learns from the day's applications before the morning batch
+  workflow_dispatch:
+concurrency: {group: apply-learner, cancel-in-progress: false}
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install gspread google-auth requests
+      - run: python learner.py
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
