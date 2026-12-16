@@ -122,6 +122,9 @@ def submit(page):
         return True, "submitted"
     err = page.locator("[class*=error], [role=alert], .invalid-feedback").first
     msg = err.inner_text()[:100] if err.count() else "no confirmation seen"
+    if re.search(r"security code|verification code|verify your email", body, re.I):
+        msg = "email security code required (check the inbox)"
+    msg += " | page: " + re.sub(r"\s+", " ", body[:250])
     return False, f"not accepted: {msg}"
 
 
