@@ -87,7 +87,7 @@ def _combo(page, el, want, key):
                 if opt.count():
                     opt.click(); return True
             return False
-        el.fill(want); page.wait_for_timeout(1200)             # place-search boxes need a moment for suggestions
+        el.fill(""); el.press_sequentially(want, delay=90); page.wait_for_timeout(1800)   # real key events + time for place suggestions
         opt = page.locator("[role=option], .pac-item, [class*=option]").first
         if opt.count():
             opt.click(); return True
@@ -122,6 +122,8 @@ def fill(page, who=None):
             if not el.is_visible() and (el.get_attribute("type") or "") != "file":
                 continue
             typ = (el.get_attribute("type") or el.evaluate("e=>e.tagName").lower()).lower()
+            if "requiredInput" in (el.get_attribute("class") or ""):
+                continue                                    # validation proxy behind a custom select, not a field to type in
             label = _label(page, el)
             req = _required(page, el, label)
             if typ == "file":
