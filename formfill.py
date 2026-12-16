@@ -1,7 +1,7 @@
 """Shared application-form filler (used by apply.py on the runner and assist_apply.py on your own computer).
 It fills the standard fields only: name, email, phone, LinkedIn, resume. It never solves captchas, never guesses answers to
 screening questions, and reports anything required that it could not fill, so the caller can hand that job to you."""
-import os, re
+import email.header, os, re
 
 CAPTCHA_SEL = "iframe[src*='recaptcha/api2/bframe'], iframe[src*='hcaptcha.com/captcha'], iframe[title*='challenge' i], .h-captcha iframe, iframe[src*='turnstile']"
 CONSENT = re.compile(r"agree|consent|privacy|terms|acknowledge|data processing|i have read|gdpr", re.I)
@@ -109,6 +109,37 @@ def fill(page, who=None):
     return filled, list(dict.fromkeys(m for m in missing if m))
 
 
+def _code_from_inbox(since_ts):
+    """Newest Greenhouse security-code email received after since_ts (reads the applicant's own inbox via IMAP)."""
+    import imaplib, email, time
+    from email.utils import parsedate_to_datetime
+    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    if not user or not pw:
+        return None
+    try:
+        m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
+        typ, data = m.search(None, '(FROM "greenhouse" SUBJECT "security code" NEWER_THAN 1)') if False else m.search(None, '(FROM "greenhouse")')
+        for num in reversed(data[0].split()[-6:]):
+            msg = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
+            subj = str(email.header.make_header(email.header.decode_header(msg.get("Subject", ""))))
+            if not re.search(r"security code", subj, re.I):
+                continue
+            if parsedate_to_datetime(msg["Date"]).timestamp() < since_ts:
+                continue
+            body = ""
+            for part in msg.walk():
+                if part.get_content_type() in ("text/plain", "text/html"):
+                    body += part.get_payload(decode=True).decode("utf-8", "ignore")
+            body = re.sub(r"<[^>]+>", " ", body)
+            hit = re.search(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{8}(?![A-Za-z0-9])", body)
+            if hit:
+                m.logout(); return hit.group(0)
+        m.logout()
+    except Exception as e:
+        print("inbox read error:", str(e)[:100], flush=True)
+    return None
+
+
 def _wait_for_code(minutes=10):
     """Poll for a run of apply-code.yml started after now; its run title carries the code ('code:12345678')."""
     import subprocess, json, time
@@ -117,6 +148,10 @@ def _wait_for_code(minutes=10):
     end = time.time() + minutes * 60
     print(f"WAITING for a security code (up to {minutes} min): dispatch apply-code.yml with it", flush=True)
     while time.time() < end:
+        code = _code_from_inbox(start)
+        if code:
+            print("security code read from the inbox", flush=True)
+            return code
         try:
             out = subprocess.run(["gh", "api", f"repos/{repo}/actions/workflows/apply-code.yml/runs?per_page=5"],
                                  capture_output=True, text=True, timeout=30).stdout
