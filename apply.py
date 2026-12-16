@@ -182,8 +182,31 @@ def demo():
         b.close()
 
 
+def single(url):
+    """One link, as given: reports the page, what the filler could fill and what it could not. Submits only when APPLY_LIVE=true."""
+    from playwright.sync_api import sync_playwright
+    who = formfill.me()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page()
+        try:
+            pg.goto(formfill.apply_url(url), wait_until="domcontentloaded", timeout=40000); pg.wait_for_timeout(3500)
+            print("PAGE title:", pg.title()[:120], "| url:", pg.url[:120])
+            labels = pg.eval_on_selector_all("label, legend", "e=>e.map(x=>x.innerText.trim().replace(/\\s+/g,' ')).filter(x=>x&&x.length<110)")
+            print("PAGE fields:", " | ".join(dict.fromkeys(labels))[:900])
+            print("PAGE captcha present:", formfill.has_captcha(pg))
+        except Exception as e:
+            print("PAGE error:", str(e)[:150])
+        finally:
+            pg.close()
+        print("RESULT", "live" if LIVE else "dry run (nothing submitted)", "->", attempt(b, url, who), flush=True)
+        b.close()
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "demo":
+    if len(sys.argv) > 2 and sys.argv[1] == "url":
+        single(sys.argv[2])
+    elif len(sys.argv) > 1 and sys.argv[1] == "demo":
         demo()
     else:
         import tracker
