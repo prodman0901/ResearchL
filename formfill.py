@@ -271,7 +271,7 @@ def fill_employment(page):
     return handled
 
 
-EDU = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science", "start-date-year": "2020", "end-date-month": "March", "end-date-year": "2024"}
+EDU = {"school": "Ramdeobaba", "degree": "Bachelor", "discipline": "Computer Science", "start-date-month": "August", "start-date-year": "2020", "end-date-month": "March", "end-date-year": "2024"}
 
 
 def fill_education(page):
