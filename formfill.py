@@ -159,10 +159,10 @@ def inbox_check():
         print("imap error:", str(e)[:150])
 
 
-def _wait_for_code(minutes=10):
+def _wait_for_code(minutes=10, since=None):
     """Poll for a run of apply-code.yml started after now; its run title carries the code ('code:12345678')."""
     import subprocess, json, time
-    start = time.time() - 5
+    start = (since if since is not None else time.time()) - 5
     repo = os.environ.get("GITHUB_REPOSITORY", "prodman0901/ResearchL")
     end = time.time() + minutes * 60
     print(f"WAITING for a security code (up to {minutes} min): dispatch apply-code.yml with it", flush=True)
@@ -185,8 +185,8 @@ def _wait_for_code(minutes=10):
     return None
 
 
-def _enter_code(page, before):
-    code = _wait_for_code()
+def _enter_code(page, before, since=None):
+    code = _wait_for_code(since=since)
     if not code:
         return False, "security code was not supplied in time"
     boxes = page.locator("input[id^=security-input], input[autocomplete=one-time-code], input[name*=code i]")
@@ -210,6 +210,7 @@ def submit(page):
     if not btn.count():
         return False, "no submit button"
     before = page.url
+    t0 = __import__('time').time()          # the code email is sent right after this click
     btn.click()
     page.wait_for_timeout(9000)
     body = page.inner_text("body")          # whole page: the code prompt / errors sit below a long job description
@@ -219,7 +220,7 @@ def submit(page):
     msg = err.inner_text()[:100] if err.count() else "no confirmation seen"
     if re.search(r"security code|verification code|verify your email", body, re.I):
         if os.getenv("APPLY_WAIT_CODE") == "yes":
-            return _enter_code(page, before)
+            return _enter_code(page, before, t0)
         msg = "email security code required (check the inbox)"
     msg += " | page end: " + re.sub(r"\s+", " ", body[-350:])
     return False, f"not accepted: {msg}"
