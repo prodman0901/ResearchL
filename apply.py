@@ -258,7 +258,14 @@ def batch(sp, shard, shards):
             assist.update_acell("F1", "resume")                 # assisted rows now carry the role's own resume
     except Exception:
         pass
-    done = {r[3] for r in log.get_all_values()[1:] if len(r) > 4 and r[4] == "applied"}     # failed tries are retried
+    logrows_all = log.get_all_values()[1:]
+    done = {r[3] for r in logrows_all if len(r) > 4 and r[4] == "applied"}
+    cool = {}                                                                               # failed tries are retried, but not within 12 h unless it was waiting for an answer
+    for r in logrows_all:
+        if len(r) > 5 and r[4] == "fallback" and "needs answers" not in r[5]:
+            cool[r[3]] = max(cool.get(r[3], ""), r[0])
+    _cut = (datetime.now(timezone.utc) - __import__("datetime").timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
+    done |= {l for l, t in cool.items() if t >= _cut}
     who0 = formfill.me()
     if not who0["email"] or not who0["name"]:
         print("MY_NAME / SMTP_USER missing: cannot fill forms"); return

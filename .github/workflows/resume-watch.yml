@@ -1,0 +1,19 @@
+name: resume-watch
+on:
+  schedule: [{cron: "*/30 * * * *"}]
+  workflow_dispatch:
+concurrency: {group: resume-watch, cancel-in-progress: false}
+permissions: {contents: read, actions: write}
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install gspread google-auth requests
+      - run: python resume_watch.py
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GITHUB_TOKEN: ${{ github.token }}

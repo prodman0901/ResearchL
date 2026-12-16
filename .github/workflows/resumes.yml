@@ -9,7 +9,7 @@ on:
       limit: {description: "max rows this run (0 = every row without a link)", default: "25"}
       demo: {description: "N = make N sample resumes for different countries under r/demo and write nothing to the sheet (0 = normal run)", default: "0"}
 concurrency: {group: resumes, cancel-in-progress: false}
-permissions: {contents: write}
+permissions: {contents: write, actions: write}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -47,3 +47,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
+      - name: apply to the roles that just got a resume
+        if: always()
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/apply-batch.yml/dispatches -f ref=main -f 'inputs[max_tries]=60' -f 'inputs[shards]=20'
+        env: {GH_TOKEN: "${{ github.token }}"}
