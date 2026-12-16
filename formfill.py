@@ -4,7 +4,7 @@ screening questions, and reports anything required that it could not fill, so th
 import email.header, os, re
 
 CAPTCHA_SEL = "iframe[src*='recaptcha/api2/bframe'], iframe[src*='hcaptcha.com/captcha'], iframe[title*='challenge' i], .h-captcha iframe, iframe[src*='turnstile']"
-CONSENT = re.compile(r"agree|consent|privacy|terms|acknowledge|data processing|i have read|gdpr", re.I)
+CONSENT = re.compile(r"agree|consent|privacy|terms|acknowledge|data processing|i have read|gdpr|by submitting|confirm (that )?you|you confirm|accept|certify|authori[sz]e us|read and understood", re.I)
 SUCCESS_TXT = re.compile(r"thank you for (applying|your (application|interest))|application (has been )?(submitted|received|sent)|successfully (submitted|applied)|we.ve received your application", re.I)
 SUCCESS_URL = re.compile(r"confirm|thank|submitted|success|applied", re.I)
 
@@ -89,9 +89,10 @@ def _combo(page, el, want, key):
             return False
         el.fill(want); page.wait_for_timeout(1200)             # place-search boxes need a moment for suggestions
         opt = page.locator("[role=option], .pac-item, [class*=option]").first
-        if not opt.count():
-            return False
-        opt.click(); return True
+        if opt.count():
+            opt.click(); return True
+        el.press("ArrowDown"); page.wait_for_timeout(300); el.press("Enter"); page.wait_for_timeout(300)   # place-search: keyboard pick
+        return bool(el.input_value())
     except Exception:
         return False
 
