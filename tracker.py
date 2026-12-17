@@ -327,6 +327,25 @@ def main():
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} kept, {added} new")
+    if os.getenv("ENABLE_LINKEDIN_FREE", "true").lower() == "true":      # LinkedIn guest job search, no Apify (li_free.py)
+        try:
+            import li_free
+            free = li_free.fetch_all(role_filter=lambda t: bool(ROLE_RE.search(t)) and not excluded(t))
+            added = 0
+            for p in free:
+                if not keep(p):
+                    continue
+                key = re.sub(r"\W+", "", (p.get("content") or "").lower())[:150]
+                if key in seen_text:
+                    continue
+                seen_text.add(key)
+                row = to_row("linkedin-free", p, now)
+                url = row[POST_URL_COL]
+                if url and url not in seen:
+                    seen.add(url); new_rows.append(row); added += 1
+            print(f"linkedin-free: {len(free)} fetched, {added} new")
+        except Exception as e:
+            print(f"[warn] free LinkedIn search failed: {e}", file=sys.stderr)
     if os.getenv("ENABLE_JOBS", "true").lower() == "true":
         new_rows += add_jobs(seen, seen_text, now, ws.spreadsheet)
     if os.getenv("ENABLE_INTEL", "true").lower() == "true":      # funding news + newsletters (intel_sources.txt)

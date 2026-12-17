@@ -1,7 +1,6 @@
 name: li-free-test
 on:
   workflow_dispatch:
-  push: {branches: [feat-li-free], paths: [li_free.py, li_free_test.py, .github/workflows/li-free-test.yml]}
 permissions: {contents: read}
 jobs:
   test:
