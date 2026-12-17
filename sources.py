@@ -754,6 +754,12 @@ def collect_jobs(spreadsheet=None):
             jobs += more_sources.collect()
         except Exception as e:
             print(f"[warn] more_sources failed: {e}", file=sys.stderr)
+    if os.getenv("ENABLE_JOB_ALERTS", "true").lower() == "true":      # job-alert emails from LinkedIn, Naukri, Indeed and the rest
+        try:
+            import job_alerts
+            jobs += job_alerts.collect()
+        except Exception as e:
+            print(f"[warn] job alerts failed: {e}", file=sys.stderr)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
         jobs += company_jobs()
         names = lines("seed_companies.txt") + [j["company"] for j in jobs if j["company"]]
