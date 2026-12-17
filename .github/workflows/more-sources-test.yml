@@ -1,5 +1,7 @@
 name: more-sources-test
-on: {workflow_dispatch: {}}       # read-only: calls each new source, prints counts, writes nothing to the sheet
+on:
+  workflow_dispatch: {}   # read-only: calls each new source, prints counts, writes nothing to the sheet
+  push: {branches: [feat-more-sources], paths: ["more_sources*.py", ".github/workflows/more-sources-test.yml"]}
 jobs:
   test:
     runs-on: ubuntu-latest
