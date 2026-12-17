@@ -11,6 +11,7 @@ import formfill
 LIVE = os.getenv("APPLY_LIVE", "false").lower() == "true"
 MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN", "40"))
 BOARD_ONLY = re.compile(r"linkedin\.|naukri\.|indeed\.|iimjobs\.|instahyre\.|glassdoor\.|shine\.|bayt\.|gulftalent\.|cutshort\.|hirist\.|weworkremotely|ycombinator|remoteok|remotive|adzuna|jooble", re.I)
+RULES_UPDATED = "2026-12-17 04:28"      # bump when formfill rules/answers change: question-blocked roles are retried after this time
 LOG_H = ["when", "company", "role", "link", "result", "reason"]
 ASSIST_H = ["company", "role", "link", "why not auto", "added", "resume"]
 
@@ -275,9 +276,9 @@ def batch(sp, shard, shards):
     cool = {}                                                                               # failed tries are retried, but not within 12 h unless it was waiting for an answer
     try:                                                   # newest standing answer: a question failure is only worth retrying after a newer answer exists
         _sa = [x[3] for x in sp.worksheet("standing_answers").get_all_values()[1:] if len(x) > 3]
-        newest_answer = max(_sa) if _sa else ""
+        newest_answer = max(_sa + [RULES_UPDATED]) if _sa else RULES_UPDATED
     except Exception:
-        newest_answer = ""
+        newest_answer = RULES_UPDATED
     for r in logrows_all:
         if len(r) > 5 and r[4] == "fallback" and ("needs answers" not in r[5] or r[0] >= newest_answer):
             cool[r[3]] = max(cool.get(r[3], ""), r[0])
