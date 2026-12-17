@@ -196,7 +196,7 @@ def run(spreadsheet):
             msg = mailer.compose(r["email"], "Re: " + r["subject"], reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + f"\n\nThanks,\n{me['DEV_NAME']}", r.get("country", ""), fu_names(r)["first_name"]),
                                  reply_to_id=r["message_id"] or None, sender=u)
         try:
-            sv.send_message(msg)
+            __import__("blocklist").send(sv, msg)
         except Exception as e:
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
         sent += 1; allow[u] -= 1

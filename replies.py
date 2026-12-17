@@ -196,7 +196,7 @@ def send(plan, msg, target, user, pw, resume):
     out.replace_header("References", refs)
     sv = smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context())
     try:
-        sv.login(user, pw); sv.send_message(out)
+        sv.login(user, pw); __import__("blocklist").send(sv, out)
     finally:
         try: sv.quit()
         except Exception: pass

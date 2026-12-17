@@ -606,7 +606,7 @@ def send_due(spreadsheet):
                     msg = compose(r["to"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
                                   reply_core.follow_style(body, country, first), reply_to_id=r["message_id"] or None, sender=u)
                 try:
-                    sv.send_message(msg)
+                    __import__("blocklist").send(sv, msg)
                 except (smtplib.SMTPAuthenticationError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, OSError) as e:
                     print(f"[warn] sending account {u.split('@')[0][:3]}***@{u.split('@')[-1]} stopped: {str(e)[:120]}")
                     dead.add(u); return
@@ -722,7 +722,7 @@ def send_applications(spreadsheet, new_rows, header):
                 print(f"Batch of {BATCH_SIZE} sent; resting {BATCH_PAUSE:.0f}s ({sent_n} so far)")
                 time.sleep(BATCH_PAUSE)
                 connect()
-            server.send_message(msg)
+            __import__("blocklist").send(server, msg)
             sent_n += 1
             time.sleep(random.uniform(DELAY_MIN, DELAY_MAX))
             return "ok"

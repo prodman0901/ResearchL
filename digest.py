@@ -112,6 +112,12 @@ def main():
     msg["Subject"] = f"Lead digest {ist.strftime('%d %b')}: {len(jobs)} job leads ({len(j_email)} emails), {len(d_new)} dev leads ({len(d_email)} emails), {len(first) + len(d_sent)} sent"
     msg.set_content(f"Job leads {len(jobs)} ({len(j_email)} with email); first emails sent {len(first)}; dev leads {len(d_new)} ({len(d_email)} with email); dev emails sent {len(d_sent)}. Open in an HTML mail client for the tables.")
     msg.add_alternative(body, subtype="html")
+    import blocklist
+    if blocklist.guard(msg):                              # the digest address is blocked: send the summary to Telegram instead
+        import notify
+        notify.send(msg["Subject"] + "\n" + msg.get_body(preferencelist=("plain",)).get_content())
+        print("digest address is blocked: summary sent to Telegram instead")
+        return
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context()) as s:
         s.login(me, os.environ["SMTP_APP_PASSWORD"].replace(" ", ""))
         s.send_message(msg)
