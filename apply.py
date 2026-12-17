@@ -11,7 +11,7 @@ import formfill
 LIVE = os.getenv("APPLY_LIVE", "false").lower() == "true"
 MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN", "40"))
 BOARD_ONLY = re.compile(r"linkedin\.|naukri\.|indeed\.|iimjobs\.|instahyre\.|glassdoor\.|shine\.|bayt\.|gulftalent\.|cutshort\.|hirist\.|weworkremotely|ycombinator|remoteok|remotive|adzuna|jooble", re.I)
-RULES_UPDATED = "2026-12-17 04:28"      # bump when formfill rules/answers change: question-blocked roles are retried after this time
+RULES_UPDATED = "2026-12-17 04:29"      # bump when formfill rules/answers change: question-blocked roles are retried after this time
 LOG_H = ["when", "company", "role", "link", "result", "reason"]
 ASSIST_H = ["company", "role", "link", "why not auto", "added", "resume"]
 

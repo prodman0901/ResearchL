@@ -127,7 +127,7 @@ def qa(label, who):
         if key and key in nl:
             return ans
     if re.search(r"(countries|which country).{0,50}right to work|right to work.{0,30}(countries|which)", l):
-        return "India"
+        return "All countries"                              # the applicant holds a passport with the right to work in all countries
     if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
         return "N/A"
     if re.search(r"sponsor|(require|need).{0,40}(visa|immigration|work permit)", l) and not re.search(r"authori[sz]ed|eligible", l.split("sponsor")[0] if "sponsor" in l else ""):
@@ -383,6 +383,10 @@ def fill(page, who=None):
                 continue
             if typ == "checkbox":
                 plain = re.sub(r"\s+", " ", re.sub(r"question_\d+\S*|[*]", "", label)).strip().lower()
+                grp = re.sub(r"\s+", " ", _group_label(el)).lower()
+                if re.search(r"right to work|authori[sz]ed to work|eligible to work|countries.{0,40}work", grp) and not re.match(r"^(none|other|n/a|not applicable)", plain):
+                    if not el.is_checked(): el.check(force=True)
+                    filled.append("answer"); continue                                   # right-to-work country lists: every country
                 if re.match(r"^(none of the above|not applicable|n/a|linkedin|india)$", plain) or re.match(r"^(none of the above|not applicable|n/a|linkedin)\b", plain) and not el.is_checked():
                     el.check(force=True); filled.append("answer"); continue       # option of a required group: 'none of the above' / how I heard = LinkedIn
                 if CONSENT.search(label) or qa(label, who) == "__agree__":
