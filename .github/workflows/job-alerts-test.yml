@@ -11,5 +11,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python job_alerts.py
         env:
+          DIAG: "1"
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}

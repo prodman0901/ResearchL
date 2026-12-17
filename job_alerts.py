@@ -73,7 +73,8 @@ def collect(max_emails=300):
                         continue
                     if not ROLE_RE.search(title) or excluded(title):
                         continue
-                    after = html.unescape(TAG.sub("\n", body[mt.end(): mt.end() + 700]))
+                    after = html.unescape(TAG.sub("\n", re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", body[mt.end(): mt.end() + 900], flags=re.S | re.I)))
+                    after = re.sub(r"<[^>]*$", "", after)
                     lines = [re.sub(r"\s+", " ", x).strip() for x in after.splitlines() if len(x.strip()) > 1][:4]
                     company = lines[0] if lines else ""
                     location = next((x for x in lines[1:] if re.search(r"india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|gurugram|gurgaon|noida|remote|kolkata|ahmedabad", x, re.I)), lines[1] if len(lines) > 1 else "")
@@ -92,3 +93,32 @@ if __name__ == "__main__":
     print("ALERT by site:", collections.Counter(j["source"] for j in js).most_common())
     for j in js[:12]:
         print("ALERT|", j["source"], "|", j["title"][:50], "|", j["company"][:25], "|", j["location"][:25], "|", j["url"][:70])
+
+
+def diagnose():
+    """Counts of alert emails by sender and sample subjects / links (read-only)."""
+    import collections
+    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
+    since = (datetime.now(timezone.utc) - timedelta(days=DAYS)).strftime("%d-%b-%Y")
+    ids = m.search(None, f"(SINCE {since})")[1][0].split()
+    print("DIAG emails in window:", len(ids))
+    by, subj, hosts = collections.Counter(), collections.defaultdict(list), collections.Counter()
+    for num in ids[-400:]:
+        em = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
+        frm = str(make_header(decode_header(em.get("From", ""))))
+        if not SENDERS.search(frm): continue
+        dom = (re.search(r"@([\w.-]+)", frm) or [0, "?"])[1]
+        by[dom] += 1
+        if len(subj[dom]) < 2: subj[dom].append(str(make_header(decode_header(em.get("Subject", ""))))[:70])
+        for ctype, body in _parts(em):
+            if ctype == "text/html":
+                for mt in A_TAG.finditer(body):
+                    hosts[urlparse(html.unescape(mt.group(1))).netloc] += 1
+    print("DIAG alert emails by sender:", by.most_common(12))
+    for d, s in list(subj.items())[:10]: print("DIAG subj|", d, "|", s)
+    print("DIAG link hosts:", hosts.most_common(12))
+
+
+if __name__ == "__main__" and os.getenv("DIAG"):
+    diagnose()
