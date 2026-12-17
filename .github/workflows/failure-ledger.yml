@@ -1,7 +1,7 @@
 name: Failure ledger
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-failure-ledger, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 name: Fix tabs
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-fix-tabs, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

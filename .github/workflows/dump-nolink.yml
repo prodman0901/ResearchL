@@ -1,7 +1,7 @@
 name: No-link companies
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-dump-nolink, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

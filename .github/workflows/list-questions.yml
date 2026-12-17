@@ -1,7 +1,7 @@
 name: Questions
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-list-questions, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

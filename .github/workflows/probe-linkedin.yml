@@ -1,7 +1,7 @@
 name: LinkedIn probe
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-probe-linkedin, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

@@ -1,9 +1,8 @@
 name: li-resolve
-concurrency: {group: li-resolve, cancel-in-progress: false}
 on:
   schedule: [{cron: "20 */3 * * *"}]
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: li-resolve, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

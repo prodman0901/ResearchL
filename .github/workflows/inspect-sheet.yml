@@ -5,7 +5,7 @@ on:
       apply:
         description: "yes = backup and reorder; anything else = dry run"
         default: "no"
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-inspect-sheet, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest

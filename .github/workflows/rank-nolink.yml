@@ -1,7 +1,7 @@
 name: Rank no-link
 on:
   workflow_dispatch:
-concurrency: {group: daily-search, cancel-in-progress: false}
+concurrency: {group: diag-rank-nolink, cancel-in-progress: false}
 jobs:
   migrate:
     runs-on: ubuntu-latest
