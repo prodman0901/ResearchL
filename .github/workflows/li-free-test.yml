@@ -1,0 +1,13 @@
+name: li-free-test
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install requests gspread google-auth apify-client openai
+      - run: python li_free_test.py
+        env: {BRAVE_API_KEY: "${{ secrets.BRAVE_API_KEY }}"}
