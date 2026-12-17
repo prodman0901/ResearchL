@@ -1,0 +1,18 @@
+name: remove-senior
+on:
+  workflow_dispatch:
+    inputs:
+      apply: {description: "yes = remove them (rows are saved to a tab first); anything else = dry run", default: "no"}
+concurrency: {group: apply-batch, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install gspread google-auth
+      - run: python remove_senior.py ${{ inputs.apply == 'yes' && 'apply' || '' }}
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

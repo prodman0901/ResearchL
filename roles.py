@@ -82,3 +82,28 @@ BLOCKED_RE = re.compile(r"\blokal\b|getlokalapp|\bspyne\b|spyne\.ai|\bmelooha\b"
 def blocked_company(*parts):
     """True if any given text (company name, author, email address, URL, post headline) names a blocked company."""
     return any(BLOCKED_RE.search(str(p or "")) for p in parts)
+
+
+# Experience the posting asks for: the LOWEST number of years it names ("5+ years", "5-8 years", "minimum of 7 years", "at least 6 yrs").
+_YRS = re.compile(r"(?:minimum(?: of)?|at least|min\.?|over|more than|upwards of)?\s*(\d{1,2})\s*\+?\s*(?:(?:-|\u2013|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b(?:\s+of)?(?:\s+(?:relevant|total|overall|professional|hands-on|work|industry|product|prior|proven|related|progressive))*\s*(?:experience|exp\b|in\b|as\b|working|managing|building|of)?", re.I)
+
+
+_YR2 = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|\u2013|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b", re.I)
+_CTX_OK = re.compile(r"experience|exp\b|background|track record|proven|working|managing|building|leading|in (product|a |the )|as an? |role|relevant|prior|hands-on|industry", re.I)
+_CTX_NO = re.compile(r"years? old|founded|established|in business|decades?|anniversary|since \d{4}|\bfor (over |more than )?\d+ years (we|our|now)", re.I)
+
+
+def year_mentions(text):
+    """Lower bound of every years-of-experience mention ('3-6 years' -> 3, '5+ years' -> 5, '5-8 years' -> 5)."""
+    out, t = [], text or ""
+    for m in _YR2.finditer(t):
+        a = int(m.group(1))
+        ctx = t[max(0, m.start() - 70): m.end() + 70]
+        if 0 < a <= 30 and _CTX_OK.search(ctx) and not _CTX_NO.search(ctx):
+            out.append(a)
+    return out
+
+
+def too_senior(text, limit=5):
+    """True when ANY mention asks for at least `limit` years as its minimum. A range such as 3-6 years (minimum 3) is fine."""
+    return any(a >= limit for a in year_mentions(text))

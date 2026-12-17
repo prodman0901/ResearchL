@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 from apify_client import ApifyClient
 
-from roles import ROLE_RE, PHARMA_RE, blocked_company, excluded
+from roles import too_senior, ROLE_RE, PHARMA_RE, blocked_company, excluded
 
 JOB_LIMIT = int(os.getenv("JOB_LIMIT", "25"))           # results per board per search (caps cost)
 REMOTE_TOO = os.getenv("JOB_REMOTE", "true").lower() == "true"
@@ -786,6 +786,8 @@ def keep_job(j, any_location=False):
         return False
     if NONROLE_RE.search(title) and not STRICT_PM_RE.search(title):
         return False
+    if os.getenv("MAX_MIN_YEARS", "5") != "0" and too_senior(f"{title}. {j['desc'][:6000]}", int(os.getenv("MAX_MIN_YEARS", "5"))):
+        return False                                   # asks for 5+ years as the minimum
     if PHARMA_RE.search(f"{head} {j['desc'][:800]}"):
         return False
     if j["source"].startswith(("Careers:", "X post")) and not any_location:
