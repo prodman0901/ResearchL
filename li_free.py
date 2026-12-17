@@ -146,7 +146,14 @@ def search_engine_urls(q, engines=("ddg", "bing")):
         urls += POST_URL_RE.findall(t)
     if "bing" in engines:
         t = _get("bing", "https://www.bing.com/search?q=" + quote_plus(q) + "&filters=ex1%3a%22ez2%22&count=30")
-        urls += [unquote(u) for u in POST_URL_RE.findall(H.unescape(t))]
+        t = H.unescape(t)
+        urls += [unquote(u) for u in POST_URL_RE.findall(t)]
+        import base64                       # Bing wraps results as bing.com/ck/a?...&u=a1<base64(url)>
+        for b in re.findall(r"[?&;]u=a1([A-Za-z0-9_\-]+)", t):
+            try:
+                urls += POST_URL_RE.findall(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)).decode("utf8", "ignore"))
+            except Exception:
+                pass
     for eng, url in (("yahoo", "https://search.yahoo.com/search?p=" + quote_plus(q) + "&fr2=sb-top&btf=w"),
                      ("mojeek", "https://www.mojeek.com/search?q=" + quote_plus(q))):
         if eng in engines:

@@ -34,7 +34,7 @@ run("2d web_posts mojeek", lambda: li_free.web_posts(engines=("mojeek",), max_pa
 import requests
 for nm, u in (("bing", "https://www.bing.com/search?q=site%3Alinkedin.com%2Fposts+hiring+%22product+manager%22+India"),):
     r = requests.get(u, headers=li_free.UA, timeout=20)
-    print("DEBUG", nm, r.status_code, len(r.text), "linkedin.com count", r.text.count("linkedin.com"), re.findall(r"<title>(.*?)</title>", r.text)[:1], re.findall(r"https?://[^\s\"<]*linkedin\.com/[^\s\"<]{0,60}", r.text)[:5])
+    print("DEBUG", nm, r.status_code, len(r.text), "linkedin.com count", r.text.count("linkedin.com"), re.findall(r"<title>(.*?)</title>", r.text)[:1], re.findall(r"https?://[^\s\"<]*linkedin\.com/[^\s\"<]{0,60}", r.text)[:5], re.findall(r'u=a1[A-Za-z0-9_-]{10}', r.text)[:2])
 r = requests.get("https://www.linkedin.com/posts/test", headers=li_free.UA, timeout=20); print("DEBUG li posts status", r.status_code)
 import os
 if os.getenv("BRAVE_API_KEY"):
