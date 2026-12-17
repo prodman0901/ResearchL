@@ -59,6 +59,12 @@ def main():
             problems.append(f"Apply batch running for over 5 hours (stuck?): {last.get('html_url', '')}")
     if len(day) >= 50 and c["applied"] == 0:
         problems.append(f"{len(day)} attempts in 24h and 0 submitted: check the failure mix {dict(c)}")
+    try:                                               # OpenAI credit: resumes, company sizes, email wording and "why this company" answers all need it
+        from openai import OpenAI
+        OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(model="gpt-4o-mini", max_tokens=1, messages=[{"role": "user", "content": "hi"}])
+    except Exception as e:
+        if re.search(r"insufficient_quota|no credits|billing|429", str(e)):
+            problems.append("OpenAI has no credits left: no new resumes, company sizes, personalised emails or 'why this company' answers until you add credit at platform.openai.com/settings/organization/billing")
     if not notify.enabled():
         problems.append("Telegram is not configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID): blocked jobs only go to assisted_apply")
     key = " | ".join(sorted(re.sub(r"\d{4}-\d\d-\d\d.*?(?=:|$)", "", p)[:80] for p in problems))
