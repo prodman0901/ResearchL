@@ -748,6 +748,12 @@ def collect_jobs(spreadsheet=None):
                 print(f"[warn] ats failed: {e}", file=sys.stderr)
         for t in titles:
             jobs += adzuna(t) + jooble(t)
+    if os.getenv("ENABLE_MORE_SOURCES", "true").lower() == "true":    # free extras: Google Jobs, public feeds, India boards
+        try:
+            import more_sources
+            jobs += more_sources.collect()
+        except Exception as e:
+            print(f"[warn] more_sources failed: {e}", file=sys.stderr)
     if os.getenv("ENABLE_CAREER_PAGES", "true").lower() == "true":
         jobs += company_jobs()
         names = lines("seed_companies.txt") + [j["company"] for j in jobs if j["company"]]
