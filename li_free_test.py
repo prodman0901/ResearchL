@@ -29,6 +29,13 @@ run("1 guest_jobs (India)", lambda: li_free.guest_jobs(titles=li_free.load_title
                                                        role_filter=lambda t: bool(ROLE_RE.search(t)) and not excluded(t)))
 run("2a web_posts ddg", lambda: li_free.web_posts(engines=("ddg",), max_pages=25))
 run("2b web_posts bing", lambda: li_free.web_posts(engines=("bing",), max_pages=25))
+run("2c web_posts yahoo", lambda: li_free.web_posts(engines=("yahoo",), max_pages=25))
+run("2d web_posts mojeek", lambda: li_free.web_posts(engines=("mojeek",), max_pages=25))
+import requests
+for nm, u in (("bing", "https://www.bing.com/search?q=site%3Alinkedin.com%2Fposts+hiring+%22product+manager%22+India"),):
+    r = requests.get(u, headers=li_free.UA, timeout=20)
+    print("DEBUG", nm, r.status_code, len(r.text), "linkedin.com count", r.text.count("linkedin.com"), re.findall(r"<title>(.*?)</title>", r.text)[:1], re.findall(r"https?://[^\s\"<]*linkedin\.com/[^\s\"<]{0,60}", r.text)[:5])
+r = requests.get("https://www.linkedin.com/posts/test", headers=li_free.UA, timeout=20); print("DEBUG li posts status", r.status_code)
 import os
 if os.getenv("BRAVE_API_KEY"):
     run("2c web_posts brave", lambda: li_free.web_posts(engines=("brave",), max_pages=25))

@@ -13,7 +13,7 @@ import li_apply
 ENABLE = os.getenv("ENABLE_LINKEDIN_FREE", os.getenv("ENABLE_FREE_LINKEDIN", "true")).lower() == "true"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
-DELAY = float(os.getenv("LI_FREE_DELAY", "0.8"))
+DELAY = float(os.getenv("LI_FREE_DELAY", "1.5"))
 STATS = {}                       # source -> {"requests":n,"blocked":n,"last_status":code}
 INDIA_CITIES = ["India", "Bengaluru", "Gurugram", "Mumbai", "Hyderabad", "Pune", "Delhi", "Noida", "Chennai"]
 BLOCK = {429, 403, 999}
@@ -147,6 +147,11 @@ def search_engine_urls(q, engines=("ddg", "bing")):
     if "bing" in engines:
         t = _get("bing", "https://www.bing.com/search?q=" + quote_plus(q) + "&filters=ex1%3a%22ez2%22&count=30")
         urls += [unquote(u) for u in POST_URL_RE.findall(H.unescape(t))]
+    for eng, url in (("yahoo", "https://search.yahoo.com/search?p=" + quote_plus(q) + "&fr2=sb-top&btf=w"),
+                     ("mojeek", "https://www.mojeek.com/search?q=" + quote_plus(q))):
+        if eng in engines:
+            t = _get(eng, url)
+            urls += [unquote(u) for u in POST_URL_RE.findall(unquote(H.unescape(t)))]
     if "brave" in engines and os.getenv("BRAVE_API_KEY"):
         try:
             r = requests.get("https://api.search.brave.com/res/v1/web/search", params={"q": q, "count": 20, "freshness": "pw"},
