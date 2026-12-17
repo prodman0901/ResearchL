@@ -1,6 +1,6 @@
 """Remove roles whose posting asks for 5+ years as the minimum (3-6 years is fine). Only open rows (no status or 'To do...'): anything applied to,
 emailed or replied to stays. Removed rows are saved to tab 'removed_5plus_years' first. Dry run by default; `apply` rewrites sheet1."""
-import json, os, sys, collections
+import json, os, re, sys, collections
 import gspread
 from google.oauth2.service_account import Credentials
 from roles import too_senior, year_mentions, wrong_level
@@ -18,7 +18,9 @@ for r in rows[1:]:
     st = g(r, "status")
     open_ = (not st) or st.startswith("To do")
     title = g(r, "text").split("|")[0] if g(r, "source") != "LinkedIn post" else g(r, "text")[:160]
-    if open_ and (wrong_level(title) or (MODE == "years" and too_senior(g(r, "text")[:8000]))):
+    sz = re.search(r"\d+", g(r, "company_size") or "")
+    small = bool(sz) and 0 < int(sz.group(0)) < int(os.getenv("MIN_COMPANY_SIZE", "50"))     # a KNOWN size below the minimum; unknown sizes stay
+    if open_ and ((MODE == "size" and small) or (MODE != "size" and (wrong_level(title) or (MODE == "years" and too_senior(g(r, "text")[:8000]))))):
         drop.append(r)
     else:
         keep.append(r)
@@ -29,9 +31,9 @@ for r in drop[:8]:
 if not apply or not drop:
     sys.exit(0)
 try:
-    t = sp.worksheet("removed_wrong_level" if MODE == "level" else "removed_5plus_years")
+    t = sp.worksheet("removed_small_company" if MODE == "size" else "removed_wrong_level" if MODE == "level" else "removed_5plus_years")
 except Exception:
-    t = sp.add_worksheet("removed_wrong_level" if MODE == "level" else "removed_5plus_years", len(drop) + 200, len(h)); t.update(range_name="A1", values=[h])
+    t = sp.add_worksheet("removed_small_company" if MODE == "size" else "removed_wrong_level" if MODE == "level" else "removed_5plus_years", len(drop) + 200, len(h)); t.update(range_name="A1", values=[h])
 t.append_rows(drop, value_input_option="RAW")
 ws.update(range_name="A1", values=[h] + keep, value_input_option="RAW")
 n = len(keep) + 1

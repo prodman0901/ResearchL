@@ -310,6 +310,9 @@ def batch(sp, shard, shards):
         if st and not st.startswith("To do"):
             continue                                      # already emailed / applied / replied / skipped
         res = r[ix["resume_link"]].strip()
+        _sz = re.search(r"\d+", r[ix["company_size"]] if "company_size" in ix else "")
+        if _sz and 0 < int(_sz.group(0)) < int(os.getenv("MIN_COMPANY_SIZE", "50")):
+            continue                                       # a known size under 50 employees; unknown sizes are kept
         link = next((l.strip() for l in re.split(r"[,\s]+", r[ix["apply_links"]]) if l.startswith("http")), "") or \
             (r[ix["post_url"]] if r[ix["post_url"]].startswith("http") and not st.startswith("To do: DM") else "")
         if res.startswith("https://github.com/prodman0901/ResearchL/raw/resumes/r/") and link and link not in done:

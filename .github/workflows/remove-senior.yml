@@ -2,6 +2,7 @@ name: remove-senior
 on:
   workflow_dispatch:
     inputs:
+      mode: {description: "level | years | size", default: "level"}
       apply: {description: "yes = remove them (rows are saved to a tab first); anything else = dry run", default: "no"}
 concurrency: {group: apply-batch, cancel-in-progress: false}
 jobs:
@@ -14,5 +15,6 @@ jobs:
       - run: pip install gspread google-auth
       - run: python remove_senior.py ${{ inputs.apply == 'yes' && 'apply' || '' }}
         env:
+          REMOVE_MODE: ${{ inputs.mode || 'level' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
