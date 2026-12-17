@@ -283,7 +283,8 @@ def batch(sp, shard, shards):
         if len(r) > 5 and r[4] == "fallback" and ("needs answers" not in r[5] or r[0] >= newest_answer):
             cool[r[3]] = max(cool.get(r[3], ""), r[0])
     _cut = (datetime.now(timezone.utc) - __import__("datetime").timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
-    done |= {l for l, t in cool.items() if t >= _cut}
+    if os.getenv("APPLY_IGNORE_COOLDOWN") != "yes":
+        done |= {l for l, t in cool.items() if t >= _cut}
     applied_keys = {job_key(r[1], r[2]) for r in logrows_all if len(r) > 4 and r[4] == "applied"}
     who0 = formfill.me()
     if not who0["email"] or not who0["name"]:
@@ -305,6 +306,10 @@ def batch(sp, shard, shards):
             ttl = (r[ix["text"]].split("|")[0] or "").strip()[:90] if "text" in ix else ""
             cand.append((-fs, n, link, res, r[ix["company"]], ttl, r[ix["country"]] if "country" in ix else ""))
     cand.sort()
+    def _region(c):                                        # India first, then remote / unknown, then everywhere else
+        ctry = (c[6] or "").strip().lower()
+        return 0 if ctry == "india" else 1 if ctry in ("", "remote") else 2
+    cand.sort(key=lambda c: (_region(c), c[0]))
     seen_keys, uniq = set(applied_keys), []
     for c in cand:                                         # c = (-fit, row, link, resume, company, title, country)
         k = job_key(c[4], c[5])
@@ -323,7 +328,7 @@ def batch(sp, shard, shards):
         act = {r[0]: r[6] for r in sp.worksheet("apply_learnings").get_all_values()[1:] if len(r) > 6}
         paused = [c for c in cand if act.get(learner.host_of(c[2])) == "pause"]
         cand = [c for c in cand if act.get(learner.host_of(c[2])) != "pause"]
-        cand.sort(key=lambda c: (0 if act.get(learner.host_of(c[2])) == "prefer" else 1, c[0]))
+        cand.sort(key=lambda c: (_region(c), 0 if act.get(learner.host_of(c[2])) == "prefer" else 1, c[0]))
         print(f"learner: {len(paused)} roles skipped on paused sites, preferred sites first", flush=True)
     except Exception:
         pass
