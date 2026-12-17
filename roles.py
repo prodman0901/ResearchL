@@ -107,3 +107,15 @@ def year_mentions(text):
 def too_senior(text, limit=5):
     """True when ANY mention asks for at least `limit` years as its minimum. A range such as 3-6 years (minimum 3) is fine."""
     return any(a >= limit for a in year_mentions(text))
+
+
+# Seniority the applicant is targeting: Product Manager (PM-2) and Senior Product Manager. Above that (director, VP, head, principal, staff, group...)
+# and below that (associate, APM, intern, trainee) are not applied to.
+ABOVE_RE = re.compile(r"\b(director|vp|vice[- ]president|avp|svp|evp|head of|head,|head -|product head|chief|cpo|principal|staff|distinguished|fellow|group product|group pm|gpm|general manager|president)\b", re.I)
+BELOW_RE = re.compile(r"\b(associate product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
+
+
+def wrong_level(title):
+    """True for titles clearly above or below Product Manager / Senior Product Manager."""
+    t = title or ""
+    return bool(ABOVE_RE.search(t) or BELOW_RE.search(t))

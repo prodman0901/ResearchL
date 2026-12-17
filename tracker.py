@@ -3,7 +3,7 @@ import json, os, re, sys
 from datetime import datetime, timezone
 
 import gspread
-from roles import ROLE_RE, blocked_company, excluded, role_type, too_senior
+from roles import ROLE_RE, blocked_company, excluded, role_type, too_senior, wrong_level
 from apify_client import ApifyClient
 from google.oauth2.service_account import Credentials
 
@@ -108,7 +108,7 @@ def keep(post):
     investment roles, any location (India, remote, abroad). Drop job seekers, coaching ads, off-domain noise and low-quality digests."""
     text = post.get("content") or ""
     return (bool(PM_RE.search(text[:HEAD])) and not excluded(text) and not blocked_company(post.get("author", {}).get("name") if isinstance(post.get("author"), dict) else "", text[:600], "\n".join(EMAIL_RE.findall(text))) and not SEEKER_RE.search(text)
-            and not NOISE_RE.search(text) and not too_senior(text[:3000]) and quality(post)[0] >= QUALITY_MIN)
+            and not NOISE_RE.search(text) and not too_senior(text[:3000]) and not wrong_level(text[:160]) and quality(post)[0] >= QUALITY_MIN)
 
 
 def load_keywords(path="keywords.txt"):

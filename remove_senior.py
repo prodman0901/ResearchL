@@ -3,9 +3,10 @@ emailed or replied to stays. Removed rows are saved to tab 'removed_5plus_years'
 import json, os, sys, collections
 import gspread
 from google.oauth2.service_account import Credentials
-from roles import too_senior, year_mentions
+from roles import too_senior, year_mentions, wrong_level
 
 apply = len(sys.argv) > 1 and sys.argv[1] == "apply"
+MODE = os.getenv("REMOVE_MODE", "level")             # level = wrong seniority by title; years = also 5+ years
 sp = gspread.authorize(Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]),
      scopes=["https://www.googleapis.com/auth/spreadsheets"])).open_by_key(os.environ["GOOGLE_SHEET_ID"])
 ws = sp.sheet1
@@ -16,20 +17,21 @@ for r in rows[1:]:
     r = (r + [""] * len(h))[:len(h)]
     st = g(r, "status")
     open_ = (not st) or st.startswith("To do")
-    if open_ and too_senior(g(r, "text")[:8000]):
+    title = g(r, "text").split("|")[0] if g(r, "source") != "LinkedIn post" else g(r, "text")[:160]
+    if open_ and (wrong_level(title) or (MODE == "years" and too_senior(g(r, "text")[:8000]))):
         drop.append(r)
     else:
         keep.append(r)
-print("RM rows:", len(rows) - 1, "| asking 5+ years (open rows):", len(drop), "| kept:", len(keep))
+print("RM rows:", len(rows) - 1, "| to remove (open rows):", len(drop), "| kept:", len(keep))
 print("RM by source:", collections.Counter(g(r, "source") for r in drop).most_common(6))
 for r in drop[:8]:
-    print("RM|", g(r, "company")[:20], "|", g(r, "text").split("|")[0][:45], "|", year_mentions(g(r, "text")[:8000]))
+    print("RM|", g(r, "company")[:20], "|", g(r, "text").split("|")[0][:45], "|", title[:60])
 if not apply or not drop:
     sys.exit(0)
 try:
-    t = sp.worksheet("removed_5plus_years")
+    t = sp.worksheet("removed_wrong_level" if MODE == "level" else "removed_5plus_years")
 except Exception:
-    t = sp.add_worksheet("removed_5plus_years", len(drop) + 200, len(h)); t.update(range_name="A1", values=[h])
+    t = sp.add_worksheet("removed_wrong_level" if MODE == "level" else "removed_5plus_years", len(drop) + 200, len(h)); t.update(range_name="A1", values=[h])
 t.append_rows(drop, value_input_option="RAW")
 ws.update(range_name="A1", values=[h] + keep, value_input_option="RAW")
 n = len(keep) + 1
