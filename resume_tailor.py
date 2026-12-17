@@ -206,6 +206,63 @@ def tailor(jd, title="", role_type="", ask=None, rounds=2, country=""):
     return changed, {"blocks": len(blocks), "changed": len(changed), "kept_original": len(pending)}
 
 
+# ---------- no-model tailoring (used when OpenAI has no credit, or RESUME_MODE=lite) ----------
+_TAG_POOL = [  # (phrase made only of the resume's own words, regex that makes it relevant to a job description)
+    ("Payments", r"payment|fintech|checkout|billing|wallet|upi|banking|lending"),
+    ("Monetization", r"monetiz|pricing|subscription|arpu|revenue"),
+    ("AI Products", r"\bai\b|machine learning|\bllm\b|genai|generative|\bml\b"),
+    ("Voice AI", r"voice|conversational|speech"),
+    ("Growth", r"growth|acquisition|retention|engagement|funnel|conversion"),
+    ("P&L Ownership", r"p&l|profit|business owner|general manager|\bgm\b"),
+    ("Product Strategy", r"strategy|vision|roadmap"),
+    ("Go-To-Market", r"go.?to.?market|\bgtm\b|launch"),
+    ("Marketplace", r"marketplace|two.?sided|supply"),
+    ("Experimentation", r"a/b|experiment|data.?driven|analytics"),
+    ("Revenue Growth", r"revenue|growth"),
+]
+
+
+def tailor_lite(jd, title="", role_type="", country=""):
+    """Deterministic tailoring, no model: the tagline leads with the job's themes (phrases from the resume's own words) and each
+    SKILLS block lists the skills the job mentions first. Facts, numbers and wording elsewhere are untouched."""
+    doc, blocks = L.read_blocks(BASE, V2)
+    doc.close()
+    base = {b["id"]: L.to_markup(b["runs"]) for b in blocks}
+    nums, words = _vocab(blocks)
+    by_id = {b["id"]: b for b in blocks}
+    text = (title + " " + jd[:4000]).lower()
+    final = {}
+    # tagline
+    scored = sorted(((len(re.findall(rx, text)), -i, ph) for i, (ph, rx) in enumerate(_TAG_POOL)), reverse=True)
+    picks = [ph for n, _, ph in scored if n > 0][:3]
+    for ph in ("P&L Ownership", "Revenue Growth", "AI Products"):
+        if len(picks) < 3 and ph not in picks:
+            picks.append(ph)
+    lead = base["tagline"].split(" | ")[0]
+    for k in (3, 2, 1):
+        cand = " | ".join([lead] + picks[:k])
+        n, _ = L.fits(by_id["tagline"], cand)
+        if n == 1 and not _problem(by_id["tagline"], cand, nums, words, base["tagline"]):
+            final["tagline"] = cand
+            break
+    # skills: job-relevant skills first
+    for bid, b in by_id.items():
+        if b["section"] != "SKILLS" or "**" in base[bid]:
+            continue
+        items = [x.strip() for x in base[bid].split(", ")]
+        def hit(it):
+            toks = [it.lower()] + re.findall(r"\(([^)]+)\)", it.lower()) + [w for w in re.findall(r"[a-z][a-z/&+-]{3,}", it.lower())]
+            return any(re.search(r"(?<![a-z])" + re.escape(x) + r"(?![a-z])", text) for x in toks if len(x) > 2)
+        new = ", ".join(sorted(items, key=lambda it: 0 if hit(it) else 1))
+        if new != base[bid]:
+            n, _ = L.fits(b, new)
+            if n == b["n_lines"] and not _problem(b, new, nums, words, base[bid]):
+                final[bid] = new
+    final = respell(blocks, base, final, country)
+    changed = {k: v for k, v in final.items() if v != base[k]}
+    return changed, {"blocks": len(blocks), "changed": len(changed), "mode": "lite"}
+
+
 # ---------- files, links, git ----------
 def slug(name):
     return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "Resume"
@@ -248,8 +305,17 @@ def build_one(jd, title, role_type, out, ask=None, country=""):
     cp = _cache_path(jd, title, role_type, country) if ask is None else None
     if cp and os.path.exists(cp):                         # the same posting seen again (re-listed / several locations): no model call
         changed, st = json.load(open(cp)), {"cached": True}
+    elif os.getenv("RESUME_MODE", "auto") == "lite":
+        changed, st = tailor_lite(jd, title, role_type, country)
     else:
-        changed, st = tailor(jd, title, role_type, ask=ask, country=country)
+        try:
+            changed, st = tailor(jd, title, role_type, ask=ask, country=country)
+        except Exception as e:
+            if ask is None and re.search(r"insufficient_quota|no credits|billing|429", str(e)):
+                changed, st = tailor_lite(jd, title, role_type, country)       # no OpenAI credit: still produce a tailored resume
+                cp = None
+            else:
+                raise
         if cp and changed:
             os.makedirs(os.path.dirname(cp), exist_ok=True); json.dump(changed, open(cp, "w"))
     if not changed:

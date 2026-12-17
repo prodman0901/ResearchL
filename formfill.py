@@ -115,6 +115,9 @@ def why_answer(who, question):
         txt = (r.choices[0].message.content or "").strip()
     except Exception as e:
         print("[warn] why-answer failed:", str(e)[:80])
+    if not txt and comp:                                   # no model available: a short truthful template
+        txt = (f"{comp}'s work and the {role or 'role'} are a strong fit for what I do best: I own P&L, growth and monetisation of a "
+               f"0-to-1 marketplace at Lokal (revenue up about 20x in 12 months) and ship AI features end to end. I want to apply that here.")
     _WHY[key] = txt
     return txt
 
