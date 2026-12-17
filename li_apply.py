@@ -21,13 +21,20 @@ def employer_url(url):
         return ""
     try:
         r = requests.get(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{jid}", headers=UA, timeout=20)
+        if r.status_code == 429 or r.status_code == 999:
+            return None                                    # rate limited: caller backs off and retries later
         if r.status_code != 200:
             return ""
         t = html.unescape(r.text)
-        for pat in (r'id="applyUrl"[^>]*>\s*<!--"?([^"<>]+)"?-->', r'offsite"[^>]*href="([^"]+)"', r'href="([^"]*externalApply[^"]+)"'):
-            m = re.search(pat, t)
-            if m:
-                link = m.group(1)
+        cands = []
+        m = re.search(r'id="applyUrl"[^>]*>\s*<!--"?([^"<>]+)"?-->', t)
+        if m: cands.append(m.group(1))
+        for tag in re.findall(r"<a\b[^>]*>", t):
+            if "offsite" in tag or "externalApply" in tag:
+                h = re.search(r'href="([^"]+)"', tag)
+                if h: cands.append(h.group(1))
+        for link in cands:
+            if link:
                 q = parse_qs(urlparse(link).query)
                 for k in ("url", "applyUrl"):
                     if q.get(k):

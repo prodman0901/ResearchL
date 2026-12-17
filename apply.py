@@ -39,8 +39,16 @@ def _unwrap(href):
     return ""
 
 
+LI_CACHE = {}    # LinkedIn job id -> employer apply url (tab li_employer_links, filled by li_resolver.py)
+
+
 def external_apply_link(browser, url):
     """Public job page -> the employer's own apply page (what the 'Apply' button redirects to)."""
+    if "linkedin.com" in url:
+        import li_apply
+        cached = LI_CACHE.get(li_apply.job_id(url))
+        if cached:
+            return cached
     pg = browser.new_page()
     try:
         pg.goto(url, wait_until="domcontentloaded", timeout=30000); pg.wait_for_timeout(2500)
@@ -274,6 +282,12 @@ def batch(sp, shard, shards):
     logrows_all = log.get_all_values()[1:]
     done = {r[3] for r in logrows_all if len(r) > 4 and r[4] == "applied"}
     cool = {}                                                                               # failed tries are retried, but not within 12 h unless it was waiting for an answer
+    try:
+        for r in sp.worksheet("li_employer_links").get_all_values()[1:]:
+            if len(r) > 1 and r[1]: LI_CACHE[r[0]] = r[1]
+        print(f"LinkedIn employer links cached: {len(LI_CACHE)}", flush=True)
+    except Exception:
+        pass
     try:                                                   # newest standing answer: a question failure is only worth retrying after a newer answer exists
         _sa = [x[3] for x in sp.worksheet("standing_answers").get_all_values()[1:] if len(x) > 3]
         newest_answer = max(_sa + [RULES_UPDATED]) if _sa else RULES_UPDATED
