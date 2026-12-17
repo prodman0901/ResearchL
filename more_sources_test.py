@@ -8,6 +8,6 @@ for name, fn in m.SOURCES:
     except Exception:
         traceback.print_exc(); r = []
     ind = [j for j in r if m.INDIA_ONLY.search(j["location"] or "")]
-    print(f"== {name}: product roles={len(r)} india={len(ind)}")
+    print(f"== {name}: raw={m.LAST_RAW['n']} product roles={len(r)} india={len(ind)}")
     for j in (ind + r)[:3]:
         print(f"   - {j['title']} @ {j['company']} [{j['location']}] {j['url'][:80]}")

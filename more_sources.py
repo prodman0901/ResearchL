@@ -31,7 +31,11 @@ def _get(url, **kw):
     return r
 
 
+LAST_RAW = {"n": 0}
+
+
 def _keep(rows, need_location=True):
+    LAST_RAW["n"] = len(rows)
     out = []
     for j in rows:
         if not _wanted(j["title"]):
@@ -56,6 +60,8 @@ def google_jobs(places=None, term=PM_QUERY, limit=None):
                              results_wanted=limit or sources.JOB_LIMIT, hours_old=48, country_indeed="India", verbose=0)
         except Exception as e:
             _warn(f"google_jobs {place}", e); continue
+        if df is None or len(df) == 0:
+            print(f"[info] google_jobs {place}: empty result", file=sys.stderr)
         for r in df.where(df.notna(), None).to_dict("records"):
             out.append(job("Google Jobs", r.get("title"), r.get("company"), r.get("location") or place, str(r.get("date_posted") or ""),
                            r.get("job_url"), r.get("job_url_direct"), r.get("description")))
@@ -66,7 +72,7 @@ def google_jobs(places=None, term=PM_QUERY, limit=None):
 # 2. Public JSON feeds ---------------------------------------------------------------------------------------
 def remotive_search():
     try:
-        d = _get("https://remotive.com/api/remote-jobs?search=product%20manager&limit=100").json()
+        d = _get("https://remotive.com/api/remote-jobs?category=product&limit=200").json()
         return _keep([job("Remotive", j.get("title"), j.get("company_name"), j.get("candidate_required_location"), j.get("publication_date"),
                           j.get("url"), j.get("url"), strip_html(j.get("description"))) for j in d.get("jobs", [])])
     except Exception as e:
@@ -107,6 +113,7 @@ def himalayas():
                 out.append(job("Himalayas", j.get("title"), j.get("companyName"), loc, j.get("pubDate"), j.get("applicationLink") or j.get("guid"),
                                j.get("applicationLink") or j.get("guid"), strip_html(j.get("description") or j.get("excerpt"))))
         d = _get("https://himalayas.app/jobs/api/search?q=product%20manager&sort=recent").json()
+        print(f"[info] himalayas search keys={list(d)[:6]} n={len(d.get('jobs', []))}", file=sys.stderr)
         for j in d.get("jobs", []):
             loc = ", ".join(x.get("name", x) if isinstance(x, dict) else str(x) for x in (j.get("locationRestrictions") or [])) or "Remote (worldwide)"
             out.append(job("Himalayas", j.get("title"), j.get("companyName"), loc, j.get("pubDate"), j.get("applicationLink") or j.get("guid"),
@@ -187,6 +194,7 @@ def cutshort():
     out = []
     try:
         r = _get("https://cutshort.io/jobs/product-manager-jobs", headers={**HDR, "Accept": "text/html"})
+        print(f"[info] cutshort status={r.status_code} len={len(r.text)}", file=sys.stderr)
         for m in set(re.findall(r'href="(/job/[^"]+)"[^>]*>([^<]{5,120})<', r.text)):
             out.append(job("Cutshort", m[1].strip(), "", "India", "", "https://cutshort.io" + m[0], ""))
     except Exception as e:
@@ -195,14 +203,24 @@ def cutshort():
 
 
 def instahyre():
+    """Instahyre's search API wants a login session; try the public candidates, give up quietly."""
     out = []
-    try:
-        d = _get("https://www.instahyre.com/api/v1/employer_search?title=product%20manager&locations=&offset=0&limit=50").json()
-        for j in d.get("objects", d.get("results", [])):
-            out.append(job("Instahyre", j.get("title"), (j.get("employer") or {}).get("company_name"), j.get("locations"), j.get("created_on"),
-                           j.get("public_url") or "", ""))
-    except Exception as e:
-        _warn("instahyre", e)
+    for url in ("https://www.instahyre.com/api/v1/job_search?title=product%20manager&limit=50",
+                "https://www.instahyre.com/api/v1/opportunity?title=product%20manager&limit=50",
+                "https://www.instahyre.com/search-jobs/?q=product+manager"):
+        try:
+            r = requests.get(url, headers=HDR, timeout=25)
+            print(f"[info] instahyre {url[-50:]} status={r.status_code}", file=sys.stderr)
+            if r.status_code != 200 or "json" not in r.headers.get("content-type", ""):
+                continue
+            d = r.json()
+            for j in (d.get("objects") or d.get("results") or []):
+                out.append(job("Instahyre", j.get("title"), (j.get("employer") or {}).get("company_name"), j.get("locations"),
+                               j.get("created_on"), j.get("public_url") or "", ""))
+            if out:
+                break
+        except Exception as e:
+            _warn("instahyre", e)
     return _keep(out, need_location=False)
 
 
@@ -210,6 +228,7 @@ def iimjobs_free():
     out = []
     try:
         r = _get("https://www.iimjobs.com/k/product-manager-jobs", headers={**HDR, "Accept": "text/html"})
+        print(f"[info] iimjobs status={r.status_code} len={len(r.text)}", file=sys.stderr)
         for m in set(re.findall(r'href="(/j/[^"]+)"[^>]*>\s*([^<]{5,140})<', r.text)):
             out.append(job("iimjobs", m[1].strip(), "", "India", "", "https://www.iimjobs.com" + m[0], ""))
     except Exception as e:
