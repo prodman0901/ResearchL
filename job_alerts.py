@@ -20,7 +20,7 @@ LINK_OK = re.compile(r"linkedin\.com/(comm/)?jobs/view/|naukri\.com/job-listings
 SOCIAL = re.compile(r"facebook|twitter|youtube|instagram|unsubscribe|preferences|help\.|/legal|privacy|play\.google|apps\.apple|mailto:", re.I)
 A_TAG = re.compile(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', re.I | re.S)
 TAG = re.compile(r"<[^>]+>")
-DAYS = int(os.getenv("JOB_ALERT_DAYS", "730"))       # everything in the mailbox, not just the last days
+DAYS = int(os.getenv("JOB_ALERT_DAYS", "30"))        # last month only
 
 
 def _clean(u):
@@ -56,7 +56,7 @@ def _parts(em):
     return out
 
 
-def collect(max_emails=6000):
+def collect(max_emails=3000):
     user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
     if not user or not pw:
         return []
