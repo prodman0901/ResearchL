@@ -20,7 +20,7 @@ LINK_OK = re.compile(r"linkedin\.com/(comm/)?jobs/view/|naukri\.com/job-listings
 SOCIAL = re.compile(r"facebook|twitter|youtube|instagram|unsubscribe|preferences|help\.|/legal|privacy|play\.google|apps\.apple|mailto:", re.I)
 A_TAG = re.compile(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', re.I | re.S)
 TAG = re.compile(r"<[^>]+>")
-DAYS = int(os.getenv("JOB_ALERT_DAYS", "14"))
+DAYS = int(os.getenv("JOB_ALERT_DAYS", "730"))       # everything in the mailbox, not just the last days
 
 
 def _clean(u):
@@ -56,21 +56,22 @@ def _parts(em):
     return out
 
 
-def collect(max_emails=300):
+def collect(max_emails=6000):
     user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
     if not user or not pw:
         return []
-    jobs, seen, resolved = [], set(), 0
+    jobs, seen, resolved, ids = [], set(), 0, []
     try:
         m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
         since = (datetime.now(timezone.utc) - timedelta(days=DAYS)).strftime("%d-%b-%Y")
         typ, data = m.search(None, f"(SINCE {since})")
         ids = data[0].split()[-max_emails:] if typ == "OK" else []
         for num in reversed(ids):
-            em = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
-            frm = str(make_header(decode_header(em.get("From", ""))))
-            if not SENDERS.search(frm) or re.search(r"security code|verify|password", str(em.get("Subject", "")), re.I):
+            hd = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])")[1][0][1])      # headers first: skip everything that is not an alert
+            frm = str(make_header(decode_header(hd.get("From", ""))))
+            if not SENDERS.search(frm) or re.search(r"security code|verify|password|thank you for your application|thanks for applying|delivery status", str(make_header(decode_header(hd.get("Subject", "")))), re.I):
                 continue
+            em = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
             site = re.sub(r"^.*?@", "", re.search(r"[\w.+-]+@[\w.-]+", frm).group(0)) if re.search(r"[\w.+-]+@[\w.-]+", frm) else "alert"
             site = ".".join(site.split(".")[-2:]).split(".")[0].title()
             for ctype, body in _parts(em):
@@ -100,7 +101,7 @@ def collect(max_emails=300):
         m.logout()
     except Exception as e:
         print(f"[warn] job alerts: {str(e)[:120]}", file=sys.stderr)
-    print(f"job alerts: {len(jobs)} product-role links found in the last {DAYS} days of alert emails")
+    print(f"job alerts: {len(jobs)} product-role links found in {len(ids)} emails (last {DAYS} days)")
     return jobs
 
 
