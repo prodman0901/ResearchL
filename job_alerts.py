@@ -17,6 +17,7 @@ LINK_OK = re.compile(r"linkedin\.com/(comm/)?jobs/view/|naukri\.com/job-listings
                      r"iimjobs\.com/j/|foundit\.in/job|instahyre\.com/job|cutshort\.io/job|wellfound\.com/(jobs|company)|hirist\.(tech|com)/j/|shine\.com/jobs|"
                      r"timesjobs\.com|apna\.co/job|jooble\.|adzuna\.|bayt\.com/.*job|google\.com/search.*htidocid|greenhouse\.io|lever\.co|ashbyhq\.com|"
                      r"remoteok|remotive|weworkremotely\.com/remote-jobs|himalayas\.app/jobs|builtin\.com/job|otta\.com/jobs|unstop\.com", re.I)
+SOCIAL = re.compile(r"facebook|twitter|youtube|instagram|unsubscribe|preferences|help\.|/legal|privacy|play\.google|apps\.apple|mailto:", re.I)
 A_TAG = re.compile(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', re.I | re.S)
 TAG = re.compile(r"<[^>]+>")
 DAYS = int(os.getenv("JOB_ALERT_DAYS", "14"))
@@ -34,6 +35,16 @@ def _clean(u):
     return u.split("&utm_")[0]
 
 
+def _resolve(u):
+    import requests
+    try:
+        r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, timeout=15, allow_redirects=True, stream=True)
+        final = r.url; r.close()
+        return _clean(final)
+    except Exception:
+        return ""
+
+
 def _parts(em):
     out = []
     for p in em.walk():
@@ -49,7 +60,7 @@ def collect(max_emails=300):
     user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
     if not user or not pw:
         return []
-    jobs, seen = [], set()
+    jobs, seen, resolved = [], set(), 0
     try:
         m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
         since = (datetime.now(timezone.utc) - timedelta(days=DAYS)).strftime("%d-%b-%Y")
@@ -69,10 +80,16 @@ def collect(max_emails=300):
                     href, inner = mt.group(1), html.unescape(TAG.sub(" ", mt.group(2)))
                     title = re.sub(r"\s+", " ", inner).strip()
                     link = _clean(href)
-                    if not LINK_OK.search(link) or len(title) < 6 or len(title) > 160 or link in seen:
+                    if len(title) < 6 or len(title) > 160 or link in seen:
                         continue
                     if not ROLE_RE.search(title) or excluded(title):
                         continue
+                    if not LINK_OK.search(link):
+                        if SOCIAL.search(link) or resolved >= 60:
+                            continue
+                        link = _resolve(link); resolved += 1                  # tracking redirect (tr.naukri.com, click.*, links.*): follow it
+                        if not link or not LINK_OK.search(link) or link in seen:
+                            continue
                     after = html.unescape(TAG.sub("\n", re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", body[mt.end(): mt.end() + 900], flags=re.S | re.I)))
                     after = re.sub(r"<[^>]*$", "", after)
                     lines = [re.sub(r"\s+", " ", x).strip() for x in after.splitlines() if len(x.strip()) > 1][:4]
