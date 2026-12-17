@@ -349,6 +349,11 @@ def write_first(author, template, prof, post_text, to="", company="", country=""
             if re.search(r"quota|billing|insufficient|credit|429|rate.?limit|exceeded", str(e), re.I):
                 OPENAI_DEAD["v"] = True
     role = _role_from_text(post_text, prof["role"])
+    try:                                                        # no model: assemble the email from verified facts chosen by what the post asks for
+        import personalise
+        return personalise.build(first, post_text, prof, role, (company or "").strip(), country)
+    except Exception as e:
+        print(f"[warn] personalised template failed, using the plain one: {e}")
     comp = (company or "").strip() or "your company"
     import tone
     region = tone.detect(post_text)

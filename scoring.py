@@ -11,7 +11,7 @@ Columns written (main sheet):  company_size  (estimated employees)   pay_lpa  (e
 
   python scoring.py --sheet      fill the three columns for rows that have none (sizes first, then pay and score)
 """
-import argparse, json, os, re, sys, time
+import re, argparse, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
@@ -104,8 +104,40 @@ big technology companies pay well above these. Give a realistic range. If you ca
 Return JSON {"pay": {"<id>": [low, high] or null, ...}}."""
 
 
+def board_size(name, role_count=0):
+    """Employees without a model: a company's open jobs on its public Greenhouse/Lever/Ashby board are about 10% of its headcount
+    (about 8-12%), so jobs x 10. With no public board, a company with many roles in our sheet is large. None = unknown."""
+    try:
+        import sources
+        _, a, t = sources.find_board(name)
+        if a:
+            d = sources.get_json(sources.BOARD_URLS[a].format(t))
+            n = len(d.get("jobs", [])) if isinstance(d, dict) else len(d) if isinstance(d, list) else 0
+            if n:
+                return int(min(max(n * 10, 20), 20000))
+    except Exception:
+        pass
+    return 1000 if role_count >= 12 else None
+
+
+def pay_free(title, size, location):
+    """Typical INR LPA range by level, company size and place, from the usual Indian PM pay bands (stated pay always wins: see parse_pay)."""
+    loc = (location or "").lower()
+    if loc and not re.search(r"india|bengaluru|bangalore|mumbai|delhi|gurugram|gurgaon|noida|hyderabad|pune|chennai|kolkata|ahmedabad|remote", loc):
+        return None                                   # other countries: leave neutral rather than guess
+    senior = bool(re.search(r"senior|sr\.?|lead|staff|principal|group", title or "", re.I))
+    big = (size or 0) >= 1000; mid = (size or 0) >= 300; small = 0 < (size or 0) < 100
+    if senior:
+        return (40, 70) if big else (35, 60) if mid else (25, 40) if small else (30, 50)
+    return (28, 45) if big else (25, 40) if mid else (15, 28) if small else (20, 32)
+
+
 def company_sizes(sp, names, ask=None):
     """{lowercase name: employees or None}; cached in the company_info tab."""
+    counts = {}
+    for n in names:
+        counts[n] = counts.get(n, 0) + 1
+    use_model = bool(ask or os.environ.get("OPENAI_API_KEY"))
     ask = ask or _chat
     try:
         tab = sp.worksheet("company_info")
@@ -118,13 +150,13 @@ def company_sizes(sp, names, ask=None):
             known[r[0].lower()] = int(r[1]) if len(r) > 1 and r[1].strip().isdigit() else None
     todo = [n for n in dict.fromkeys(names) if n.lower() not in known]
     new = []
-    for i in range(0, len(todo), 40):
+    for i in range(0, len(todo) if use_model else 0, 40):
         chunk = todo[i:i + 40]
         try:
             got = ask(SIZE_SYS, "\n".join(chunk)).get("sizes", {})
         except Exception as e:
             print(f"[warn] size lookup: {e}", file=sys.stderr)
-            if "insufficient_quota" in str(e):
+            if re.search(r"insufficient_quota|no credits|billing", str(e)):
                 break
             continue
         for n in chunk:
@@ -132,6 +164,14 @@ def company_sizes(sp, names, ask=None):
             v = int(v) if isinstance(v, (int, float)) and v > 0 else None
             known[n.lower()] = v
             new.append([n, v if v else "", time.strftime("%Y-%m-%d")])
+    left = [n for n in todo if n.lower() not in known]
+    if left:                                          # no model (or no credit): public job-board counts
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            got = list(ex.map(lambda n: board_size(n, counts.get(n, 0)), left[:400]))
+        for n, v in zip(left[:400], got):
+            known[n.lower()] = v
+            new.append([n, v if v else "", time.strftime("%Y-%m-%d"), "board-count"])
     if new:
         tab.append_rows(new, value_input_option="RAW")
     print(f"company sizes: {len(todo)} looked up, {sum(1 for n in todo if known.get(n.lower()))} recognised")
@@ -140,21 +180,27 @@ def company_sizes(sp, names, ask=None):
 
 def estimate_pay(items, ask=None):
     """items: [(id, company, size, title, location)] -> {id: (lo, hi)}."""
+    use_model = bool(ask or os.environ.get("OPENAI_API_KEY"))
     ask = ask or _chat
     out = {}
-    for i in range(0, len(items), 20):
+    for i in range(0, len(items) if use_model else 0, 20):
         chunk = items[i:i + 20]
         user = "\n".join(f'{id}: {t} at {c} (about {s if s else "unknown"} employees) | {loc or "location not stated"}' for id, c, s, t, loc in chunk)
         try:
             got = ask(PAY_SYS, user).get("pay", {})
         except Exception as e:
             print(f"[warn] pay estimate: {e}", file=sys.stderr)
-            if "insufficient_quota" in str(e):
+            if re.search(r"insufficient_quota|no credits|billing", str(e)):
                 break
             continue
         for id, *_ in chunk:
             v = got.get(str(id))
             if isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v) and 3 <= v[0] <= v[1] <= 1000:
+                out[id] = (float(v[0]), float(v[1]))
+    for id, c, size, title, loc in items:             # whatever the model did not answer: the pay bands
+        if id not in out:
+            v = pay_free(title, size, loc)
+            if v:
                 out[id] = (float(v[0]), float(v[1]))
     return out
 

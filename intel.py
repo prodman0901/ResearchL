@@ -130,21 +130,67 @@ def _chat(system, user):
     return json.loads(r.choices[0].message.content).get("items", [])
 
 
+# ---------- no-model extraction (used when OpenAI has no credit or no key) ----------
+_VERBS = r"raises?|raised|secures?|secured|bags?|bagged|lands?|landed|closes?|closed|nabs?|nabbed|gets|picks? up|mops? up|receives?|banks?|snags?|scoops?|garners?|attracts?|completes?|announces?"
+_CO = re.compile(r"^\s*(?P<co>[A-Z0-9][\w&'\u2019.\- ]{1,60}?)\s+(?:%s)\b" % _VERBS)
+_AMT = re.compile(r"(US\$|\$|USD|Rs\.?|INR|\u20b9|\u20ac|\u00a3)\s?([\d,.]+)\s?(million|mn|m|billion|bn|b|crore|cr|lakh|lakhs|k)?\b", re.I)
+_RND = re.compile(r"\b(pre-?seed|seed|pre-?series [a-e]|series [a-f]\+?|bridge|growth round|angel)\b", re.I)
+_SKIP = re.compile(r"layoff|lays off|shuts? down|acquires?|acquired|acquisition|ipo|files? for|report|survey|opinion|how |why |what |top \d+|weekly|digest", re.I)
+
+
+def _usd_m(sym, num, unit):
+    try:
+        v = float(num.replace(",", ""))
+    except ValueError:
+        return ""
+    u = (unit or "").lower()
+    mult = {"million": 1, "mn": 1, "m": 1, "billion": 1000, "bn": 1000, "b": 1000, "k": 0.001}.get(u)
+    if sym.lower().startswith(("rs", "inr", "\u20b9")):
+        mult = {"crore": 0.12, "cr": 0.12, "lakh": 0.0012, "lakhs": 0.0012, "million": 0.012, "mn": 0.012, "m": 0.012}.get(u)
+    elif u in ("crore", "cr", "lakh", "lakhs"):
+        mult = None
+    return round(v * mult, 2) if mult else ""
+
+
+def rule_extract(kind, chunk):
+    """Funding headlines -> the same item dicts the model returns, by pattern ('X raises $5M Series A'). Other kinds need the model."""
+    out = []
+    if kind != "funding":
+        return out
+    for n, c in enumerate(chunk):
+        title = re.sub(r"\s+", " ", c.get("title") or "").strip()
+        if not title or _SKIP.search(title):
+            continue
+        m = _CO.match(title)
+        if not m:
+            continue
+        co = m.group("co").strip(" -:,")
+        if len(co.split()) > 5 or not co[0].isupper() and not co[0].isdigit():
+            continue
+        am = _AMT.search(title); rd = _RND.search(title)
+        out.append({"idx": n, "company": co, "event": "funding", "round": rd.group(1).title() if rd else "",
+                    "amount_usd_m": _usd_m(*am.groups()) if am else "", "country": "", "sector": "", "website": "",
+                    "signal": title[:200]})
+    return out
+
+
 def extract(items, ask=None):
     ask = ask or _chat
-    out = []
+    out, rules_only = [], False
     for kind in ("funding", "career", "freelance"):
         mine = [i for i in items if i["kind"] == kind]
         for s in range(0, len(mine), BATCH[kind]):
             chunk = mine[s:s + BATCH[kind]]
             user = "\n\n".join(f"[{n}] {c['title']}\n{c['text']}" for n, c in enumerate(chunk))
             try:
-                got = ask(PROMPTS[kind], user)
+                got = rule_extract(kind, chunk) if (rules_only or not os.getenv("OPENAI_API_KEY")) and ask is _chat else ask(PROMPTS[kind], user)
             except Exception as e:
                 print(f"[warn] extract {kind}: {type(e).__name__}: {e}", file=sys.stderr)
-                if "insufficient_quota" in str(e):
-                    return out
-                continue
+                if re.search(r"insufficient_quota|no credits|billing|429", str(e)):
+                    rules_only = True                      # no model credit: carry on with the pattern extractor
+                    got = rule_extract(kind, chunk)
+                else:
+                    continue
             for g in got:
                 try:
                     src = chunk[int(g.get("idx", -1))]
