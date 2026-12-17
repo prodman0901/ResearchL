@@ -345,7 +345,7 @@ def batch(sp, shard, shards):
                 path = os.path.join(tmp, f"{n}.pdf")
                 open(path, "wb").write(requests.get(res, timeout=30).content)
                 formfill.CODE_COMPANY = comp
-                result, why = attempt(b, link, dict(who0, resume=path, **formfill.location_answers(ctry)), comp, role)
+                result, why = attempt(b, link, dict(who0, resume=path, company_applied=comp, role_applied=role, **formfill.location_answers(ctry)), comp, role)
             except Exception as e:
                 result, why = "fallback", f"error: {str(e)[:80]}"
             print(f"  {comp[:30]} | {result} - {why[:70]}", flush=True)

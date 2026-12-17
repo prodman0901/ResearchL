@@ -95,6 +95,30 @@ def norm_q(text):
     return re.sub(r"[^a-z0-9 ]+", " ", re.sub(r"\s+", " ", t)).strip()
 
 
+_WHY = {}
+
+
+def why_answer(who, question):
+    """Short, specific 'why this company' answer from the applicant's real background (gpt-4o-mini, cached per company)."""
+    comp = (who.get("company_applied") or "").strip()
+    role = (who.get("role_applied") or "").strip()
+    key = (comp.lower(), role.lower())
+    if key in _WHY:
+        return _WHY[key]
+    txt = ""
+    try:
+        from openai import OpenAI
+        r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
+            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0.5, max_tokens=170,
+            messages=[{"role": "system", "content": "You write the applicant's answer to a job application question. 3 short sentences, first person, concrete, no clichés, no flattery, no claims about the company beyond what its name and the role obviously imply. Use only these true facts about the applicant: Product Manager at Lokal, owned a 0-to-1 marketplace P&L (revenue up about 20x in 12 months), built payment orchestration and monetisation, led LLM/RAG AI features; earlier Associate PM at Spyne.AI; B.Tech Computer Science. Do not invent numbers, products or events."},
+                      {"role": "user", "content": f"Company: {comp}\nRole: {role}\nQuestion: {question[:200]}\nWrite the answer."}])
+        txt = (r.choices[0].message.content or "").strip()
+    except Exception as e:
+        print("[warn] why-answer failed:", str(e)[:80])
+    _WHY[key] = txt
+    return txt
+
+
 def qa(label, who):
     """Answer text for a screening question, or None. '__decline__' = pick a 'prefer not to say' option."""
     l = re.sub(r"\s+", " ", label).lower()
@@ -102,6 +126,8 @@ def qa(label, who):
     for key, ans in ANSWERS:                              # answers the owner gave over Telegram win over the built-in rules
         if key and key in nl:
             return ans
+    if re.search(r"(countries|which country).{0,50}right to work|right to work.{0,30}(countries|which)", l):
+        return "India"
     if re.search(r"if you (do )?require|please (explain|describe).{0,30}(sponsor|visa)", l):
         return "N/A"
     if re.search(r"sponsor|(require|need).{0,40}(visa|immigration|work permit)", l) and not re.search(r"authori[sz]ed|eligible", l.split("sponsor")[0] if "sponsor" in l else ""):
@@ -123,6 +149,28 @@ def qa(label, who):
         return "No"
     if re.search(r"i understand|i certify|i have read|ai (tools|policy|guidelines)|use only my own words|processed in accordance|privacy (policy|notice)", l):
         return "__agree__"
+    if re.search(r"military|armed forces|veteran status", l):
+        return "__notvet__"
+    if re.search(r"(willing|open|able|comfortable|prepared).{0,50}(work|working|come|attend).{0,50}(office|in.?person|on.?site|onsite|hybrid)|(office|in.?person|hybrid).{0,40}(days|week|% of the time|times a week)", l):
+        return "Yes"
+    if re.search(r"relocat", l):
+        return "Yes"
+    if re.search(r"(friends|family|relatives|relationship|related to|know anyone|anyone who works).{0,70}(employ|work|at |with |of )", l) and not re.search(r"referr", l):
+        return "No"
+    if re.search(r"outside business|advisory|board (role|member|position)|side business|business activit", l):
+        return "No"
+    if re.search(r"(currently|presently) (live|reside|located|based)|where do you (currently )?live|current (city|country) of residence", l):
+        return "Bengaluru, India"
+    if re.search(r"(cities|city|location).{0,40}(available|intend|plan|prefer).{0,30}work|intend to work from|available to work|which location and timezone", l):
+        return who.get("city") or "Bengaluru"
+    if re.search(r"legal (birth |full )?name|name as (seen|shown|it appears|written) on|as on (your )?(government|id)", l):
+        return who.get("name") or None
+    if re.search(r"language", l) and re.search(r"speak|fluen|proficien|native|business", l):
+        return "English, Hindi, German"
+    if re.search(r"address line 1|street address|home address|mailing address|permanent address|^address\b|^\W*address\W*$", l) and not re.search(r"email|e-mail|ip address|web", l):
+        return "SLS Springwoods, Bangalore, Karnataka, India" if re.search(r"india", (who.get("country") or "india"), re.I) else None
+    if re.search(r"^why\b|why are you interested|why do you want to (work|join)|what (excites|interests|attracts|draws) you", l):
+        return "__why__"
     if re.search(r"github|gitlab", l):
         return "https://github.com/yatharthaitools-tech"
     if re.search(r"(currently|presently).{0,20}(employee of|employed (by|at|with) (a|an|the)\b)|are you.{0,12}an? (current )?employee of", l):
@@ -141,6 +189,8 @@ def _match(texts, ans):
     low = [t.strip().lower() for t in texts]
     if ans == "__decline__":
         return next((i for i, t in enumerate(texts) if DECLINE.search(t)), -1)
+    if ans == "__notvet__":
+        return next((i for i, t in enumerate(texts) if re.search(r"not a (protected )?veteran|i am not|no military|^none|not applicable|^no$|never served", t, re.I)), -1)
     if ans == "__agree__":
         return next((i for i, t in enumerate(texts) if re.search(r"acknowledge|agree|accept|^yes|confirm|i understand", t, re.I)), -1)
     a = ans.lower()
@@ -333,7 +383,7 @@ def fill(page, who=None):
                 continue
             if typ == "checkbox":
                 plain = re.sub(r"\s+", " ", re.sub(r"question_\d+\S*|[*]", "", label)).strip().lower()
-                if re.match(r"^(none of the above|not applicable|n/a|linkedin)\b", plain) and not el.is_checked():
+                if re.match(r"^(none of the above|not applicable|n/a|linkedin|india)$", plain) or re.match(r"^(none of the above|not applicable|n/a|linkedin)\b", plain) and not el.is_checked():
                     el.check(force=True); filled.append("answer"); continue       # option of a required group: 'none of the above' / how I heard = LinkedIn
                 if CONSENT.search(label) or qa(label, who) == "__agree__":
                     if not el.is_checked(): el.check()
@@ -376,6 +426,11 @@ def fill(page, who=None):
                     missing.append(_dbg(el, label, typ))
                 continue
             ans = qa(label, who) if typ in ("text", "textarea", "search") else None
+            if ans == "__why__" and typ in ("text", "textarea"):
+                txt = why_answer(who, label)
+                if txt:
+                    if not el.input_value(): el.fill(txt)
+                    filled.append("answer"); continue
             if ans and typ in ("text", "textarea") and not ans.startswith("__") and (ans == "N/A" or ans.lower() not in ("yes", "no")) \
                     and not (el.get_attribute("role") == "combobox" or el.get_attribute("aria-autocomplete") or "select__input" in (el.get_attribute("class") or "")):
                 if not el.input_value(): el.fill(ans)
