@@ -111,7 +111,7 @@ def too_senior(text, limit=5):
 
 # Seniority the applicant is targeting: Product Manager (PM-2) and Senior Product Manager. Above that (director, VP, head, principal, staff, group...)
 # and below that (associate, APM, intern, trainee) are not applied to.
-ABOVE_RE = re.compile(r"\b(director|vp|vice[- ]president|avp|svp|evp|head of|head,|head -|product head|chief|cpo|principal|staff|distinguished|fellow|group product|group pm|gpm|general manager|president)\b", re.I)
+ABOVE_RE = re.compile(r"\b(director|vp|vice[- ]president|avp|svp|evp|head of|head,|head -|product head|chief|cpo|principal|staff|distinguished|fellow|group product|group pm|gpm|general manager|president|lead product|product lead|lead pm|pm lead|product management lead|lead,? product)\b", re.I)
 BELOW_RE = re.compile(r"\b(associate product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
 
 
