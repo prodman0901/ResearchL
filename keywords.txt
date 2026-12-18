@@ -21,7 +21,6 @@
 "hiring" "growth" "product" startup India
 # --- AI, digital transformation ---
 "hiring" "digital transformation" India
-"hiring" "AI" "product" lead India
 # --- "looking for" phrasing (same roles) ---
 "we are looking for" "product manager" India
 "looking to hire" "product manager"

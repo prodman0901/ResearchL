@@ -1,7 +1,6 @@
 # Google Programmable Search queries for public LinkedIn hiring posts (job search; 40 random per run)
 site:linkedin.com/posts "we are hiring" "product manager" India
 site:linkedin.com/posts "hiring" "senior product manager" "send your resume"
-site:linkedin.com/posts "hiring" "head of product" Bangalore OR Mumbai OR Delhi OR Gurgaon
 site:linkedin.com/posts "hiring" "product manager" Dubai OR Singapore OR London
 site:linkedin.com/posts "hiring" "AI product manager"
 site:linkedin.com/posts "hiring" "strategy manager" OR "head of strategy" "email"
@@ -13,4 +12,3 @@ site:linkedin.com/posts "hiring" "fractional" OR "part-time" "product" OR "strat
 site:linkedin.com/posts "visa sponsorship" "product manager" hiring
 site:linkedin.com/posts "relocation" "product manager" hiring Germany OR Netherlands OR UK
 site:linkedin.com/posts "hiring" "technical product manager" remote
-site:linkedin.com/posts "hiring" "director of product" OR "VP product"
