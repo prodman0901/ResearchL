@@ -36,8 +36,6 @@ def main():
     sp = gspread.authorize(Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]),
          scopes=["https://www.googleapis.com/auth/spreadsheets"])).open_by_key(os.environ["GOOGLE_SHEET_ID"])
     ws = tab(sp)
-    from rssjobs import history
-    history.prune(sp)
     seed = URL.findall(os.getenv("SEED_LINKS", ""))
     if seed:
         print("INBOX seeded", add(sp, seed, "manual"))

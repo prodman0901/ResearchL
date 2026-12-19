@@ -48,7 +48,7 @@ def main():
     rows = reorder(rows, header)
     fresh = [r for r, there in zip(rows, flags) if not there]
     if fresh:
-        ws.append_rows(fresh, value_input_option="RAW")
+        tracker.append_verified(ws, fresh)
     print(f"Added {len(fresh)} new leads to Sheet1 ({len(rows) - len(fresh)} were already there); offering all {len(rows)} to the email queue")
     from mailer import send_applications                # the normal queue: only posts with an email and a product headline get a first email, spread over the day
     out = send_applications(ws.spreadsheet, rows, header)

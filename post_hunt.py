@@ -45,6 +45,33 @@ def slice_for(now, n=PER_RUN):
     return [qs[(start + i) % len(qs)] for i in range(n)]
 
 
+def reconcile(sp, allv, add_posts):
+    """Self-healing: anything this system recorded as added (inbox log 'added', or the history tab) that is no longer in Sheet1 is read again and re-added."""
+    ph = allv[0].index("post_url")
+    key = lambda u: (re.search(r"(?:activity|share|ugcPost)[-:](\d{16,20})", u or "") or [0, (u or "").split("?")[0]])[1]
+    have = {key(r[ph]) for r in allv[1:] if len(r) > ph}
+    lost = []
+    try:
+        for r in sp.worksheet("post_inbox").get_all_values()[1:]:
+            if len(r) > 2 and r[2] == "added" and key(r[0]) not in have: lost.append(r[0])
+    except Exception:
+        pass
+    items = []
+    try:
+        for r in sp.worksheet("posts_history").get_all_values()[1:]:
+            if len(r) > 13 and key(r[1]) not in have and r[1] not in lost:
+                items.append({"src": f"rec{len(items)}", "url": r[1], "title": "", "text": r[13], "author": r[2], "profile": ""})
+    except Exception:
+        pass
+    lost = list(dict.fromkeys(lost))[:25]
+    if not lost and not items:
+        return
+    print(f"RECONCILE {len(lost)} inbox-added + {len(items)} history posts missing from Sheet1: re-adding")
+    opened = add_posts.read(lost) if lost else []
+    for i, x in enumerate(opened): x["src"] = f"lost{i}"
+    add_posts.process(opened + items[:25], True)
+
+
 def main():
     import add_posts, browser_search, post_inbox
     from rssjobs import history
@@ -52,6 +79,7 @@ def main():
          scopes=["https://www.googleapis.com/auth/spreadsheets"])).open_by_key(os.environ["GOOGLE_SHEET_ID"])
     now = datetime.now(timezone.utc)
     allv = sp.sheet1.get_all_values()
+    reconcile(sp, allv, add_posts)
     qs = slice_for(now, PER_RUN)
     print(f"HUNT {len(qs)} queries (bank of {len(bank())}):", *[q[:80] for q in qs], sep="\n   ")
     found = browser_search.search(qs, retries=1, pause=(3, 6))

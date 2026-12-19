@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "11,41 * * * *"
-concurrency: {group: post-hunt, cancel-in-progress: false}
+concurrency: {group: sheet-write, cancel-in-progress: false}
 jobs:
   hunt:
     runs-on: ubuntu-latest

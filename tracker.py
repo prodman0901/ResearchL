@@ -31,6 +31,28 @@ def reorder(rows, header):
 def sheet_col(ws, name):
     return ws.row_values(1).index(name) + 1
 
+def append_verified(ws, rows, tries=4):
+    """Append rows and CONFIRM they are in the sheet (read the post_url column back). Concurrent appenders can overwrite each other's rows in Sheets;
+    any row that did not stick is appended again. Returns how many rows had to be retried."""
+    if not rows:
+        return 0
+    import time
+    idx = ws.row_values(1).index("post_url")
+    retried = 0
+    for k in range(tries):
+        ws.append_rows(rows, value_input_option="RAW")
+        time.sleep(3)
+        have = set(ws.col_values(idx + 1))
+        miss = [r for r in rows if len(r) > idx and r[idx] and r[idx] not in have]
+        if not miss:
+            return retried
+        retried += len(miss)
+        print(f"[warn] {len(miss)} appended rows missing after write (concurrent append?): retrying ({k + 1}/{tries})")
+        rows = miss
+        time.sleep(5 * (k + 1))
+    return retried
+
+
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # 10+ digits, optional +country code, spaces/dashes/dots/brackets allowed
 PHONE_RE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?[\s.-]?){2,4}\d{2,4}(?!\d)")
@@ -381,7 +403,7 @@ def main():
     sheet_header = ws.row_values(1)
     new_rows = reorder(new_rows, sheet_header)       # builders use LEGACY order; the sheet may differ
     if new_rows:
-        ws.append_rows(new_rows, value_input_option="RAW")
+        append_verified(ws, new_rows)
     if os.getenv("ENABLE_MAILER", "false").lower() == "true":  # runs even with no new rows (follow-ups)
         from mailer import send_applications
         rows = send_applications(ws.spreadsheet, new_rows, sheet_header)

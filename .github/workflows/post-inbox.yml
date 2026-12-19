@@ -5,7 +5,7 @@ on:
       seed: {description: "optional: LinkedIn / lnkd.in links to add to the inbox first (space separated)", default: ""}
   schedule:
     - cron: "17 */2 * * *"
-concurrency: {group: post-inbox, cancel-in-progress: false}
+concurrency: {group: sheet-write, cancel-in-progress: false}
 jobs:
   inbox:
     runs-on: ubuntu-latest

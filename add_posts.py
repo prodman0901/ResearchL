@@ -92,7 +92,7 @@ def process(seen_posts, write, total=None):
     rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in rows]
     rows = reorder(rows, header)
     fresh = [r for r, there in zip(rows, flags) if not there]
-    if fresh: ws.append_rows(fresh, value_input_option="RAW")
+    if fresh: tracker.append_verified(ws, fresh)
     print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there)")
     history.export(ws.spreadsheet, conn)                              # durable record: only posts with at least one apply-worthy job
     if os.getenv("EMAILS", "no") != "yes":
