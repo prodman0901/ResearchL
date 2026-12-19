@@ -34,46 +34,84 @@ def _real(href):
     return unquote(m.group(1)) if m else href
 
 
-def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None):
-    """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped)."""
+def variants(q, n):
+    """The query first as written, then looser spellings: quotes removed, then site: replaced by plain words."""
+    v = [q, q.replace('"', ""), re.sub(r"site:\S+", "linkedin posts", q).replace('"', "")]
+    out = []
+    for x in v:
+        x = re.sub(r"\s+", " ", x).strip()
+        if x not in out:
+            out.append(x)
+    return out[:n + 1]
+
+
+def _one(pg, eng, q, seen, res, dead):
+    """Run one query on one engine; return how many new posts it added (None = engine blocked)."""
+    pg.goto(ENGINES[eng].format(q=quote_plus(q)), wait_until="domcontentloaded", timeout=30000)
+    pg.wait_for_timeout(2000)
+    if re.search(r"captcha|unusual traffic|are you a robot|Just a moment", pg.content()[:6000], re.I):
+        dead.add(eng); print(f"[info] browser search: {eng} blocked, skipping it", file=sys.stderr); return None
+    items = pg.evaluate(JS)
+    if os.getenv("BS_DEBUG"):
+        print(f"DEBUG {eng} {q[:50]!r}: {len(items)} anchors, html {len(pg.content())}")
+    got = 0
+    for it in items:
+        link = _real(it["href"]).split("?")[0].split("#")[0]
+        if not KEEP.search(link) or link in seen:
+            continue
+        age = post_age_days(link)
+        if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
+            continue                                           # an old post: the role is probably filled
+        seen.add(link); got += 1
+        res.append({"link": link, "title": it["title"], "text": it["text"], "age_days": age})
+    return got
+
+
+def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None, retries=None):
+    """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped).
+    A query that finds nothing is retried (RETRIES, default 2) with looser wording, a fresh browser context and a growing pause."""
     from playwright.sync_api import sync_playwright
+    retries = int(os.getenv("BS_RETRIES", "2")) if retries is None else retries
     seen, res = set(), []
+    stats = {"queries": 0, "retried": 0, "recovered": 0, "empty": 0}
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
-        ctx = b.new_context(user_agent=UA, locale="en-IN", viewport={"width": 1366, "height": 900})
-        ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
-        pg = ctx.new_page()
         dead = set()
         for q in queries:
+            stats["queries"] += 1
             got = 0
-            for eng in engines:
-                if eng in dead:
-                    continue
+            for attempt, v in enumerate(variants(q, retries)):
+                if attempt:
+                    stats["retried"] += 1
+                    time.sleep(random.uniform(*pause) * (1 + attempt))          # back off before each retry
+                ctx = b.new_context(user_agent=UA, locale="en-IN", viewport={"width": 1366, "height": 900})
+                ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+                pg = ctx.new_page()
                 try:
-                    pg.goto(ENGINES[eng].format(q=quote_plus(q)), wait_until="domcontentloaded", timeout=30000)
-                    pg.wait_for_timeout(2000)
-                    if re.search(r"captcha|unusual traffic|are you a robot|Just a moment", pg.content()[:6000], re.I):
-                        dead.add(eng); print(f"[info] browser search: {eng} blocked, skipping it", file=sys.stderr); continue
-                    items = pg.evaluate(JS)
-                    if os.getenv("BS_DEBUG"):
-                        print(f"DEBUG {eng}: {len(items)} anchors, {sum(1 for i in items if 'linkedin.com' in unquote(i['href']))} linkedin, html {len(pg.content())}, sample {[unquote(i['href'])[:90] for i in items[:2]]}")
-                    for it in items:
-                        link = _real(it["href"]).split("?")[0].split("#")[0]
-                        if not KEEP.search(link) or link in seen:
+                    for eng in engines:
+                        if eng in dead:
                             continue
-                        age = post_age_days(link)
-                        if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
-                            continue                                   # an old post: the role is probably filled
-                        seen.add(link); got += 1
-                        res.append({"link": link, "title": it["title"], "text": it["text"], "age_days": age})
-                except Exception as e:
-                    print(f"[warn] browser search {eng}: {type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
-                if got: break                                  # the first engine that answers is enough for this query
-                time.sleep(random.uniform(*pause))
-            time.sleep(random.uniform(*pause))
-            if limit and len(res) >= limit:
+                        try:
+                            n = _one(pg, eng, v, seen, res, dead)
+                        except Exception as e:
+                            print(f"[warn] browser search {eng}: {type(e).__name__}: {str(e)[:80]}", file=sys.stderr); continue
+                        if n:
+                            got += n; break                                  # the first engine that answers is enough
+                        time.sleep(random.uniform(1, 3))
+                finally:
+                    ctx.close()
+                if got:
+                    if attempt: stats["recovered"] += 1
+                    break
+                if len(dead) == len(engines):
+                    break
+            if not got:
+                stats["empty"] += 1
+            if len(dead) == len(engines) or (limit and len(res) >= limit):
                 break
+            time.sleep(random.uniform(*pause))
         b.close()
+    print(f"browser_search: {stats['queries']} queries, {stats['retried']} retries, {stats['recovered']} recovered by a retry, {stats['empty']} still empty, {len(res)} posts", file=sys.stderr)
     return res
 
 
