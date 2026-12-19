@@ -4,3 +4,4 @@ __pycache__/
 *.json
 resumes_out/
 .claude/worktrees/
+data/rssjobs.db

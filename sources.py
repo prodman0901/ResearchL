@@ -770,6 +770,12 @@ def collect_jobs(spreadsheet=None):
             jobs += more_sources.collect()
         except Exception as e:
             print(f"[warn] more_sources failed: {e}", file=sys.stderr)
+    if os.getenv("ENABLE_RSS_FEEDS", "true").lower() == "true":       # Google Alerts RSS + public feeds -> rule-based detection (rssjobs package)
+        try:
+            import rssjobs
+            jobs += rssjobs.collect(spreadsheet)
+        except Exception as e:
+            print(f"[warn] rssjobs failed: {e}", file=sys.stderr)
     if os.getenv("ENABLE_JOB_ALERTS", "true").lower() == "true":      # job-alert emails from LinkedIn, Naukri, Indeed and the rest
         try:
             import job_alerts

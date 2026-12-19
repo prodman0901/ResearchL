@@ -27,9 +27,17 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
       - run: playwright install --with-deps chromium
         if: steps.guard.outputs.skip != 'true'
+      - name: Restore RSS history database
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: data/rssjobs.db
+          key: rssjobs-${{ github.run_id }}
+          restore-keys: rssjobs-
       - run: python tracker.py
         if: steps.guard.outputs.skip != 'true'
         env:
+          RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}

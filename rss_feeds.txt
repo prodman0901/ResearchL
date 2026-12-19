@@ -1,0 +1,8 @@
+# Public feeds, one per line:  name|url   (lines starting with # are ignored)
+# Google Alerts feeds are PRIVATE urls: put them in the RSS_FEED_URLS repo secret (one per line), not in this public file.
+# In Google Alerts choose "Deliver to: RSS feed" and copy the feed link.
+WeWorkRemotely product|https://weworkremotely.com/categories/remote-product-jobs.rss
+Remotive product|https://remotive.com/remote-jobs/feed/product
+Google News: hiring PM India|https://news.google.com/rss/search?q=%22hiring%22+%22product+manager%22+India+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen
+Google News: hiring senior PM|https://news.google.com/rss/search?q=%22senior+product+manager%22+hiring+Bangalore+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen
+Google News: PM openings|https://news.google.com/rss/search?q=%22product+manager%22+%22we+are+hiring%22+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen

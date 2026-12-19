@@ -6,3 +6,4 @@ requests>=2.31
 python-jobspy>=1.1.80
 playwright
 pypdf>=4.0
+feedparser>=6.0
