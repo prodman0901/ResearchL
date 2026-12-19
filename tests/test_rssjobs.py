@@ -46,3 +46,48 @@ def test_mixed_pm_and_associate_post_is_not_junior():
     assert excluded("We are hiring: Associate Product Manager at Haber, Pune.")
     assert excluded("Hiring Product Manager intern")
     assert excluded("WE ARE HIRING | ASSISTANT PRODUCT MANAGER - Associate Product Manager")
+
+
+# ---- LinkedIn post intelligence ----------------------------------------------------------------------------------------
+from rssjobs import posts as lp
+
+U = "https://www.linkedin.com/posts/x-activity-7539595286143356928-ab"
+WORKINDIA = ("5 roles. WorkIndia is hiring in Bangalore. #Engineering Apply here https://lnkd.in/dQUHxjN8 \u2022 SDE-II (3\u20135 yrs): own features "
+             "#Product I Apply here https://lnkd.in/dgdm5dGb \u2022 PM-II (3\u20135 yrs): drive monetisation #Product Design | Apply here https://lnkd.in/dz_Q7c7D \u2022 Product Designer (3\u20136 yrs)")
+
+
+def test_one_post_many_jobs_each_with_its_own_apply_link():
+    p = lp.parse(U, WORKINDIA)
+    assert p["is_hiring"] and p["post_type"] == "multi_role_hiring"
+    by = {j["role"]: j for j in p["jobs"]}
+    assert set(by) >= {"SDE-II", "PM-II", "Product Designer"}
+    assert by["PM-II"]["application_url"].endswith("dgdm5dGb") and by["SDE-II"]["application_url"].endswith("dQUHxjN8")
+    assert [j["role"] for j in p["jobs"] if lp.relevant(j)] == ["PM-II"]
+
+
+def test_intent_not_fixed_phrases():
+    assert lp.parse(U, "I'm hiring! We're looking for a talented Product Strategy leader to join our Connected Customer Experience team.")["is_hiring"]
+    assert lp.parse(U, "We're looking to expand our Product team in Bengaluru.")["is_hiring"]
+    assert lp.parse(U, "Product Manager wanted. Share your updated CV at a@b.com")["is_hiring"]
+
+
+def test_non_hiring_posts_are_stored_but_not_hiring():
+    for t in ["Inference built for people. Our latest report explores five steps your organization can take to prepare for AI.",
+              "Open to work: product manager looking for a new role"]:
+        assert not lp.parse(U, t)["is_hiring"]
+
+
+def test_application_fields_and_lnkd_links():
+    p = lp.parse(U, "We're hiring a Product Manager. Apply here https://lnkd.in/aaa . Also read https://lnkd.in/zzz about us. Email jobs@acme.com")
+    a = p["application"]
+    assert a["application_url"] == "https://lnkd.in/aaa" and "https://lnkd.in/zzz" in a["other_urls"] and a["application_email"] == "jobs@acme.com" and a["application_method"] == "email"
+
+
+def test_roundup_one_job_per_company_and_hashtags_and_dedupe(tmp_path):
+    t = "Remote Product Manager opportunity! Company: Figma Salary: $1 Apply here: https://lnkd.in/a Company: Dropbox Apply here: https://lnkd.in/b #Hiring #RemoteJobs"
+    p = lp.parse(U, t)
+    assert p["post_type"] == "job_roundup" and [j["company"] for j in p["jobs"]] == ["Figma", "Dropbox"] and "hiring" in p["hashtags"]
+    from rssjobs import db
+    c = db.connect(str(tmp_path / "t.db"))
+    assert db.store_post(c, p) == "new" and db.store_post(c, p) == "duplicate"
+    assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 2

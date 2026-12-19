@@ -1,7 +1,7 @@
 """RSS job discovery: Source manager -> Feed collector -> Normalizer -> Job classifier -> Entity extractor -> Deduplication -> SQLite history
 -> (sources.job dicts for the existing Google Sheets exporter in tracker.add_jobs) + monitoring. No model, no paid API."""
 import hashlib, os, re, sys
-from . import db, feeds, collector, normalize, classify, extract, monitor
+from . import db, feeds, collector, normalize, classify, extract, monitor, posts as lp, history
 
 
 LI_ONLY = os.getenv("RSS_LINKEDIN_ONLY", "true").lower() == "true"            # false = also keep job-board / news links
@@ -37,6 +37,16 @@ def collect(spreadsheet=None, dry=False):
                     continue
                 if LI_ONLY and not LI_POST.search(it["link"]):
                     continue                                                  # the goal is LinkedIn hiring posts: other links are ignored
+                if LI_POST.search(it["link"]):                                    # a LinkedIn post: one POST record, any number of JOB records
+                    p = lp.parse(it["link"], f"{it['title']}. {it['text']}", it["title"], source=f["name"], query=f["url"][:120])
+                    status = db.store_post(c, p, relevant=lp.relevant)
+                    new += status == "new"
+                    if status == "new" and p["is_hiring"]:
+                        for j in p["jobs"]:
+                            if lp.relevant(j):
+                                kept += 1
+                                out.append(job("LinkedIn post", j["role"], j.get("company") or p["company"], j.get("location", ""), it["ts"], it["link"], j.get("application_url", ""), p["text"], j.get("experience", "")))
+                    continue
                 uid = hashlib.sha1(it["link"].encode()).hexdigest()
                 ok, why = classify.is_job(it)
                 x = extract.extract(it) if ok else {}
@@ -51,6 +61,8 @@ def collect(spreadsheet=None, dry=False):
                 out.append(job("LinkedIn post" if LI_POST.search(it["link"]) else f"RSS: {f['name']}"[:40], x["role"] or it["title"], x["company"], x["location"], it["ts"], it["link"], "", it["text"], x["exp"]))
             db.log_run(c, f["name"], len(raw), new, kept)
         c.commit()
+        if not dry and spreadsheet is not None:
+            history.export(spreadsheet, c)
         monitor.report(c, None if dry else spreadsheet)
         c.commit()
         print(f"rssjobs: {len(flist)} feeds, {len(out)} new job entries")

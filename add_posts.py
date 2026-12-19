@@ -3,7 +3,7 @@ and (WRITE=yes) add them to Sheet1 through the normal path + email queue. Defaul
 import json, os, re, sys, time, random, unicodedata
 from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
-from rssjobs import classify, extract
+from rssjobs import classify, extract, posts as lp, db as rdb, history
 import roles
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -72,17 +72,21 @@ def main(links, write):
     have = set(ws.col_values(tracker.sheet_col(ws, "post_url")))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     rows, flags = [], []
-    for x in keep:
+    for x, P, rel in keep:
+      for n, J in enumerate(rel):
         m = re.search(r"(?:activity|share|ugcPost)[-:](\d{18,19})", x["url"])
         posted = datetime.fromtimestamp((int(m.group(1)) >> 22) / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M") if m else ""
-        p = {"content": x["text"][:5000], "postedAt": posted, "author": {"name": x["author"], "linkedinUrl": x["profile"]}, "linkedinUrl": x["url"], "engagement": {}}
-        rows.append(to_row("shared-post", p, now)); flags.append(x["url"] in have)
+        url = x["url"] if len(rel) == 1 else f"{x['url']}#job{n + 1}"            # one sheet row per relevant job; the post URL stays the key
+        body = f"{J['role']} | {J.get('company') or P['company']} | {J.get('location', '')}\n{J.get('experience', '')}\n{x['text'][:4500]}"
+        p = {"content": body, "postedAt": posted, "author": {"name": x["author"], "linkedinUrl": x["profile"]}, "linkedinUrl": url, "engagement": {}}
+        rows.append(to_row("shared-post", p, now)); flags.append(url in have)
     TEXT, SRC, LINK = LEGACY.index("text"), LEGACY.index("source"), LEGACY.index("resume_link")
     rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in rows]
     rows = reorder(rows, header)
     fresh = [r for r, there in zip(rows, flags) if not there]
     if fresh: ws.append_rows(fresh, value_input_option="RAW")
     print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there); offering {len(rows)} to the email queue")
+    history.export(ws.spreadsheet, conn)                  # durable copy of every post and job in the Sheet
     from mailer import send_applications
     tracker.sync_status(ws, send_applications(ws.spreadsheet, rows, header))
 
