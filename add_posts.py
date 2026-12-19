@@ -51,8 +51,10 @@ def read(links):
     return out
 
 
-def main(links, write):
-    seen_posts = read(links)
+def process(seen_posts, write, total=None):
+    """seen_posts: dicts {src,url,title,text,author,profile}. Returns {src: (verdict, why)} and, when write, adds the apply-worthy ones."""
+    total = total or len(seen_posts)
+    result = {}
     keep, conn = [], rdb.connect(os.getenv("RSS_DB", "data/rssjobs.db"))
     for x in seen_posts:
         P = lp.parse(x["url"], x["text"], x["title"], x["author"], x["profile"], source="shared-post", query=x["src"])
@@ -64,11 +66,12 @@ def main(links, write):
         why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "no named Indian place")
         print(f"POST {verdict} {why} | {P['post_type']} | author={x['author'][:22]} ({P['author_type']}) | company={P['company'][:20]} | jobs={[(j['role'][:22], j['experience']) for j in P['jobs']][:5]} | relevant={len(rel)} | "
               f"app={P['application']['application_method']} {P['application']['application_email'][:30]} | tags={P['hashtags'][:50]} | {x['url'][:100]}")
+        result[x["src"]] = (verdict, why)
         if verdict == "KEEP": keep.append((x, P, rel))
     conn.commit()
-    print(f"POST summary: {len(seen_posts)} opened of {len(links)}, {len(keep)} keep, {sum(len(r) for _, _, r in keep)} relevant jobs")
+    print(f"POST summary: {len(seen_posts)} read of {total}, {len(keep)} keep, {sum(len(r) for _, _, r in keep)} relevant jobs")
     if not write or not keep:
-        return
+        return result
     import geo, tracker
     from tracker import LEGACY, reorder, to_row
     ws = tracker.open_sheet(); header = ws.row_values(1)
@@ -91,9 +94,14 @@ def main(links, write):
     print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there)")
     history.export(ws.spreadsheet, conn)                              # durable record: only posts with at least one apply-worthy job
     if os.getenv("EMAILS", "no") != "yes":
-        print("POST emails not queued (EMAILS!=yes): rows are in the sheet for you to review"); return
+        print("POST emails not queued (EMAILS!=yes): rows are in the sheet for you to review"); return result
     from mailer import send_applications
     tracker.sync_status(ws, send_applications(ws.spreadsheet, rows, header))
+    return result
+
+
+def main(links, write):
+    process(read(links), write, len(links))
 
 
 if __name__ == "__main__":

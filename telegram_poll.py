@@ -2,6 +2,7 @@
    '<id> <answer>'  or  '/a <id> <answer>'  -> saves a standing answer for question <id>, then starts an apply batch
    '/status'                                -> replies with applied / open counts
    '/pending'                               -> lists unanswered questions
+   a LinkedIn / lnkd.in link (or several)   -> added to the 'post_inbox' tab and read right away
 Runs every few minutes on GitHub Actions; the update offset is kept in the 'tg_state' tab."""
 import json, os, re
 from datetime import datetime, timezone
@@ -24,13 +25,20 @@ def main():
     offset = int(next((r[1] for r in srows if r and r[0] == "offset"), "0") or 0)
     ups = requests.get(f"{API}/getUpdates", params={"offset": offset + 1, "timeout": 0}, timeout=30).json().get("result", [])
     pq = tq._tab(sp, "pending_questions", tq.PQ_H); sa = tq._tab(sp, "standing_answers", tq.SA_H)
-    saved = 0; last = offset
+    saved = 0; inbox_added = 0; last = offset
     for u in ups:
         last = max(last, u["update_id"])
         m = u.get("message") or {}
         if str((m.get("chat") or {}).get("id")) != CHAT:                 # only the owner can instruct the system
             continue
         text = (m.get("text") or "").strip()
+        links = re.findall(r"https?://(?:[a-z0-9-]+\.)?(?:linkedin\.com|lnkd\.in)/[^\s<>\"')\]]+", text + " " + " ".join(e.get("url", "") for e in (m.get("entities") or [])), re.I)
+        if links and not text.startswith("/"):                          # a LinkedIn post shared to the bot -> post inbox (read + filtered every couple of hours)
+            import post_inbox
+            n = post_inbox.add(sp, links, "telegram", text if len(text) > 120 else "")
+            inbox_added += n
+            notify.send(f"Got {len(links)} LinkedIn link(s), {n} new. I'll check them now and add only the roles you would apply to." if n else "Those links are already in the inbox.")
+            continue
         if text.startswith("/status"):
             log = sp.worksheet("apply_log").get_all_values()[1:]
             ok = sum(1 for r in log if len(r) > 4 and r[4] == "applied")
@@ -72,6 +80,10 @@ def main():
     idx = next((i for i, r in enumerate(rows2) if r and r[0] == "log_rows"), None)
     if idx is None: st2.append_row(["log_rows", str(len(log) - 1)])
     else: st2.update_cell(idx + 2, 2, str(len(log) - 1))
+    if inbox_added:                                                      # start the inbox reader now
+        gh = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": "application/vnd.github+json"}
+        r = requests.post(f"https://api.github.com/repos/{REPO}/actions/workflows/post-inbox.yml/dispatches", headers=gh, json={"ref": "main"}, timeout=30)
+        print("post inbox started:", r.status_code)
     if saved:                                                           # new answers: retry the roles they were blocking
         gh = {"Authorization": f"Bearer {os.environ.get('GITHUB_TOKEN', '')}", "Accept": "application/vnd.github+json"}
         runs = requests.get(f"https://api.github.com/repos/{REPO}/actions/workflows/apply-batch.yml/runs?status=in_progress&per_page=1", headers=gh, timeout=30).json()

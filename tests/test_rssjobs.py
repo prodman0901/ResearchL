@@ -91,3 +91,10 @@ def test_roundup_one_job_per_company_and_hashtags_and_dedupe(tmp_path):
     c = db.connect(str(tmp_path / "t.db"))
     assert db.store_post(c, p) == "new" and db.store_post(c, p) == "duplicate"
     assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 2
+
+
+def test_post_inbox_link_pattern():
+    import post_inbox as pi
+    t = "check this https://lnkd.in/p/dgWagfNA?x=1 and https://www.linkedin.com/posts/a-b_c-activity-7539595286143356928-IAvu/ ok"
+    assert [m.group(0) for m in pi.URL.finditer(t)][0].startswith("https://lnkd.in/p/dgWagfNA")
+    assert len(pi.URL.findall(t)) == 2
