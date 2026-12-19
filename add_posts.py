@@ -1,6 +1,6 @@
 """Resolve lnkd.in / linkedin.com post links in a headless browser, read each post page, keep live product openings (India/remote),
 and (WRITE=yes) add them to Sheet1 through the normal path + email queue. Default is a read-only preview."""
-import json, os, re, sys, time, random
+import json, os, re, sys, time, random, unicodedata
 from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 from rssjobs import classify, extract
@@ -9,7 +9,7 @@ import roles
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-INDIA = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|jaipur|remote", re.I)
+INDIA = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|jaipur|ahmedabad|kochi|indore|chandigarh", re.I)   # a named Indian place; 'remote' alone is not enough here
 
 
 def read(links):
@@ -33,13 +33,15 @@ def read(links):
                     body = ""
                 if len(body) > len(text): text = body
                 title = re.sub(r"\s+", " ", H.unescape(pg.title() or ""))
-                m = re.search(r'"author"\s*:\s*\{[^}]*?"name"\s*:\s*"([^"]+)"', html)
-                author = H.unescape(m.group(1)) if m else ""
+                text, title = unicodedata.normalize("NFKC", text), unicodedata.normalize("NFKC", title)     # bold-font Unicode letters -> plain
+                m = re.match(r"\s*(.{3,45}?)\s+\d+\s?(?:h|d|w|mo|yr)\b", text)                         # the post text starts with 'Author Name 3d'
+                author = m.group(1).strip() if m else ""
                 if not author:
                     m = re.search(r"\|\s*([^|]+?) posted on the topic", title)
                     author = m.group(1).strip() if m else ""
-                prof = re.search(r'"author"\s*:\s*\{[^}]*?"url"\s*:\s*"([^"]+)"', html)
-                out.append({"src": u, "url": final, "title": title, "text": text, "author": author, "profile": (prof.group(1).split("?")[0] if prof else "")})
+                prof = re.search(r'linkedin\.com/in/' + re.escape((re.search(r"/posts/([^_/]+)_", final) or [0, "x"])[1]), html)
+                out.append({"src": u, "url": final, "title": title, "text": text, "author": author,
+                            "profile": f"https://www.linkedin.com/in/{re.search(r'/posts/([^_/]+)_', final).group(1)}" if prof and re.search(r'/posts/([^_/]+)_', final) else ""})
             except Exception as e:
                 print(f"POST error {type(e).__name__} {u}: {str(e)[:80]}")
             finally:
@@ -55,10 +57,10 @@ def main(links, write):
     for x in posts:
         rec = {"title": x["title"], "text": x["text"], "kind": "feed", "link": x["url"]}
         ok, why = classify.is_job(rec)
-        loc = bool(INDIA.search(f"{x['title']} {x['text']}"))
+        lm = INDIA.search(f"{x['title']} {x['text']}"); loc = bool(lm)
         e = extract.extract(rec) if ok else {}
         emails = sorted(set(EMAIL.findall(x["text"]))); phones = sorted(set(PHONE.findall(x["text"])))
-        print(f"POST {'KEEP' if ok and loc else 'SKIP'} {why or ('' if loc else 'no India/remote')} | {x['author'][:24]} | {e.get('role', '')[:44]} | {e.get('company', '')[:20]} | {e.get('location', '')[:20]} | {e.get('exp', '')[:12]} | emails={emails[:2]} phones={phones[:1]} | {x['url'][:110]}")
+        print(f"POST {'KEEP' if ok and loc else 'SKIP'} {why or ('' if loc else 'no India/remote')} | {x['author'][:24]} | {e.get('role', '')[:44]} | {e.get('company', '')[:20]} | {e.get('location', '')[:20]} | {e.get('exp', '')[:12]} | emails={emails[:2]} phones={phones[:1]} | place={lm.group(0) if lm else None} | {x['url'][:110]}")
         print("      text:", x["text"][:260])
         if ok and loc: keep.append(x)
     print(f"POST summary: {len(posts)} opened of {len(links)}, {len(keep)} keep")

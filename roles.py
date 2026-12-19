@@ -10,7 +10,7 @@ JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate
 PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm|life ?sciences|biotech|clinical", re.I)
 
 ROLE_RE = re.compile(
-    r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?2\b|\bGPM\b"
+    r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner|\bPM-?(?:2|II)\b|\bGPM\b"
     r"|product (lead|head|strateg|ops|operations)"
     r"|corporate development|\bcorp ?dev\b"
     r"|digital transformation|digital (head|lead|manager|product)|transformation (lead|head|manager)"
@@ -31,7 +31,7 @@ def role_type(head):
     if re.search(r"digital transformation|transformation (lead|head|manager)|digital (head|lead|manager|strategy)", h, re.I): return "Digital Transformation"
     if re.search(r"\bAI\b|\bGen ?AI\b", h) and not re.search(r"product manage", h, re.I): return "AI"
     if re.search(r"corporate development|corp ?dev|bizops|business (head|lead|operations)", h, re.I): return "Business Ops"
-    if re.search(r"senior|\bsr\.?\b|lead|\bPM-?2\b|principal|group product|\bGPM\b|\bAVP\b", h, re.I) \
+    if re.search(r"senior|\bsr\.?\b|lead|\bPM-?(?:2|II)\b|principal|group product|\bGPM\b|\bAVP\b", h, re.I) \
             and re.search(r"product", h, re.I): return "Senior/Lead PM"
     if re.search(r"product manage|product\W+(?:\w+\W+){0,3}manager|product owner", h, re.I): return "PM"
     return "Other"
@@ -41,7 +41,7 @@ def role_type(head):
 # that merely says "work with engineers" is fine; a headline that names a PM role overrides it.
 ENG_RE = re.compile(r"engineer|developer|\bSDE\b|programmer|dev ?ops|\bSRE\b|\bQA\b|\btester\b|architect"
                     r"|data scientist|ml scientist|research scientist|full[- ]?stack|back-?end|front-?end", re.I)
-PRODUCT_TITLE_RE = re.compile(r"product manage|product owner|\bPM-?2\b|product (lead|head)", re.I)
+PRODUCT_TITLE_RE = re.compile(r"product manage|product owner|\bPM-?(?:2|II)\b|product (lead|head)", re.I)
 
 
 # Sales-type roles: never applied to (title zone only, a PM headline overrides).
