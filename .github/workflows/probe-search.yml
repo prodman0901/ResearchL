@@ -12,15 +12,15 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python probe_search.py
-      - name: Slug (inurl) queries
-        env: {BS_RETRIES: "0", BS_DEBUG: ""}
+      - name: Hashtag-pattern queries
+        env: {BS_RETRIES: "0"}
         run: |
           python browser_search.py \
-            'site:linkedin.com/posts inurl:hiring-productmanager' \
-            'site:linkedin.com/posts inurl:were-hiring-product-manager' \
-            'site:linkedin.com/posts inurl:hiring-productmanager-bangalorejobs' \
-            'site:linkedin.com/posts inurl:hiring-productmanagement-productmanager' \
-            'site:linkedin.com/posts inurl:hiring-seniorproductmanager' \
-            'site:linkedin.com/posts inurl:hiring-aiproductmanager' \
-            'site:linkedin.com/posts inurl:hiring-productmanager-fintech' \
-            'site:linkedin.com/posts inurl:hiring-productmanager-mumbaijobs'
+            '#hiring #productmanager #bangalorejobs site:linkedin.com/posts' \
+            '#hiring #productmanagement #productmanager site:linkedin.com/posts' \
+            '#hiring #productmanager #fintech site:linkedin.com/posts' \
+            '#hiring #aiproductmanager site:linkedin.com/posts' \
+            '#hiring #seniorproductmanager site:linkedin.com/posts' \
+            '#hiring #productmanager #mumbaijobs site:linkedin.com/posts' \
+            '"we are hiring" #productmanager India site:linkedin.com/posts' \
+            '#nowhiring #productmanager India site:linkedin.com/posts'
