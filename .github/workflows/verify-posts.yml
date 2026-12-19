@@ -1,0 +1,17 @@
+name: Verify posts
+on:
+  workflow_dispatch:
+    inputs:
+      urls: {description: "space-separated post URLs", required: true}
+concurrency: {group: diag-verify-posts, cancel-in-progress: false}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: python verify_posts.py $URLS
+        env: {URLS: "${{ inputs.urls }}"}
