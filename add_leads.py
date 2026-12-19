@@ -37,18 +37,19 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     rows = []
     for L in LEADS:
-        if L["url"] in have:
-            print("already in sheet:", L["author"]); continue
         p = {"content": L["text"], "postedAt": posted(L["url"]), "author": {"name": L["author"], "linkedinUrl": L["profile"]},
              "linkedinUrl": L["url"], "engagement": {}}
-        rows.append(to_row("verified-lead", p, now))
+        rows.append((L["url"] in have, to_row("verified-lead", p, now)))
     if not rows:
         print("nothing to add"); return
     TEXT, SRC, LINK = LEGACY.index("text"), LEGACY.index("source"), LEGACY.index("resume_link")
-    rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in rows]
+    flags = [f for f, _ in rows]
+    rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for _, r in rows]
     rows = reorder(rows, header)
-    ws.append_rows(rows, value_input_option="RAW")
-    print(f"Added {len(rows)} leads to Sheet1")
+    fresh = [r for r, there in zip(rows, flags) if not there]
+    if fresh:
+        ws.append_rows(fresh, value_input_option="RAW")
+    print(f"Added {len(fresh)} new leads to Sheet1 ({len(rows) - len(fresh)} were already there); offering all {len(rows)} to the email queue")
     from mailer import send_applications                # the normal queue: only posts with an email and a product headline get a first email, spread over the day
     out = send_applications(ws.spreadsheet, rows, header)
     tracker.sync_status(ws, out)

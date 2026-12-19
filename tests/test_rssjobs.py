@@ -38,3 +38,11 @@ def test_non_pm_titles_rejected():
     for title in ["Senior Technical Program Manager", "Project Manager - AI Launch Manager", "Product Marketing Operations Manager | UK", "Product Designer"]:
         assert not classify.is_job({"title": title, "text": "", "kind": "feed"})[0], title
     assert classify.is_job({"title": "Senior Product Manager, Growth", "text": "", "kind": "feed"})[0]
+
+
+def test_mixed_pm_and_associate_post_is_not_junior():
+    from roles import excluded
+    assert not excluded("WE ARE HIRING | PRODUCT MANAGER & ASSOCIATE PRODUCT MANAGER | BANGALORE")
+    assert excluded("We are hiring: Associate Product Manager at Haber, Pune.")
+    assert excluded("Hiring Product Manager intern")
+    assert excluded("WE ARE HIRING | ASSISTANT PRODUCT MANAGER - Associate Product Manager")

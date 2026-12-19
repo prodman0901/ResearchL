@@ -58,9 +58,23 @@ NOT_WANTED_RE = re.compile(r"consultan|consulting|founder.?s?.{0,3}office|\bfoun
                            r"|managing director.?s? office|office of the (MD|CEO|CTO|founder|managing director)|chief of staff", re.I)
 
 
+PLAIN_PM_RE = re.compile(r"(?<!associate )(?<!assistant )(?<!junior )(?<!sr\. )\bproduct manager\b", re.I)
+
+
+def _junior(head):
+    """Junior roles in the headline. A post that opens BOTH a plain 'Product Manager' role and an 'Associate Product Manager' one
+    (e.g. 'Product Manager & Associate Product Manager') is a real PM opening, so only the associate mention does not exclude it."""
+    hits = [m.group(0).lower() for m in JUNIOR_RE.finditer(head)]
+    if not hits:
+        return False
+    if all(h.startswith("associate product") for h in hits) and PLAIN_PM_RE.search(head):
+        return False
+    return True
+
+
 def excluded(text):
     """True for junior roles (intern/APM/trainee), engineering, sales, analyst, consultant and founder's-office roles."""
-    if JUNIOR_RE.search(text[:300]):
+    if _junior(text[:300]):
         return True
     t = text[:150]
     if NOT_WANTED_RE.search(t) and not PRODUCT_TITLE_RE.search(t):
