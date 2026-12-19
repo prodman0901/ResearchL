@@ -4,6 +4,10 @@ import hashlib, os, re, sys
 from . import db, feeds, collector, normalize, classify, extract, monitor
 
 
+LI_ONLY = os.getenv("RSS_LINKEDIN_ONLY", "true").lower() == "true"            # false = also keep job-board / news links
+LI_POST = re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)
+
+
 def _dupkey(company, role):
     k = re.sub(r"\W+", "", f"{company}{role}".lower())
     return k[:120] if company else ""
@@ -31,6 +35,8 @@ def collect(spreadsheet=None, dry=False):
                 it = normalize.entry(e, f)
                 if not it["link"] or not it["title"]:
                     continue
+                if LI_ONLY and not LI_POST.search(it["link"]):
+                    continue                                                  # the goal is LinkedIn hiring posts: other links are ignored
                 uid = hashlib.sha1(it["link"].encode()).hexdigest()
                 ok, why = classify.is_job(it)
                 x = extract.extract(it) if ok else {}
@@ -42,7 +48,7 @@ def collect(spreadsheet=None, dry=False):
                 if not ok:
                     continue
                 kept += 1
-                out.append(job(f"RSS: {f['name']}"[:40], x["role"] or it["title"], x["company"], x["location"], it["ts"], it["link"], "", it["text"], x["exp"]))
+                out.append(job("LinkedIn post" if LI_POST.search(it["link"]) else f"RSS: {f['name']}"[:40], x["role"] or it["title"], x["company"], x["location"], it["ts"], it["link"], "", it["text"], x["exp"]))
             db.log_run(c, f["name"], len(raw), new, kept)
         c.commit()
         monitor.report(c, None if dry else spreadsheet)
