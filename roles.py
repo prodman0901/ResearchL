@@ -4,7 +4,7 @@ business/growth. Consultant and founder's/CEO/MD-office roles are deliberately n
 import re
 
 # Too junior: never applied to (checked on the post headline).
-JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate product|\bAPM\b", re.I)
+JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate product|assistant product|\bAPM\b", re.I)
 
 # Pharma / life-sciences roles: the only domain skipped outright.
 PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm|life ?sciences|biotech|clinical", re.I)
@@ -67,7 +67,7 @@ def _junior(head):
     hits = [m.group(0).lower() for m in JUNIOR_RE.finditer(head)]
     if not hits:
         return False
-    if all(h.startswith("associate product") for h in hits) and PLAIN_PM_RE.search(head):
+    if all(h.startswith(("associate product", "assistant product")) for h in hits) and PLAIN_PM_RE.search(head):
         return False
     return True
 

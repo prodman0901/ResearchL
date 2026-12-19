@@ -20,7 +20,9 @@ def check(post):
     a = post.get("author") if isinstance(post.get("author"), dict) else {}
     P = lp.parse(post.get("linkedinUrl") or post.get("url") or "", text, "", a.get("name", ""), a.get("linkedinUrl", ""), source="apify-posts")
     rel = [j for j in P["jobs"] if lp.relevant(j)]
-    return bool(P["is_hiring"] and rel and INDIA.search(text)), P, rel
+    from roles import PHARMA_RE, too_senior
+    ok = P["is_hiring"] and rel and INDIA.search(text) and not PHARMA_RE.search(f"{text[:1500]} {P['company']}") and not too_senior(text[:3000])
+    return bool(ok), P, rel
 
 
 def _tab(sp):

@@ -3,8 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       since: {description: "UTC cutoff YYYY-MM-DD HH:MM", default: "2026-12-18 18:30"}
-      script: {description: "show_posts.py or diag_posts.py", default: "show_posts.py"}
-concurrency: {group: diag-show-posts, cancel-in-progress: false}
+      script: {description: "show_posts.py, diag_posts.py or clean_bad_posts.py", default: "show_posts.py"}
+      apply: {description: "yes = clean_bad_posts.py deletes the rows it lists", default: "no"}
+concurrency: {group: sheet-write, cancel-in-progress: false}
 jobs:
   show:
     runs-on: ubuntu-latest
@@ -16,5 +17,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python ${{ inputs.script || 'show_posts.py' }} "${{ inputs.since }}"
         env:
+          APPLY: ${{ inputs.apply }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

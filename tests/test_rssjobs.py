@@ -121,3 +121,11 @@ def test_hunt_queries_are_product_role_india_queries():
     assert all("site:linkedin.com/posts" in q and "product" in q.lower() for q in b)
     assert not any(re.search(r"\b(intern|associate|director|head of|vp)\b", q, re.I) for q in b)
     assert not any(re.search(r'pharma|life ?sciences|biotech', q, re.I) for q in b) and any('quick commerce' in q for q in b) and any('Bangalore' in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
+
+
+def test_assistant_pm_is_junior_and_pharma_senior_posts_fail_the_check():
+    from roles import excluded, PHARMA_RE, too_senior
+    assert excluded("WE ARE HIRING | ASSISTANT PRODUCT MANAGER \u2013 SCHOOL EDUCATION")
+    assert not excluded("PRODUCT MANAGER & ASSOCIATE PRODUCT MANAGER | BANGALORE")
+    assert PHARMA_RE.search("Product Manager | Cadila Pharmaceuticals | Ahmedabad")
+    assert too_senior("Product Manager 5\u201310 Years") and not too_senior("Product Manager 3\u20136 Years")
