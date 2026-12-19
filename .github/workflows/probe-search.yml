@@ -12,5 +12,15 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python probe_search.py
-      - name: Keyless browser search module
-        run: python browser_search.py '"we are hiring" "product manager" India site:linkedin.com/posts' '"hiring" "product manager" Bangalore site:linkedin.com/posts' '"we are hiring" "senior product manager" site:linkedin.com/posts'
+      - name: Targeted search for specific posts
+        env: {BS_RETRIES: "1"}
+        run: |
+          python browser_search.py \
+            'Hitwicket "product managers" hiring site:linkedin.com/posts' \
+            '"AU Small Finance Bank" "product management" hiring site:linkedin.com/posts' \
+            'Fibe "product manager" Pune hiring site:linkedin.com/posts' \
+            'Bankify "product manager" Mumbai hiring site:linkedin.com/posts' \
+            'WorkIndia "PM-II" Bangalore hiring site:linkedin.com/posts' \
+            '"NBFC" "digital lending" "product manager" Gurugram hiring site:linkedin.com/posts' \
+            '"product manager" "trading platform" Mumbai Bengaluru hiring site:linkedin.com/posts' \
+            'Pronto "product manager" Bangalore hiring site:linkedin.com/posts'
