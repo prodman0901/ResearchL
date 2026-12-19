@@ -103,7 +103,7 @@ _YRS = re.compile(r"(?:minimum(?: of)?|at least|min\.?|over|more than|upwards of
 
 
 _YR2 = re.compile(r"(\d{1,2})\s*\+?\s*(?:(?:-|\u2013|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b", re.I)
-_CTX_OK = re.compile(r"experience|exp\b|background|track record|proven|working|managing|building|leading|in (product|a |the )|as an? |role|relevant|prior|hands-on|industry", re.I)
+_CTX_OK = re.compile(r"experience|exp\b|background|track record|proven|working|managing|building|leading|in (product|a |the )|as an? |role|relevant|prior|hands-on|industry|product manager|\\bpm\\b|manager", re.I)
 _CTX_NO = re.compile(r"years? old|founded|established|in business|decades?|anniversary|since \d{4}|\bfor (over |more than )?\d+ years (we|our|now)", re.I)
 
 
@@ -126,7 +126,7 @@ def too_senior(text, limit=5):
 # Seniority the applicant is targeting: Product Manager (PM-2) and Senior Product Manager. Above that (director, VP, head, principal, staff, group...)
 # and below that (associate, APM, intern, trainee) are not applied to.
 ABOVE_RE = re.compile(r"\b(director|vp|vice[- ]president|avp|svp|evp|head of|head,|head -|product head|chief|cpo|principal|staff|distinguished|fellow|group product|group pm|gpm|general manager|president|lead product|product lead|lead pm|pm lead|product management lead|lead,? product)\b", re.I)
-BELOW_RE = re.compile(r"\b(associate product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
+BELOW_RE = re.compile(r"\b(associate product|assistant product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
 
 
 def wrong_level(title):
