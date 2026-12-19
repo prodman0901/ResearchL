@@ -12,15 +12,15 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python probe_search.py
-      - name: Targeted search for specific posts
-        env: {BS_RETRIES: "1"}
+      - name: Slug (inurl) queries
+        env: {BS_RETRIES: "0", BS_DEBUG: ""}
         run: |
           python browser_search.py \
-            'Hitwicket "product managers" hiring site:linkedin.com/posts' \
-            '"AU Small Finance Bank" "product management" hiring site:linkedin.com/posts' \
-            'Fibe "product manager" Pune hiring site:linkedin.com/posts' \
-            'Bankify "product manager" Mumbai hiring site:linkedin.com/posts' \
-            'WorkIndia "PM-II" Bangalore hiring site:linkedin.com/posts' \
-            '"NBFC" "digital lending" "product manager" Gurugram hiring site:linkedin.com/posts' \
-            '"product manager" "trading platform" Mumbai Bengaluru hiring site:linkedin.com/posts' \
-            'Pronto "product manager" Bangalore hiring site:linkedin.com/posts'
+            'site:linkedin.com/posts inurl:hiring-productmanager' \
+            'site:linkedin.com/posts inurl:were-hiring-product-manager' \
+            'site:linkedin.com/posts inurl:hiring-productmanager-bangalorejobs' \
+            'site:linkedin.com/posts inurl:hiring-productmanagement-productmanager' \
+            'site:linkedin.com/posts inurl:hiring-seniorproductmanager' \
+            'site:linkedin.com/posts inurl:hiring-aiproductmanager' \
+            'site:linkedin.com/posts inurl:hiring-productmanager-fintech' \
+            'site:linkedin.com/posts inurl:hiring-productmanager-mumbaijobs'
