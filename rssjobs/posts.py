@@ -152,13 +152,29 @@ def post_type(text, njobs, atype, tags):
     return "direct_hiring"
 
 
-def company_guess(text, title="", tags=()):
-    from rssjobs import extract
-    x = extract.extract({"title": title or text[:120], "text": text})
-    c = x.get("company", "")
-    mention = [t for t in tags if len(t) > 3 and re.search(r"\b%s\b" % re.escape(t), text, re.I) and t not in TAGS_HIRING
-               and not re.search(r"product|manager|jobs?$|hiring|engineer|design|india|bangalore|mumbai|hyderabad|delhi|career|vacan|opening|fintech|gaming", t)]
-    return c, mention[:3]
+CO_PATTERNS = [re.compile(r"\b([A-Z][A-Za-z0-9&.\-]{2,24}(?: [A-Z][A-Za-z0-9&.\-]{2,24}){0,2}) (?:is|are) (?:now )?(?:hiring|looking|expanding|seeking|growing|building)\b"),
+               re.compile(r"\bhiring\b[^.!?|]{0,70}?\b(?:at|for|@)\s+([A-Z][A-Za-z0-9&.\-]{2,24}(?: [A-Z][A-Za-z0-9&.\-]{2,24}){0,2})"),
+               re.compile(r"\b(?:join|joining)\s+([A-Z][A-Za-z0-9&.\-]{2,24}(?: [A-Z][A-Za-z0-9&.\-]{2,24}){0,1})\b"),
+               re.compile(r"\b(?:at|@)\s+([A-Z][A-Za-z0-9&.\-]{2,24}(?: [A-Z][A-Za-z0-9&.\-]{2,24}){0,2})")]
+NOT_COMPANY = re.compile(r"^(we|our|the|this|team|product|hiring|linkedin|india|bangalore|mumbai|hyderabad|delhi|apply|join|looking|remote|immediate|experience|location|senior|share)$", re.I)
+
+
+def company_guess(text, title="", tags=(), author=""):
+    """The HIRING organisation, kept apart from the author: patterns in the body, then a hashtag that appears as a capitalised word. Never the author's own name."""
+    t = clean(text)
+    toks = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", author or "")}
+    def ok(c):
+        c = re.sub(r"^(?:(?:Product|Managers?|Management|Senior|Hiring|Looking|Role|Roles|For|At|An?)\s+)+", "", c.strip(" .,-"))
+        if not c: return False
+        return c and not NOT_COMPANY.match(c) and "posted" not in c.lower() and not (toks and {w.lower() for w in re.findall(r"[A-Za-z]{3,}", c)} <= toks)
+    for p in CO_PATTERNS:
+        for m in p.finditer(t):
+            if ok(m.group(1)): return re.sub(r"^(?:(?:Product|Managers?|Management|Senior|Hiring|Looking|Role|Roles|For|At|An?)\s+)+", "", m.group(1).strip(" .,-")), []
+    for tg in tags:
+        if len(tg) > 3 and tg not in TAGS_HIRING and not re.search(r"product|manager|jobs?$|hiring|engineer|design|india|bangalore|bengaluru|mumbai|hyderabad|delhi|gurgaon|pune|noida|chennai|career|vacan|opening|fintech|gaming|banking|digital|lending|startup|analytics|ai$|ml$|tech|\d", tg):
+            m = re.search(r"\b(%s)\b" % re.escape(tg), t, re.I)
+            if m and ok(m.group(1)): return m.group(1), []
+    return "", []
 
 
 def parse(url, text, title="", author="", author_profile="", source="", query=""):
@@ -166,8 +182,10 @@ def parse(url, text, title="", author="", author_profile="", source="", query=""
     text = clean(text); title = clean(title)
     tags = hashtags(text + " " + title)
     ok, score, why = intent(text, tags)
-    comp, mention = company_guess(text, title, tags)
+    comp, mention = company_guess(text, title, tags, author)
     js = jobs(text, comp)
+    if ok and not any(relevant(j) for j in js) and re.search(r"product (?:management|manager|professional|team|role|leader)", text[:400], re.I) and not re.search(r"designer|engineer", text[:120], re.I):
+        js.append({"role": "Product Manager (exact title not stated)", "experience": "", "location": ", ".join(dict.fromkeys(p.title() for p in CITY.findall(text[:600])))[:50], "company": comp, "_pos": 0})   # a PM opening whose exact title is not stated
     app = applications(text)
     for j in js:
         j.update(application_url=app["application_url"], application_email=app["application_email"], application_method=app["application_method"],
