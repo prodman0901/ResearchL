@@ -32,3 +32,9 @@ def test_extract():
     x = extract.extract(a)
     assert x["company"] == "Acme" and "Senior Product Manager" in x["role"] and "Bengaluru" in x["location"] and x["exp"].startswith("4")
     assert extract.extract(b)["company"] == "Zeta"
+
+
+def test_non_pm_titles_rejected():
+    for title in ["Senior Technical Program Manager", "Project Manager - AI Launch Manager", "Product Marketing Operations Manager | UK", "Product Designer"]:
+        assert not classify.is_job({"title": title, "text": "", "kind": "feed"})[0], title
+    assert classify.is_job({"title": "Senior Product Manager, Growth", "text": "", "kind": "feed"})[0]
