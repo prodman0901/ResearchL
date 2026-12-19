@@ -81,5 +81,5 @@ if __name__ == "__main__":
     qs = sys.argv[1:] or ['"we are hiring" "product manager" India site:linkedin.com/posts']
     r = search(qs)
     print(f"BROWSER_SEARCH {len(r)} posts")
-    for x in r[:12]:
-        print("  ", x["link"][:100], "| age", None if x["age_days"] is None else round(x["age_days"]), "d |", x["title"][:50])
+    for x in r[:40]:
+        print("POST", x["link"], "| age", None if x["age_days"] is None else round(x["age_days"]), "d |", re.sub(r"\s+", " ", x["text"])[:230])
