@@ -250,8 +250,8 @@ def run(sp):
             elif result == "fallback":
                 assistrows.append([comp, role, link, why, now]); status_updates.append((n, "To do: assisted apply"))
         b.close()
-    if logrows: log.append_rows(logrows, value_input_option="RAW")
-    if assistrows: assist.append_rows(assistrows, value_input_option="RAW")
+    if logrows: log.append_rows(logrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
+    if assistrows: assist.append_rows(assistrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     col = ix["status"] + 1
     if LIVE and status_updates:                           # a dry run leaves the statuses alone
         from gspread.utils import rowcol_to_a1
@@ -381,14 +381,14 @@ def batch(sp, shard, shards):
                 assistrows.append([comp, role, link, why, now, res]); upd.append((n, "To do: assisted apply"))
             if LIVE and result == "applied":              # record every submission at once: a cancelled run must not lose it
                 try:
-                    log.append_rows([logrows[-1]], value_input_option="RAW")
+                    log.append_rows([logrows[-1]], value_input_option="RAW", insert_data_option="INSERT_ROWS")
                     ws.update_cell(n, ix["status"] + 1, "Applied (auto)")
                     logrows.pop(); upd.pop()
                 except Exception as e:
                     print("  [warn] could not record immediately:", str(e)[:80])
         b.close()
-    if logrows: log.append_rows(logrows, value_input_option="RAW")
-    if assistrows: assist.append_rows(assistrows, value_input_option="RAW")
+    if logrows: log.append_rows(logrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
+    if assistrows: assist.append_rows(assistrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     if LIVE and upd:
         ws.batch_update([{"range": rowcol_to_a1(n, ix["status"] + 1), "values": [[s]]} for n, s in upd])
     import notify

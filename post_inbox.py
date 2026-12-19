@@ -27,7 +27,7 @@ def add(sp, urls, source="telegram", text=""):
     have = {m.group(0).rstrip(".,;)").split("?")[0] for c in ws.col_values(1)[1:] for m in [URL.search(c)] if m}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     new = [[u, text, "", "", now, "", source] for u in dict.fromkeys(x.rstrip(".,;)").split("?")[0] for x in urls) if u not in have]
-    if new: ws.append_rows(new, value_input_option="RAW")
+    if new: ws.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     return len(new)
 
 

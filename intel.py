@@ -282,8 +282,8 @@ def collect(sp, ask=None, dry=False):
         added.append(e)
     if not dry:
         if rows:
-            ws.append_rows(rows, value_input_option="RAW")
-        seen_ws.append_rows([[i["url"]] for i in items], value_input_option="RAW")
+            ws.append_rows(rows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
+        seen_ws.append_rows([[i["url"]] for i in items], value_input_option="RAW", insert_data_option="INSERT_ROWS")
     usd = (USAGE["in"] * float(os.getenv("OPENAI_IN_PER_M", "0.15")) + USAGE["out"] * float(os.getenv("OPENAI_OUT_PER_M", "0.60"))) / 1e6
     by = {}
     for e in added:
@@ -392,7 +392,7 @@ def sync_contacts(sp, entries):
         elif em and not (rows[n - 1][2:3] or [""])[0].strip():          # known company that had no address yet
             ups.append({"range": f"B{n}:D{n}", "values": [[dom, em, today]]})
     if new:
-        tab.append_rows(new, value_input_option="RAW")
+        tab.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     if ups:
         tab.batch_update(ups, value_input_option="RAW")
     print(f"INTEL contacts: {len(new)} companies added to company_contacts, {len(ups)} updated")

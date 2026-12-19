@@ -116,7 +116,7 @@ def import_book(spreadsheet):
         dom = re.sub(r"^https?://(www\.)?|/.*$", "", g(r, "domain"))
         new.append([g(r, "company"), dom, g(r, "first"), g(r, "last"), g(r, "title"), em, g(r, "linkedin"), today])
     if new:
-        book.append_rows(new, value_input_option="RAW")
+        book.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     print(f"Apollo import: {len(raw) - 1} rows read, {len(new)} new contacts added, {len(raw) - 1 - len(new)} skipped (duplicate / no email)")
 
 

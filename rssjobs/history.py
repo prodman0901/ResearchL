@@ -21,12 +21,12 @@ def export(sp, c):
         rows = c.execute("SELECT post_id,url_original,author,author_type,company,company_mentioned,post_type,is_hiring,hiring_score,hashtags,posted_at,collected_at,status,text FROM posts "
                          "WHERE is_hiring=1 AND post_id IN (SELECT post_id FROM jobs WHERE relevant=1)").fetchall()    # only posts with a role you would apply to
         new = [[str(v)[:3000] if i == 13 else (time.strftime("%Y-%m-%d %H:%M", time.gmtime(v)) if i == 11 else v) for i, v in enumerate(r)] for r in rows if r[0] not in have]
-        if new: w.append_rows(new, value_input_option="RAW")
+        if new: w.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
         j = _tab(sp, "post_jobs", JOB_COLS)
         havej = set(j.col_values(1))
         jr = c.execute("SELECT job_id,post_id,role,company,location,experience,skills,employment_type,application_method,application_url,application_email,application_instructions,relevant FROM jobs WHERE relevant=1").fetchall()
         newj = [list(r) for r in jr if r[0] not in havej]
-        if newj: j.append_rows(newj, value_input_option="RAW")
+        if newj: j.append_rows(newj, value_input_option="RAW", insert_data_option="INSERT_ROWS")
         print(f"history: +{len(new)} posts, +{len(newj)} jobs")
     except Exception as e:
         print(f"[warn] history export: {str(e)[:120]}")

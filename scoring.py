@@ -173,7 +173,7 @@ def company_sizes(sp, names, ask=None):
             known[n.lower()] = v
             new.append([n, v if v else "", time.strftime("%Y-%m-%d"), "board-count"])
     if new:
-        tab.append_rows(new, value_input_option="RAW")
+        tab.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     print(f"company sizes: {len(todo)} looked up, {sum(1 for n in todo if known.get(n.lower()))} recognised")
     return known
 

@@ -675,7 +675,7 @@ def save_log(log, rows):
         log.batch_update(upd[i:i + 200])
     new = [r for r in rows if not r.get("_row")]
     if new:
-        resp = log.append_rows([[r[h] for h in LOG_HEADER] for r in new])
+        resp = log.append_rows([[r[h] for h in LOG_HEADER] for r in new], insert_data_option="INSERT_ROWS")
         try:
             start = int(re.search(r"!?[A-Z]+(\d+):", resp["updates"]["updatedRange"]).group(1))
         except Exception:

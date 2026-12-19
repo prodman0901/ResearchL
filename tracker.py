@@ -40,7 +40,7 @@ def append_verified(ws, rows, tries=4):
     idx = ws.row_values(1).index("post_url")
     retried = 0
     for k in range(tries):
-        ws.append_rows(rows, value_input_option="RAW")
+        ws.append_rows(rows, value_input_option="RAW", insert_data_option="INSERT_ROWS")      # INSERT, never overwrite: a misjudged table end can no longer replace existing rows
         time.sleep(3)
         have = set(ws.col_values(idx + 1))
         miss = [r for r in rows if len(r) > idx and r[idx] and r[idx] not in have]

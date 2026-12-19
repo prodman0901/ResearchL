@@ -52,7 +52,7 @@ def register(sp, found, max_new=8):
         new.append([nid, key, q, forms, "open", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")])
         lines.append(f"Q{nid}: {q}\n   stopped: {forms}")
     if new:
-        pq.append_rows(new, value_input_option="RAW")
+        pq.append_rows(new, value_input_option="RAW", insert_data_option="INSERT_ROWS")
         notify.send("A form needs your answer. Reply with the number and your answer, e.g.  " + str(new[0][0]) + " No\n"
                     "(it is then used for every form that asks this):\n\n" + "\n\n".join(lines))
     return len(new)

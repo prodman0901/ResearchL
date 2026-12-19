@@ -775,7 +775,7 @@ def save(spreadsheet, leads):
         new.append([l["email"], st, l["company"], l["name"], l["pitch"], l["text"][:160], l["source"], l["url"]] + [""] * 10
                    + [datetime.now(timezone.utc).strftime("%Y-%m-%d"), c, tier])
     if new:
-        ws.append_rows(new)
+        ws.append_rows(new, insert_data_option="INSERT_ROWS")
     print(f"DEV leads saved: {len(new)} new, {sum(1 for n in new if n[1]=='queued')} with an email")
     return new
 
