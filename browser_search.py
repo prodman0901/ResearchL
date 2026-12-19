@@ -18,7 +18,7 @@ JS = """() => {
   }
   return out;
 }"""
-KEEP = re.compile(r"linkedin\.com/(posts|feed/update|pulse)/", re.I)
+KEEP = re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)
 
 
 def post_age_days(link):
