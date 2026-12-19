@@ -8,7 +8,10 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 ROLES = ['"product manager"', '"senior product manager"', '"product manager II"', '"technical product manager"', '"product owner"', '"product manager" "PM-2"']
-DOMAINS = ["fintech", "payments", "lending", "AI", "SaaS", "B2B", "consumer app", "ecommerce", "healthtech", "edtech", "gaming", "banking", "marketplace", "growth", "platform", "insurance"]
+DOMAINS = ["fintech", "payments", "lending", "wealthtech", "banking", "insurance", "AI", "SaaS", "B2B", "B2C", "consumer app", "ecommerce", "D2C", "marketplace", "gaming", "edtech", "healthtech",
+           "logistics", "supply chain", "travel", "mobility", "food delivery", "quick commerce", "retail", "proptech real estate", "media OTT", "adtech", "telecom", "cleantech energy",
+           "agritech", "HR tech", "cybersecurity", "data analytics", "cloud", "developer tools", "IoT hardware", "automotive", "social", "content creator", "crypto web3", "growth", "platform",
+           "enterprise", "mobile app", "voice AI", "generative AI", "chatbot", "CRM", "martech", "government public sector", "manufacturing", "hospitality", "sports", "music audio", "video streaming"]   # every domain except pharma / life sciences
 CITIES = ["Bangalore", "Bengaluru", "Mumbai", "Delhi NCR", "Gurgaon", "Gurugram", "Hyderabad", "Pune", "Chennai", "Noida", "Kolkata", "Ahmedabad", "Jaipur", "India"]
 EXPERIENCE = ['"3-6 years"', '"2-4 years"', '"4-7 years"', '"3-5 years"', '"5 years"', '"4+ years"']
 # phrasings copied from real posts: "We're Hiring | Product Manager | Bangalore", "Hiring: Product Manager", "Share your updated CV", "Immediate joiners", "Experience: 3-6 years"

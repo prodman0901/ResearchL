@@ -120,4 +120,4 @@ def test_hunt_queries_are_product_role_india_queries():
     assert len(b) > 800 and len(set(b)) == len(b)
     assert all("site:linkedin.com/posts" in q and "product" in q.lower() for q in b)
     assert not any(re.search(r"\b(intern|associate|director|head of|vp)\b", q, re.I) for q in b)
-    assert any("Bangalore" in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
+    assert not any(re.search(r'pharma|life ?sciences|biotech', q, re.I) for q in b) and any('quick commerce' in q for q in b) and any('Bangalore' in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
