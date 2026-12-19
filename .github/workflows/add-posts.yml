@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       links: {description: "space-separated post links (lnkd.in or linkedin.com)", required: true}
-      write: {description: "yes = add to the sheet and email queue; anything else = preview only", default: "no"}
+      write: {description: "yes = add to the sheet and history tabs; anything else = preview only", default: "no"}
+      emails: {description: "yes = also queue first emails for posts that carry an address", default: "no"}
 concurrency: {group: apply-batch, cancel-in-progress: false}
 jobs:
   add:
@@ -18,6 +19,7 @@ jobs:
         env:
           LINKS: ${{ inputs.links }}
           WRITE: ${{ inputs.write }}
+          EMAILS: ${{ inputs.emails }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           MAIL_MODE: "queue"

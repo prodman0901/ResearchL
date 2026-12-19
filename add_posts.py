@@ -87,6 +87,8 @@ def main(links, write):
     if fresh: ws.append_rows(fresh, value_input_option="RAW")
     print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there); offering {len(rows)} to the email queue")
     history.export(ws.spreadsheet, conn)                  # durable copy of every post and job in the Sheet
+    if os.getenv("EMAILS", "no") != "yes":
+        print("POST emails not queued (EMAILS!=yes): rows are in the sheet for you to review"); return
     from mailer import send_applications
     tracker.sync_status(ws, send_applications(ws.spreadsheet, rows, header))
 
