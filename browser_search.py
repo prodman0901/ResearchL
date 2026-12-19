@@ -19,7 +19,7 @@ JS = """() => {
   }
   return out;
 }"""
-KEEP = re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)
+KEEP = re.compile(r"^https?://(?:www|in)\.linkedin\.com/(posts|feed/update)/", re.I) if not os.getenv("BS_ANY_HOST") else re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)   # main + India sites only (ru./de./es. are other countries)
 
 
 def post_age_days(link):

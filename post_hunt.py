@@ -15,7 +15,7 @@ DOMAINS = ["fintech", "payments", "lending", "wealthtech", "banking", "insurance
 CITIES = ["Bangalore", "Bengaluru", "Mumbai", "Delhi NCR", "Gurgaon", "Gurugram", "Hyderabad", "Pune", "Chennai", "Noida", "Kolkata", "Ahmedabad", "Jaipur", "India"]
 EXPERIENCE = ['"3-6 years"', '"2-4 years"', '"4-7 years"', '"3-5 years"', '"5 years"', '"4+ years"']
 # phrasings copied from real posts: "We're Hiring | Product Manager | Bangalore", "Hiring: Product Manager", "Share your updated CV", "Immediate joiners", "Experience: 3-6 years"
-PER_RUN = int(os.getenv("HUNT_QUERIES", "6"))
+PER_RUN = int(os.getenv("HUNT_QUERIES", "9"))
 MAX_OPEN = int(os.getenv("HUNT_MAX_OPEN", "20"))
 
 
@@ -32,17 +32,40 @@ def bank():
     return sorted(dict.fromkeys(out), key=lambda q: hash_key(q))              # fixed, well-mixed order (same on every run)
 
 
+# ---- hashtag family (reverse-engineered from real posts: authors open with '#hiring #productmanager #bangalorejobs ...'; the engines match those tags as words) ----
+TAG_HIRING = ["#hiring", "#wearehiring", "#nowhiring", "#urgenthiring", "#jobopening", "#hiringalert", "#productjobs"]
+TAG_ROLES = ["#productmanager", "#productmanagement", "#seniorproductmanager", "#aiproductmanager", "#productowner", "#technicalproductmanager", "#productmanagerjobs", "#pmjobs", "#productmanagers"]
+TAG_PLACES = ["#bangalorejobs", "#bengalurujobs", "#mumbaijobs", "#hyderabadjobs", "#gurgaonjobs", "#gurugramjobs", "#punejobs", "#delhijobs", "#delhincrjobs", "#noidajobs", "#chennaijobs",
+              "#kolkatajobs", "#ahmedabadjobs", "#jaipurjobs", "#indiajobs", "#jobsinindia", "#hiringinindia", "#bangalore", "#mumbai", "#hyderabad", "#gurgaon", "#pune", "#delhi", "#chennai"]
+TAG_DOMAINS = ["#fintech", "#payments", "#lending", "#banking", "#insurance", "#lifeinsurance", "#wealthtech", "#saas", "#ai", "#genai", "#edtech", "#healthtech", "#gaming", "#ecommerce",
+               "#marketplace", "#logistics", "#proptech", "#realestate", "#adtech", "#martech", "#cybersecurity", "#datascience", "#analytics", "#cloud", "#b2b", "#d2c", "#startup", "#startups",
+               "#mobility", "#traveltech", "#foodtech", "#retail", "#telecom", "#cleantech", "#agritech", "#hrtech", "#crypto", "#web3", "#iot", "#automotive", "#media", "#ott", "#sports"]   # every domain except pharma
+
+
+def tag_bank():
+    """Hashtag-pattern queries: hiring tag + role tag + place tag, and hiring tag + role tag + domain tag (+ India)."""
+    out = []
+    for hi, role, place in itertools.product(TAG_HIRING[:4], TAG_ROLES, TAG_PLACES):
+        out.append(f"{hi} {role} {place} site:linkedin.com/posts")
+    for role, dom in itertools.product(TAG_ROLES[:6], TAG_DOMAINS):
+        out.append(f"#hiring {role} {dom} India site:linkedin.com/posts")
+    for hi, role in itertools.product(TAG_HIRING, TAG_ROLES):
+        out.append(f"{hi} {role} India site:linkedin.com/posts")
+    return sorted(dict.fromkeys(out), key=lambda q: hash_key(q))
+
+
 def hash_key(q):
     import hashlib
     return hashlib.md5(q.encode()).hexdigest()
 
 
 def slice_for(now, n=PER_RUN):
-    """The queries for this half-hour slot: the bank is walked in order, so every query comes round once a day or two."""
-    qs = bank()
+    """The queries for this half-hour slot: two thirds from the hashtag family (the best yield: ~3 posts a query), the rest from the text family. Each bank is walked in order."""
     slot = (now.timetuple().tm_yday * 48 + now.hour * 2 + (1 if now.minute >= 30 else 0))
-    start = (slot * n) % len(qs)
-    return [qs[(start + i) % len(qs)] for i in range(n)]
+    k = (2 * n) // 3 if n >= 3 else 0
+    tags, txt = tag_bank(), bank()
+    pick = lambda qs, m: [qs[(slot * m + i) % len(qs)] for i in range(m)]
+    return pick(tags, k) + pick(txt, n - k)
 
 
 def reconcile(sp, allv, add_posts):

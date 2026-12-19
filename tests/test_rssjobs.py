@@ -129,3 +129,13 @@ def test_assistant_pm_is_junior_and_pharma_senior_posts_fail_the_check():
     assert not excluded("PRODUCT MANAGER & ASSOCIATE PRODUCT MANAGER | BANGALORE")
     assert PHARMA_RE.search("Product Manager | Cadila Pharmaceuticals | Ahmedabad")
     assert too_senior("Product Manager 5\u201310 Years") and not too_senior("Product Manager 3\u20136 Years")
+
+
+def test_hashtag_bank_and_host_filter():
+    import post_hunt as h, browser_search as bs
+    tb = h.tag_bank()
+    assert len(tb) > 1000 and len(set(tb)) == len(tb) and all(q.startswith("#") and "site:linkedin.com/posts" in q for q in tb)
+    assert not any(re.search(r"pharma|biotech|life ?sciences", q, re.I) for q in tb) and any("#bangalorejobs" in q for q in tb) and any("#fintech" in q for q in tb)
+    assert bs.KEEP.search("https://www.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
+    assert bs.KEEP.search("https://in.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
+    assert not bs.KEEP.search("https://ru.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
