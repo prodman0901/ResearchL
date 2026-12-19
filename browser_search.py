@@ -1,0 +1,71 @@
+"""Keyless web search through a real headless browser (Playwright): no API, no key. Used to find public LinkedIn hiring posts.
+Yahoo (past week) is the main engine; Brave is the backup. Google/Startpage/Ecosia/Yandex block datacenter IPs, so they are not used."""
+import re, time, random, sys
+from urllib.parse import quote_plus, unquote
+
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+ENGINES = {
+    "yahoo": "https://search.yahoo.com/search?p={q}&n=30&btf=w",
+    "brave": "https://search.brave.com/search?q={q}&source=web&tf=pw",
+}
+JS = """() => {
+  const out = [];
+  for (const a of document.querySelectorAll('a[href]')) {
+    const h = a.href || '';
+    if (!/linkedin\\.com|\\/RU=/.test(h)) continue;
+    const box = a.closest('div.algo, li, div.snippet, div.result, article') || a.parentElement;
+    out.push({href: h, title: (a.innerText || '').trim().slice(0, 160), text: ((box && box.innerText) || '').trim().slice(0, 600)});
+  }
+  return out;
+}"""
+KEEP = re.compile(r"linkedin\.com/(posts|feed/update|pulse)/", re.I)
+
+
+def _real(href):
+    m = re.search(r"/RU=([^/]+)/R[KS]=", href)            # Yahoo wraps results in a redirect
+    return unquote(m.group(1)) if m else href
+
+
+def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None):
+    """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped)."""
+    from playwright.sync_api import sync_playwright
+    seen, res = set(), []
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--disable-blink-features=AutomationControlled", "--no-sandbox"])
+        ctx = b.new_context(user_agent=UA, locale="en-IN", viewport={"width": 1366, "height": 900})
+        ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+        pg = ctx.new_page()
+        dead = set()
+        for q in queries:
+            got = 0
+            for eng in engines:
+                if eng in dead:
+                    continue
+                try:
+                    pg.goto(ENGINES[eng].format(q=quote_plus(q)), wait_until="domcontentloaded", timeout=30000)
+                    pg.wait_for_timeout(2000)
+                    if re.search(r"captcha|unusual traffic|are you a robot|Just a moment", pg.content()[:6000], re.I):
+                        dead.add(eng); print(f"[info] browser search: {eng} blocked, skipping it", file=sys.stderr); continue
+                    for it in pg.evaluate(JS):
+                        link = _real(it["href"]).split("?")[0].split("#")[0]
+                        if not KEEP.search(link) or link in seen:
+                            continue
+                        seen.add(link); got += 1
+                        res.append({"link": link, "title": it["title"], "text": it["text"]})
+                except Exception as e:
+                    print(f"[warn] browser search {eng}: {type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
+                if got: break                                  # the first engine that answers is enough for this query
+                time.sleep(random.uniform(*pause))
+            time.sleep(random.uniform(*pause))
+            if limit and len(res) >= limit:
+                break
+        b.close()
+    return res
+
+
+if __name__ == "__main__":
+    qs = sys.argv[1:] or ['"we are hiring" "product manager" India site:linkedin.com/posts']
+    r = search(qs)
+    print(f"BROWSER_SEARCH {len(r)} posts")
+    for x in r[:12]:
+        print("  ", x["link"][:100], "|", x["title"][:70])

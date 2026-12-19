@@ -660,11 +660,27 @@ def linkedin_world():
     return res
 
 
+def browser_job_posts():
+    """Public LinkedIn hiring posts via a real headless browser on Yahoo/Brave: no API and no key (ENABLE_BROWSER_SEARCH=false turns it off)."""
+    if os.getenv("ENABLE_BROWSER_SEARCH", "true").lower() != "true":
+        return []
+    import random, browser_search
+    qs = [q for q in lines("job_google_queries.txt") if "linkedin.com/posts" in q]; random.shuffle(qs)
+    qs = qs[:int(os.getenv("JOB_BROWSER_QUERIES", "14"))]
+    out = []
+    for it in browser_search.search(qs):
+        txt = (it["title"] + ". " + it["text"]).strip()
+        if re.search(r"open to work|looking for (a )?(job|role|opportunit)|seeking (a )?(job|employment)", txt, re.I): continue
+        out.append(job("LinkedIn post", it["title"][:120] or "LinkedIn hiring post", "", "", "", it["link"], "", txt, "", "", ""))
+    print(f"browser_job_posts: {len(qs)} queries, {len(out)} posts")
+    return out
+
+
 def google_job_posts():
     """Public LinkedIn hiring posts found through Google Programmable Search (free 100 queries/day; needs GOOGLE_CSE_KEY + GOOGLE_CSE_ID)."""
     key, cx = os.getenv("GOOGLE_CSE_KEY"), os.getenv("GOOGLE_CSE_ID")
     if not key or not cx:
-        return []
+        return browser_job_posts()                                           # no key: the same posts through a keyless headless-browser search
     import random
     qs = lines("job_google_queries.txt"); random.shuffle(qs); qs = qs[:int(os.getenv("JOB_GOOGLE_QUERIES", "40"))]
     out = []

@@ -12,3 +12,5 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python probe_search.py
+      - name: Keyless browser search module
+        run: python browser_search.py '"we are hiring" "product manager" India site:linkedin.com/posts' '"hiring" "product manager" Bangalore site:linkedin.com/posts' '"we are hiring" "senior product manager" site:linkedin.com/posts'
