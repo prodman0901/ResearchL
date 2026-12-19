@@ -4,7 +4,7 @@ queued first emails for the removed rows' addresses are marked skipped. Dry run 
 import os, re, sys
 from datetime import datetime, timezone
 import tracker
-from roles import PHARMA_RE, excluded, wrong_level, too_senior
+from roles import PHARMA_RE, ABOVE_RE, excluded, too_senior
 
 cut = sys.argv[1] if len(sys.argv) > 1 else "2026-12-19 00:00"
 apply = os.getenv("APPLY", "no") == "yes"
@@ -17,8 +17,9 @@ for n, r in enumerate(rows[1:], start=2):
         continue
     text, comp = g(r, "text"), g(r, "company")
     head = text[:300]
-    why = ("pharma" if PHARMA_RE.search(f"{text[:1500]} {comp}") else "junior/excluded" if excluded(head) else "wrong level" if wrong_level(head[:160])
-           else "asks 5+ years" if too_senior(text[:3000]) else "")
+    # high-confidence only: a multi-role post's other roles must not remove a role you do want (years are read from the row's own header/opening, not the whole post)
+    why = ("pharma" if PHARMA_RE.search(f"{text[:1500]} {comp}") else "junior/excluded" if excluded(head) else "above level" if ABOVE_RE.search(head[:160])
+           else "asks 5+ years" if too_senior(text[:300]) else "")
     if why:
         bad.append((n, r, why))
 print(f"CLEAN {len(bad)} of the LinkedIn-post rows since {cut} are not apply-worthy")
