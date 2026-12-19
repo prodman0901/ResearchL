@@ -98,3 +98,16 @@ def test_post_inbox_link_pattern():
     t = "check this https://lnkd.in/p/dgWagfNA?x=1 and https://www.linkedin.com/posts/a-b_c-activity-7539595286143356928-IAvu/ ok"
     assert [m.group(0) for m in pi.URL.finditer(t)][0].startswith("https://lnkd.in/p/dgWagfNA")
     assert len(pi.URL.findall(t)) == 2
+
+
+def test_post_hunt_rotation_covers_the_bank_and_slots_differ():
+    from datetime import datetime, timezone
+    import post_hunt as h
+    a = h.slice_for(datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc)); b = h.slice_for(datetime(2026, 12, 19, 10, 30, tzinfo=timezone.utc))
+    assert len(a) == 4 and not set(a) & set(b) and all("site:linkedin.com/posts" in q for q in a)
+
+
+def test_bing_redirect_is_decoded():
+    import base64, browser_search as bs
+    u = "https://www.linkedin.com/posts/x-activity-7539595286143356928-ab"
+    assert bs._real("https://www.bing.com/ck/a?!&&p=1&u=a1" + base64.urlsafe_b64encode(u.encode()).decode().rstrip("=") + "&ntb=1") == u

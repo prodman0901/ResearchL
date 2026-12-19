@@ -113,7 +113,7 @@ def keep(post):
 
 def load_keywords(path="keywords.txt"):
     with open(path) as f:
-        return [l.strip() for l in f if l.strip() and not l.startswith("#")]
+        return [l.strip() for l in f if l.strip() and not l.startswith("# ") and l.strip() != "#"]      # '#hiring ...' is a hashtag query, '# text' a comment
 
 
 def g(d, *path, default=""):
@@ -304,7 +304,15 @@ def main():
     seen = set(ws.col_values(sheet_col(ws, "post_url")))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     new_rows, seen_text = [], set()
-    for kw in load_keywords():
+    import apify_posts
+    stats_sp = ws.spreadsheet
+    results = {}
+    parsed_ok = []
+    kws = apify_posts.plan(stats_sp, load_keywords())                 # best-yielding queries first, capped per run; silent ones rest
+    print(f"LinkedIn post queries this run: {len(kws)}")
+    for kw in kws:
+        if RUN["apify_usd"] >= apify_posts.BUDGET_USD:
+            print(f"[warn] Apify post budget ${apify_posts.BUDGET_USD} reached: stopping the post searches", file=sys.stderr); break
         try:
             posts = fetch(kw)
         except Exception as e:  # one bad keyword shouldn't kill the run
@@ -315,7 +323,15 @@ def main():
             continue
         added = 0
         RUN["keywords"] += 1; RUN["fetched"] += len(posts)
+        raw_n = len(posts)
         posts = [p for p in posts if keep(p)]
+        good = []
+        for p in posts:                                                   # India + at least one apply-worthy role, judged by the post parser
+            ok, P, rel = apify_posts.check(p)
+            if ok:
+                good.append(p); parsed_ok.append(P)
+        posts = good
+        results[kw] = (raw_n, len(posts))
         RUN["kept"] += len(posts)
         for p in posts:
             key = re.sub(r"\W+", "", (p.get("content") or "").lower())[:150]
@@ -327,6 +343,9 @@ def main():
             if url and url not in seen:
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} kept, {added} new")
+    apify_posts.record(stats_sp, results)
+    if parsed_ok:
+        apify_posts.archive(stats_sp, parsed_ok)
     if os.getenv("ENABLE_LINKEDIN_FREE", "true").lower() == "true":      # LinkedIn guest job search, no Apify (li_free.py)
         try:
             import li_free

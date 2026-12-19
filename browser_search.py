@@ -1,18 +1,19 @@
 """Keyless web search through a real headless browser (Playwright): no API, no key. Used to find public LinkedIn hiring posts.
 Yahoo (past week) is the main engine; Brave is the backup. Google/Startpage/Ecosia/Yandex block datacenter IPs, so they are not used."""
-import os, re, time, random, sys
+import base64, os, re, time, random, sys
 from urllib.parse import quote_plus, unquote
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 ENGINES = {
     "yahoo": "https://search.yahoo.com/search?p={q}&n=30" + os.getenv("BS_YAHOO_WINDOW", ""),
+    "bing": "https://www.bing.com/search?q={q}&count=30&setlang=en-IN",
     "brave": "https://search.brave.com/search?q={q}&source=web" + os.getenv("BS_BRAVE_WINDOW", ""),
 }
 JS = """() => {
   const out = [];
   for (const a of document.querySelectorAll('a[href]')) {
     const h = a.href || '';
-    if (!/linkedin\\.com|\\/RU=/.test(h)) continue;
+    if (!/linkedin\\.com|\\/RU=|bing\\.com\\/ck\\/a/.test(h)) continue;
     const box = a.closest('div.algo, li, div.snippet, div.result, article') || a.parentElement;
     out.push({href: h, title: (a.innerText || '').trim().slice(0, 160), text: ((box && box.innerText) || '').trim().slice(0, 600)});
   }
@@ -31,7 +32,15 @@ def post_age_days(link):
 
 def _real(href):
     m = re.search(r"/RU=([^/]+)/R[KS]=", href)            # Yahoo wraps results in a redirect
-    return unquote(m.group(1)) if m else href
+    if m:
+        return unquote(m.group(1))
+    m = re.search(r"bing\.com/ck/a\?.*?[&?]u=a1([A-Za-z0-9_\-]+)", href)     # Bing: u=a1 + base64url(real link)
+    if m:
+        try:
+            b = m.group(1); return base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)).decode("utf-8", "ignore")
+        except Exception:
+            return href
+    return href
 
 
 def variants(q, n):
@@ -67,7 +76,7 @@ def _one(pg, eng, q, seen, res, dead):
     return got
 
 
-def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None, retries=None):
+def search(queries, engines=("yahoo", "bing", "brave"), pause=(4, 8), limit=None, retries=None):
     """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped).
     A query that finds nothing is retried (RETRIES, default 2) with looser wording, a fresh browser context and a growing pause."""
     from playwright.sync_api import sync_playwright

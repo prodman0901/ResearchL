@@ -1,31 +1,32 @@
-# Quality hiring posts for product, partnerships, investment roles (no intern/APM).
-# Queries mimic how real hiring managers write ("we're hiring", "I'm hiring", "DM me", "send your resume").
-# Keep queries SHORT: quoted phrases + a place. Long AND/OR/NOT queries return 0 results.
-# Noise is removed in code: tracker.py quality() score (QUALITY_MIN), mailer.py skip rules.
-# --- India ---
-"we are hiring" "product manager" India
-"we're hiring" "senior product manager" India
-"I'm hiring" "product manager"
-"hiring" "product manager" Bangalore
-"hiring" "product manager" Gurgaon
-"hiring" "product manager" Mumbai
-"hiring" "product manager" Hyderabad
-"product manager" "DM me" hiring
-# --- Remote / abroad ---
-"hiring" "product manager" remote
-"hiring" "senior product manager" remote
-"hiring" "product manager" Singapore
-"hiring" "product manager" Dubai
-# --- Adjacent roles: strategy, partnerships, investment ---
-"hiring" "investment" "manager" India
-"hiring" "growth" "product" startup India
-# --- AI, digital transformation ---
-"hiring" "digital transformation" India
-# --- "looking for" phrasing (same roles) ---
-"we are looking for" "product manager" India
-"looking to hire" "product manager"
-# --- part-time / freelance / contract (all locations) ---
-hiring "freelance product manager"
-hiring "part time product manager"
-"contract product manager" hiring
-"fractional product" hiring
+# LinkedIn post search (Apify, the only thing Apify is used for). INDIA + Product Manager / Senior PM roles only.
+# Built from real hiring posts: "We're Hiring | Product Manager | <city>", "#hiring #productmanager #<city>jobs", "Share your updated CV", "Experience: 3-6 years", "Immediate joiners".
+# Keep queries SHORT: quoted phrases + a place. tracker/apify_posts.py rank them by results (tab apify_post_stats) and rest the ones that return nothing.
+"we're hiring" "product manager" Bangalore
+"we're hiring" "product manager" Mumbai
+"we're hiring" "product manager" Gurgaon
+"we're hiring" "product manager" Hyderabad
+"we're hiring" "product manager" Pune
+"we're hiring" "product manager" Delhi NCR
+"we're hiring" "product manager" Chennai
+"we're hiring" "product manager" Noida
+"we are hiring" "senior product manager" India
+"hiring" "senior product manager" Bangalore
+"hiring" "senior product manager" Mumbai
+"hiring" "PM-II" OR "product manager II" India
+#hiring #productmanager #bangalorejobs
+#hiring #productmanager #mumbaijobs
+#hiring #productmanager #hyderabadjobs
+#hiring #productmanager #gurgaonjobs
+#hiring #productmanager #punejobs
+#hiring #productmanagement #productjobs India
+"product manager" "share your updated CV" India
+"product manager" "send your resume" Bangalore
+"product manager" "immediate joiners" India
+"product manager" "3-6 years" OR "3–6 years" India
+"product manager" fintech hiring India
+"product manager" AI hiring India
+"product manager" payments hiring India
+"I'm hiring" "product manager" India
+"looking for" "product manager" "join our team" India
+"we are expanding our product team" India
+"DM me" "product manager" hiring India

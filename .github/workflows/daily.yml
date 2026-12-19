@@ -49,7 +49,7 @@ jobs:
           ENABLE_JOBS: "true"        # job boards + company career pages (see job_titles.txt, companies.txt)
           JOB_LIMIT: "25"            # results per board per search
           JOB_BACKEND: "jobspy"      # free scraping library; Apify is used only if a board is blocked (APIFY_FALLBACK)
-          APIFY_FALLBACK: "true"
+          APIFY_FALLBACK: "false"        # Apify is used only for LinkedIn post search
           ENABLE_PAID_BOARDS: ${{ inputs.paid_boards || 'false' }}
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}    # optional, free: developer.adzuna.com
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}

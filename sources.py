@@ -70,6 +70,8 @@ APIFY_DEAD = {"v": False}      # set when Apify says credit/limit is exhausted: 
 
 
 def run_actor(actor, run_input):
+    if os.getenv("APIFY_POSTS_ONLY", "true").lower() == "true" and actor != "harvestapi/linkedin-post-search":
+        return []                                       # Apify is used only for LinkedIn post search (tracker.fetch); job boards use the free sources
     if APIFY_DEAD["v"] or not os.getenv("APIFY_TOKEN"):
         return []
     client = ApifyClient(os.environ["APIFY_TOKEN"])
@@ -712,7 +714,7 @@ def collect_jobs(spreadsheet=None):
     import random, time
     titles = lines("job_titles.txt")
     backend = os.getenv("JOB_BACKEND", "jobspy").lower()
-    fallback = os.getenv("APIFY_FALLBACK", "true").lower() == "true"
+    fallback = os.getenv("APIFY_FALLBACK", "false").lower() == "true"
     jobs, blocked, fails = [], set(), {}
     apify_fn = {"linkedin": linkedin_jobs, "indeed": indeed, "naukri": naukri}
     if os.getenv("ENABLE_JOB_BOARDS", "true").lower() == "true":
