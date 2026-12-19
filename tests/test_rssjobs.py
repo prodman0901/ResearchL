@@ -103,7 +103,7 @@ def test_post_inbox_link_pattern():
 def test_post_hunt_rotation_covers_the_bank_and_slots_differ():
     from datetime import datetime, timezone
     import post_hunt as h
-    a = h.slice_for(datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc)); b = h.slice_for(datetime(2026, 12, 19, 10, 30, tzinfo=timezone.utc))
+    a = h.slice_for(datetime(2026, 12, 19, 10, 0, tzinfo=timezone.utc), 4); b = h.slice_for(datetime(2026, 12, 19, 10, 30, tzinfo=timezone.utc), 4)
     assert len(a) == 4 and not set(a) & set(b) and all("site:linkedin.com/posts" in q for q in a)
 
 
@@ -111,3 +111,12 @@ def test_bing_redirect_is_decoded():
     import base64, browser_search as bs
     u = "https://www.linkedin.com/posts/x-activity-7539595286143356928-ab"
     assert bs._real("https://www.bing.com/ck/a?!&&p=1&u=a1" + base64.urlsafe_b64encode(u.encode()).decode().rstrip("=") + "&ntb=1") == u
+
+
+def test_company_queries_rotate_and_prefer_india_companies():
+    from datetime import datetime, timezone
+    import post_hunt as h
+    names = h.company_names(["company", "country"], [["Fibe", "India"], ["Acme", "US"], ["Bankify", "India"], ["Foo|Bar", "India"], ["ab", "India"]])
+    assert "Fibe" in names and "Bankify" in names and "Foo|Bar" not in names and "ab" not in names
+    a = h.company_slice(names, datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc)); b = h.company_slice(names, datetime(2026, 12, 20, 10, 30, tzinfo=timezone.utc))
+    assert len(a) == 4 and a != b and all('"product manager" hiring site:linkedin.com/posts' in q for q in a)
