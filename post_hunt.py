@@ -7,18 +7,26 @@ from datetime import datetime, timezone
 import gspread
 from google.oauth2.service_account import Credentials
 
-ROLES = ['"product manager"', '"senior product manager"', '"product manager" fintech', '"product manager" AI', '"product manager" payments', '"product manager" growth',
-         '"product manager" SaaS', '"product manager" consumer', '"product manager II" OR "PM-2"', '"product manager" B2B']
-CITIES = ["Bangalore", "Bengaluru", "Mumbai", "Delhi NCR", "Gurgaon", "Hyderabad", "Pune", "Chennai", "Noida", "India"]
-PHRASES = ['"we are hiring"', '"we\'re hiring"', '"hiring" "apply"', '"opening" "send your resume"', '"looking for" "to join our team"', '"hiring" "share your CV"']
-PER_RUN = int(os.getenv("HUNT_QUERIES", "2"))                  # generic queries per run
-PER_RUN_CO = int(os.getenv("HUNT_COMPANY_QUERIES", "4"))       # company-specific queries per run (these find far more posts)
+ROLES = ['"product manager"', '"senior product manager"', '"product manager II"', '"technical product manager"', '"product owner"', '"product manager" "PM-2"']
+DOMAINS = ["fintech", "payments", "lending", "AI", "SaaS", "B2B", "consumer app", "ecommerce", "healthtech", "edtech", "gaming", "banking", "marketplace", "growth", "platform", "insurance"]
+CITIES = ["Bangalore", "Bengaluru", "Mumbai", "Delhi NCR", "Gurgaon", "Gurugram", "Hyderabad", "Pune", "Chennai", "Noida", "Kolkata", "Ahmedabad", "Jaipur", "India"]
+EXPERIENCE = ['"3-6 years"', '"2-4 years"', '"4-7 years"', '"3-5 years"', '"5 years"', '"4+ years"']
+# phrasings copied from real posts: "We're Hiring | Product Manager | Bangalore", "Hiring: Product Manager", "Share your updated CV", "Immediate joiners", "Experience: 3-6 years"
+PER_RUN = int(os.getenv("HUNT_QUERIES", "6"))
 MAX_OPEN = int(os.getenv("HUNT_MAX_OPEN", "20"))
 
 
 def bank():
-    combos = [f"{ph} {role} {city} site:linkedin.com/posts" for role, city, ph in itertools.product(ROLES, CITIES, PHRASES)]
-    return sorted(combos, key=lambda q: hash_key(q))                     # fixed, well-mixed order (same on every run)
+    """Product-role queries for India: role x city in the real post phrasings, role x domain x city, role x experience band x city, and 'share your CV' / 'immediate joiners' variants."""
+    out = []
+    for role, city in itertools.product(ROLES, CITIES):
+        out += [f'"we\'re hiring" {role} {city} site:linkedin.com/posts', f'"we are hiring" {role} {city} site:linkedin.com/posts', f'hiring {role} {city} "apply" site:linkedin.com/posts',
+                f'{role} {city} "share your updated CV" site:linkedin.com/posts', f'{role} {city} "immediate joiners" site:linkedin.com/posts', f'"looking for" {role} {city} "join our team" site:linkedin.com/posts']
+    for role, dom, city in itertools.product(ROLES[:3], DOMAINS, CITIES[:8]):
+        out.append(f'hiring {role} {dom} {city} site:linkedin.com/posts')
+    for role, ex, city in itertools.product(ROLES[:3], EXPERIENCE, CITIES[:8]):
+        out.append(f'hiring {role} {ex} {city} site:linkedin.com/posts')
+    return sorted(dict.fromkeys(out), key=lambda q: hash_key(q))              # fixed, well-mixed order (same on every run)
 
 
 def hash_key(q):
@@ -34,29 +42,6 @@ def slice_for(now, n=PER_RUN):
     return [qs[(start + i) % len(qs)] for i in range(n)]
 
 
-def company_names(rows_header, rows):
-    """Companies with India roles in Sheet1 (then the rest), plus the seed list. A named company + role + hiring is what the search engines match best."""
-    ix = {h: i for i, h in enumerate(rows_header)}
-    ci, ky = ix.get("company"), ix.get("country")
-    india, other = {}, {}
-    for r in rows:
-        if ci is None or len(r) <= ci: continue
-        n = re.sub(r"\s+", " ", r[ci]).strip()
-        if len(n) < 3 or len(n) > 40 or re.search(r"[|\n\"]|confidential|stealth|\bltd\b.*\bltd\b", n, re.I): continue
-        (india if ky is not None and len(r) > ky and r[ky].strip().lower() == "india" else other)[n.lower()] = n
-    seed = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), "seed_companies.txt"), encoding="utf-8") if l.strip() and not l.startswith("#")]
-    for n in seed: india.setdefault(n.lower(), n)
-    names = sorted(india.values(), key=hash_key) + sorted((v for k, v in other.items() if k not in india), key=hash_key)
-    return names
-
-
-def company_slice(names, now, n=PER_RUN_CO):
-    if not names: return []
-    slot = now.timetuple().tm_yday * 48 + now.hour * 2 + (1 if now.minute >= 30 else 0)
-    start = (slot * n) % len(names)
-    return [f'"{names[(start + i) % len(names)]}" "product manager" hiring site:linkedin.com/posts' for i in range(n)]
-
-
 def main():
     import add_posts, browser_search, post_inbox
     from rssjobs import history
@@ -64,9 +49,8 @@ def main():
          scopes=["https://www.googleapis.com/auth/spreadsheets"])).open_by_key(os.environ["GOOGLE_SHEET_ID"])
     now = datetime.now(timezone.utc)
     allv = sp.sheet1.get_all_values()
-    names = company_names(allv[0], allv[1:])
-    qs = company_slice(names, now) + slice_for(now, PER_RUN)
-    print(f"HUNT {len(qs)} queries ({len(names)} companies known):", *[q[:70] for q in qs], sep="\n   ")
+    qs = slice_for(now, PER_RUN)
+    print(f"HUNT {len(qs)} queries (bank of {len(bank())}):", *[q[:80] for q in qs], sep="\n   ")
     found = browser_search.search(qs, retries=1, pause=(3, 6))
     inbox = post_inbox.tab(sp)
     def key(u):

@@ -1,3 +1,4 @@
+import re
 import feedparser
 from rssjobs import classify, extract, normalize
 
@@ -113,10 +114,10 @@ def test_bing_redirect_is_decoded():
     assert bs._real("https://www.bing.com/ck/a?!&&p=1&u=a1" + base64.urlsafe_b64encode(u.encode()).decode().rstrip("=") + "&ntb=1") == u
 
 
-def test_company_queries_rotate_and_prefer_india_companies():
-    from datetime import datetime, timezone
+def test_hunt_queries_are_product_role_india_queries():
     import post_hunt as h
-    names = h.company_names(["company", "country"], [["Fibe", "India"], ["Acme", "US"], ["Bankify", "India"], ["Foo|Bar", "India"], ["ab", "India"]])
-    assert "Fibe" in names and "Bankify" in names and "Foo|Bar" not in names and "ab" not in names
-    a = h.company_slice(names, datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc)); b = h.company_slice(names, datetime(2026, 12, 20, 10, 30, tzinfo=timezone.utc))
-    assert len(a) == 4 and a != b and all('"product manager" hiring site:linkedin.com/posts' in q for q in a)
+    b = h.bank()
+    assert len(b) > 800 and len(set(b)) == len(b)
+    assert all("site:linkedin.com/posts" in q and "product" in q.lower() for q in b)
+    assert not any(re.search(r"\b(intern|associate|director|head of|vp)\b", q, re.I) for q in b)
+    assert any("Bangalore" in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
