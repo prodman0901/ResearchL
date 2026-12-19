@@ -67,6 +67,8 @@ def process(seen_posts, write, total=None):
         print(f"POST {verdict} {why} | {P['post_type']} | author={x['author'][:22]} ({P['author_type']}) | company={P['company'][:20]} | jobs={[(j['role'][:22], j['experience']) for j in P['jobs']][:5]} | relevant={len(rel)} | "
               f"app={P['application']['application_method']} {P['application']['application_email'][:30]} | tags={P['hashtags'][:50]} | {x['url'][:100]}")
         result[x["src"]] = (verdict, why)
+        if verdict != "KEEP":
+            conn.execute("UPDATE jobs SET relevant=0 WHERE post_id=?", (P["post_id"],))     # not apply-worthy: never exported to the history tabs
         if verdict == "KEEP": keep.append((x, P, rel))
     conn.commit()
     print(f"POST summary: {len(seen_posts)} read of {total}, {len(keep)} keep, {sum(len(r) for _, _, r in keep)} relevant jobs")

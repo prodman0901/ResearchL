@@ -30,3 +30,25 @@ def export(sp, c):
         print(f"history: +{len(new)} posts, +{len(newj)} jobs")
     except Exception as e:
         print(f"[warn] history export: {str(e)[:120]}")
+
+
+def prune(sp):
+    """History holds only apply-worthy posts: drop any row whose post is not (or no longer) in Sheet1."""
+    try:
+        import re
+        main = sp.sheet1
+        hdr = main.row_values(1)
+        keep = {re.sub(r"#job\d+$", "", u) for u in main.col_values(hdr.index("post_url") + 1)[1:]}
+        w = sp.worksheet("posts_history"); rows = w.get_all_values()
+        bad = [i for i, r in enumerate(rows[1:], start=2) if len(r) > 1 and r[1] not in keep]
+        gone = {rows[i - 1][0] for i in bad}
+        for i in reversed(bad):
+            w.delete_rows(i)
+        j = sp.worksheet("post_jobs"); jr = j.get_all_values()
+        badj = [i for i, r in enumerate(jr[1:], start=2) if r and r[1] in gone]
+        for i in reversed(badj):
+            j.delete_rows(i)
+        if bad or badj:
+            print(f"history pruned: -{len(bad)} posts, -{len(badj)} jobs (not in Sheet1)")
+    except Exception as e:
+        print(f"[warn] history prune: {str(e)[:100]}")

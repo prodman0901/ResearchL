@@ -36,6 +36,8 @@ def main():
     sp = gspread.authorize(Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]),
          scopes=["https://www.googleapis.com/auth/spreadsheets"])).open_by_key(os.environ["GOOGLE_SHEET_ID"])
     ws = tab(sp)
+    from rssjobs import history
+    history.prune(sp)
     seed = URL.findall(os.getenv("SEED_LINKS", ""))
     if seed:
         print("INBOX seeded", add(sp, seed, "manual"))
@@ -76,8 +78,9 @@ def main():
         else:
             status, result = "skipped", v[1]
         upd.append({"range": f"C{i}:D{i}", "values": [[status, result]]}); upd.append({"range": f"F{i}", "values": [[now]]})
+    counts = {s: sum(1 for u in upd if u["range"].startswith("C") and u["values"][0][0] == s) for s in ("added", "skipped", "unreadable")}
     ws.batch_update(upd, value_input_option="RAW")
-    print("INBOX", {s: sum(1 for u in upd if u["range"].startswith("C") and u["values"][0][0] == s) for s in ("added", "skipped", "unreadable")})
+    print("INBOX", counts)
 
 
 if __name__ == "__main__":
