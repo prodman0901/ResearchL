@@ -52,41 +52,44 @@ def read(links):
 
 
 def main(links, write):
-    posts = read(links)
-    keep = []
-    for x in posts:
-        rec = {"title": x["title"], "text": x["text"], "kind": "feed", "link": x["url"]}
-        ok, why = classify.is_job(rec)
-        lm = INDIA.search(f"{x['title']} {x['text']}"); loc = bool(lm)
-        e = extract.extract(rec) if ok else {}
-        emails = sorted(set(EMAIL.findall(x["text"]))); phones = sorted(set(PHONE.findall(x["text"])))
-        print(f"POST {'KEEP' if ok and loc else 'SKIP'} {why or ('' if loc else 'no India/remote')} | {x['author'][:24]} | {e.get('role', '')[:44]} | {e.get('company', '')[:20]} | {e.get('location', '')[:20]} | {e.get('exp', '')[:12]} | emails={emails[:2]} phones={phones[:1]} | place={lm.group(0) if lm else None} | {x['url'][:110]}")
-        print("      text:", x["text"][:260])
-        if ok and loc: keep.append(x)
-    print(f"POST summary: {len(posts)} opened of {len(links)}, {len(keep)} keep")
+    seen_posts = read(links)
+    keep, conn = [], rdb.connect(os.getenv("RSS_DB", "data/rssjobs.db"))
+    for x in seen_posts:
+        P = lp.parse(x["url"], x["text"], x["title"], x["author"], x["profile"], source="shared-post", query=x["src"])
+        P["url_resolved"] = x["url"]
+        rdb.store_post(conn, P, relevant=lp.relevant)                 # local cache only; the sheet gets just the roles you would apply to
+        loc = bool(INDIA.search(f"{x['title']} {x['text']}"))
+        rel = [j for j in P["jobs"] if lp.relevant(j)]
+        verdict = "KEEP" if P["is_hiring"] and rel and loc else "SKIP"
+        why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "no named Indian place")
+        print(f"POST {verdict} {why} | {P['post_type']} | author={x['author'][:22]} ({P['author_type']}) | company={P['company'][:20]} | jobs={[(j['role'][:22], j['experience']) for j in P['jobs']][:5]} | relevant={len(rel)} | "
+              f"app={P['application']['application_method']} {P['application']['application_email'][:30]} | tags={P['hashtags'][:50]} | {x['url'][:100]}")
+        if verdict == "KEEP": keep.append((x, P, rel))
+    conn.commit()
+    print(f"POST summary: {len(seen_posts)} opened of {len(links)}, {len(keep)} keep, {sum(len(r) for _, _, r in keep)} relevant jobs")
     if not write or not keep:
         return
-    import gspread, geo, tracker
+    import geo, tracker
     from tracker import LEGACY, reorder, to_row
     ws = tracker.open_sheet(); header = ws.row_values(1)
     have = set(ws.col_values(tracker.sheet_col(ws, "post_url")))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     rows, flags = [], []
     for x, P, rel in keep:
-      for n, J in enumerate(rel):
         m = re.search(r"(?:activity|share|ugcPost)[-:](\d{18,19})", x["url"])
         posted = datetime.fromtimestamp((int(m.group(1)) >> 22) / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M") if m else ""
-        url = x["url"] if len(rel) == 1 else f"{x['url']}#job{n + 1}"            # one sheet row per relevant job; the post URL stays the key
-        body = f"{J['role']} | {J.get('company') or P['company']} | {J.get('location', '')}\n{J.get('experience', '')}\n{x['text'][:4500]}"
-        p = {"content": body, "postedAt": posted, "author": {"name": x["author"], "linkedinUrl": x["profile"]}, "linkedinUrl": url, "engagement": {}}
-        rows.append(to_row("shared-post", p, now)); flags.append(url in have)
+        for n, J in enumerate(rel):                                   # one sheet row per relevant job; the post URL stays the key
+            url = x["url"] if len(rel) == 1 else f"{x['url']}#job{n + 1}"
+            body = f"{J['role']} | {J.get('company') or P['company']} | {J.get('location', '')}\n{J.get('experience', '')}\n{x['text'][:4500]}"
+            p = {"content": body, "postedAt": posted, "author": {"name": x["author"], "linkedinUrl": x["profile"]}, "linkedinUrl": url, "engagement": {}}
+            rows.append(to_row("shared-post", p, now)); flags.append(url in have)
     TEXT, SRC, LINK = LEGACY.index("text"), LEGACY.index("source"), LEGACY.index("resume_link")
     rows = [r[:LINK] + [""] * (LINK - len(r)) + [""] + list(geo.locate(r[TEXT], r[SRC])) + ["", "", ""] for r in rows]
     rows = reorder(rows, header)
     fresh = [r for r, there in zip(rows, flags) if not there]
     if fresh: ws.append_rows(fresh, value_input_option="RAW")
-    print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there); offering {len(rows)} to the email queue")
-    history.export(ws.spreadsheet, conn)                  # durable copy of every post and job in the Sheet
+    print(f"POST wrote {len(fresh)} new rows ({len(rows) - len(fresh)} already there)")
+    history.export(ws.spreadsheet, conn)                              # durable record: only posts with at least one apply-worthy job
     if os.getenv("EMAILS", "no") != "yes":
         print("POST emails not queued (EMAILS!=yes): rows are in the sheet for you to review"); return
     from mailer import send_applications
