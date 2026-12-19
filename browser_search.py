@@ -5,8 +5,8 @@ from urllib.parse import quote_plus, unquote
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 ENGINES = {
-    "yahoo": "https://search.yahoo.com/search?p={q}&n=30" + os.getenv("BS_YAHOO_WINDOW", "&btf=m"),
-    "brave": "https://search.brave.com/search?q={q}&source=web" + os.getenv("BS_BRAVE_WINDOW", "&tf=pm"),
+    "yahoo": "https://search.yahoo.com/search?p={q}&n=30" + os.getenv("BS_YAHOO_WINDOW", ""),
+    "brave": "https://search.brave.com/search?q={q}&source=web" + os.getenv("BS_BRAVE_WINDOW", ""),
 }
 JS = """() => {
   const out = [];
@@ -19,6 +19,14 @@ JS = """() => {
   return out;
 }"""
 KEEP = re.compile(r"linkedin\.com/(posts|feed/update|pulse)/", re.I)
+
+
+def post_age_days(link):
+    """LinkedIn post ids (activity-/share-/ugcPost- followed by 19 digits) carry the posting time: id >> 22 = unix ms."""
+    m = re.search(r"(?:activity|share|ugcPost)[-:](\d{18,19})", link)
+    if not m:
+        return None
+    return (time.time() * 1000 - (int(m.group(1)) >> 22)) / 86400000
 
 
 def _real(href):
@@ -53,8 +61,11 @@ def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None):
                         link = _real(it["href"]).split("?")[0].split("#")[0]
                         if not KEEP.search(link) or link in seen:
                             continue
+                        age = post_age_days(link)
+                        if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
+                            continue                                   # an old post: the role is probably filled
                         seen.add(link); got += 1
-                        res.append({"link": link, "title": it["title"], "text": it["text"]})
+                        res.append({"link": link, "title": it["title"], "text": it["text"], "age_days": age})
                 except Exception as e:
                     print(f"[warn] browser search {eng}: {type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
                 if got: break                                  # the first engine that answers is enough for this query
@@ -71,4 +82,4 @@ if __name__ == "__main__":
     r = search(qs)
     print(f"BROWSER_SEARCH {len(r)} posts")
     for x in r[:12]:
-        print("  ", x["link"][:100], "|", x["title"][:70])
+        print("  ", x["link"][:100], "| age", None if x["age_days"] is None else round(x["age_days"]), "d |", x["title"][:50])

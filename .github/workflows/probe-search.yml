@@ -12,8 +12,5 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python probe_search.py
-      - name: Keyless browser search, windows compared
-        env: {BS_DEBUG: "1"}
-        run: |
-          Q='"we are hiring" "product manager" India site:linkedin.com/posts'
-          for w in "" "&btf=m" "&btf=w"; do echo "== yahoo window [$w]"; BS_YAHOO_WINDOW="$w" python browser_search.py "$Q" | grep -E "DEBUG|BROWSER_SEARCH|linkedin.com/posts" | head -6; done
+      - name: Keyless browser search module
+        run: python browser_search.py '"we are hiring" "product manager" India site:linkedin.com/posts' '"hiring" "product manager" Bangalore site:linkedin.com/posts' '"we are hiring" "senior product manager" site:linkedin.com/posts'
