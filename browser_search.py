@@ -1,12 +1,12 @@
 """Keyless web search through a real headless browser (Playwright): no API, no key. Used to find public LinkedIn hiring posts.
 Yahoo (past week) is the main engine; Brave is the backup. Google/Startpage/Ecosia/Yandex block datacenter IPs, so they are not used."""
-import re, time, random, sys
+import os, re, time, random, sys
 from urllib.parse import quote_plus, unquote
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 ENGINES = {
-    "yahoo": "https://search.yahoo.com/search?p={q}&n=30&btf=w",
-    "brave": "https://search.brave.com/search?q={q}&source=web&tf=pw",
+    "yahoo": "https://search.yahoo.com/search?p={q}&n=30" + os.getenv("BS_YAHOO_WINDOW", "&btf=m"),
+    "brave": "https://search.brave.com/search?q={q}&source=web" + os.getenv("BS_BRAVE_WINDOW", "&tf=pm"),
 }
 JS = """() => {
   const out = [];
@@ -46,7 +46,10 @@ def search(queries, engines=("yahoo", "brave"), pause=(4, 8), limit=None):
                     pg.wait_for_timeout(2000)
                     if re.search(r"captcha|unusual traffic|are you a robot|Just a moment", pg.content()[:6000], re.I):
                         dead.add(eng); print(f"[info] browser search: {eng} blocked, skipping it", file=sys.stderr); continue
-                    for it in pg.evaluate(JS):
+                    items = pg.evaluate(JS)
+                    if os.getenv("BS_DEBUG"):
+                        print(f"DEBUG {eng}: {len(items)} anchors, {sum(1 for i in items if 'linkedin.com' in unquote(i['href']))} linkedin, html {len(pg.content())}, sample {[unquote(i['href'])[:90] for i in items[:2]]}")
+                    for it in items:
                         link = _real(it["href"]).split("?")[0].split("#")[0]
                         if not KEEP.search(link) or link in seen:
                             continue
