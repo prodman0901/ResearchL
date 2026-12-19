@@ -18,7 +18,7 @@ for n, r in enumerate(rows[1:], start=2):
     text, comp = g(r, "text"), g(r, "company")
     head = text[:300]
     # high-confidence only: a multi-role post's other roles must not remove a role you do want (years are read from the row's own header/opening, not the whole post)
-    why = ("pharma" if PHARMA_RE.search(f"{text[:1500]} {comp}") else "junior/excluded" if excluded(head) else "above level" if ABOVE_RE.search(head[:160])
+    why = ("pharma" if PHARMA_RE.search(f"{text[:1500]} {comp}") else "junior/excluded" if excluded(text.split("\n")[0][:200]) else "above level" if ABOVE_RE.search(head[:160])
            else "asks 5+ years" if too_senior(text[:300]) else "")
     if why:
         bad.append((n, r, why))
