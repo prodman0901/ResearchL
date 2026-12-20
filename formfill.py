@@ -21,7 +21,7 @@ def me():
     name = os.environ.get("MY_NAME", "").strip()
     parts = name.split()
     return {"name": name, "first": parts[0] if parts else "", "last": " ".join(parts[1:]) if len(parts) > 1 else (parts[0] if parts else ""),
-            "email": os.environ.get("SMTP_USER", os.environ.get("MY_EMAIL", "")), "phone": os.environ.get("MY_PHONE", "") or "8951278334",
+            "email": os.environ.get("MY_EMAIL", "") or "yatharth.global@gmail.com", "phone": os.environ.get("MY_PHONE", "") or "8951278334",
             "linkedin": (os.environ.get("MY_LINKEDIN", "") or "https://in.linkedin.com/in/yatharth-jain-"), "city": os.environ.get("MY_CITY", "") or "India",
             "company": os.environ.get("MY_COMPANY", "") or "Lokal",
             "title": os.environ.get("MY_TITLE", "Product Manager 2"), "exp": os.environ.get("MY_EXP_YEARS", "4"),
