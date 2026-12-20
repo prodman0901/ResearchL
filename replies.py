@@ -114,6 +114,11 @@ def _first_name(row, kind):
     return "" if g.lower() in ("there", "team", "hiring team", "") else g
 
 
+def core_dev_facts():
+    import dev_email
+    return dev_email.CATALIT_FACTS
+
+
 def targets(sp):
     """Every thread we started: [{'kind','row','addr','account','msgid','first_sent', ...}] plus the writers' context."""
     import mailer, dev_send
@@ -268,7 +273,7 @@ def run(sp):
             else:
                 me = dev_send.ident(); country = row.get("country", "")
                 identity = f"{me['DEV_NAME']}" + (f"\n{me['DEV_PHONE']}" if me["DEV_PHONE"] else "")
-            facts = mailer.CANDIDATE_FACTS + ("\nSTATED BY YATHARTH IN PAST REPLIES:\n" + stated if stated else "")
+            facts = (core_dev_facts() if tgt["kind"] == "dev" else mailer.CANDIDATE_FACTS) + ("\nSTATED BY YATHARTH IN PAST REPLIES:\n" + stated if stated else "")
             ctx = dict(tgt, first_name=_first_name(row, tgt["kind"]), signoff=f"{core.closing_for(country)}\n{identity}", facts=facts, style=style, country=country,
                        orig=(row.get("subject", ""), row.get("body", "")),
                        thread=(lambda t=tgt, c=boxes[user], fs=first_sent: core.fetch_thread(user, c, t["addr"], fs)))

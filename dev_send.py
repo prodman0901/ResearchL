@@ -39,30 +39,15 @@ FU = ["Quick follow-up on my note below. Happy to share a relevant example or do
 
 
 def ident():
-    return {k: os.environ.get(k, "").strip() for k in ("DEV_NAME", "DEV_COMPANY", "DEV_PORTFOLIO", "DEV_PHONE")}
+    import dev_email
+    d = {k: os.environ.get(k, "").strip() for k in ("DEV_NAME", "DEV_COMPANY", "DEV_PORTFOLIO", "DEV_PHONE")}
+    d["DEV_NAME"] = d["DEV_NAME"] or "Yatharth"; d["DEV_COMPANY"] = d["DEV_COMPANY"] or dev_email.CO; d["DEV_PORTFOLIO"] = d["DEV_PORTFOLIO"] or dev_email.SITE
+    return d
 
 
 def first_email(l, me):
-    if l["pitch"] == "tender_eoi":
-        title = (l["signal"] or "your notice")[:140]
-        subj = f"Expression of interest: {title[:70]}"
-        body = (f"Dear Procurement Team,\n\nWe noticed your published notice: \"{title}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
-                f"{me['DEV_COMPANY'] or me['DEV_NAME']} is an India-based software company delivering web and mobile applications, data platforms, AI and automation, and "
-                f"government-grade portals. Could you please confirm whether international suppliers may bid, and share the full tender documents, eligibility "
-                f"conditions and registration requirements? We would like to submit a proposal.\n\nCompany profile and past work: {me['DEV_PORTFOLIO']}\n\n"
-                f"Kind regards,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\nIf you are not the right contact, please forward this or reply and we will not write again.")
-        return subj, body
-    what, short = PITCH.get(l["pitch"], PITCH["app_mvp"])[::-1]
-    who = (l["name"] or "").split()[0].title() if l["name"] else "there"
-    ctx = {"Funding": "Congratulations on the recent funding. ", "HN": "I saw your post on Hacker News. ", "Reddit": "I saw your post on Reddit. "}
-    opener = next((v for k, v in ctx.items() if l["source"].startswith(k)), "")
-    subj = f"{short.split(',')[0].capitalize()} for {l['company'] or 'your team'}"
-    body = (f"Hi {who},\n\n{opener}I run a small team ({me['DEV_COMPANY'] or me['DEV_NAME']}) that does {short}. "
-            f"If you are working on {what}, I would be glad to help. We usually start with a short paid discovery and architecture phase, "
-            f"then move to a fixed-scope build.\n\nExamples of our work: {me['DEV_PORTFOLIO']}\n\n"
-            f"Worth a 20-minute call this week?\n\nThanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\n"
-            f"If this is not relevant, reply 'no' and I will not write again.")
-    return subj, body
+    import dev_email
+    return dev_email.build(l, me)
 
 
 def fu_names(r):
@@ -80,7 +65,7 @@ def checkin_body(r, n, user, pw, me, style, what):
     thread = reply_core.fetch_thread(user, pw, r["email"], since) if os.getenv("OPENAI_API_KEY") else []
     their = next((x["text"] for x in reversed(thread) if x["who"] == "them"), "")
     sign = f"{reply_core.closing_for(r.get('country', ''))}\n{me['DEV_NAME']}" + (f"\n{me['DEV_PHONE']}" if me["DEV_PHONE"] else "")
-    body, _ = reply_core.write_reply("checkin", their, first, sign, mailer.CANDIDATE_FACTS, style, kind="checkin", step=n, what=what, dev=True,
+    body, _ = reply_core.write_reply("checkin", their, first, sign, __import__("dev_email").CATALIT_FACTS, style, kind="checkin", step=n, what=what, dev=True,
                                      thread=thread, orig=(r["subject"], r["body"]), country=r.get("country", ""))
     return body
 
@@ -89,8 +74,8 @@ def run(spreadsheet):
     """Account order: job accounts first (only their spare quota, and only when no job email is waiting), then the dedicated 4th account (DEV_SENDERS).
     Job emails always have priority: this never uses a job account while any job email is still queued."""
     me = ident()
-    if os.getenv("DEV_SEND", "false").lower() != "true" or not (me["DEV_NAME"] and me["DEV_PORTFOLIO"]):
-        print("Dev outreach is OFF (set DEV_SEND=true, DEV_NAME, DEV_PORTFOLIO). Leads are still collected."); return
+    if os.getenv("DEV_SEND", "false").lower() != "true":
+        print("Dev outreach is OFF (set DEV_SEND=true and the DEV_SENDERS secret). Leads are still collected."); return
     ist0 = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
     istd = lambda ts: (mailer.parse_ts(ts) or ist0 - timedelta(1)) >= ist0
     fu_cols = mailer.FU_COLS
@@ -111,14 +96,16 @@ def run(spreadsheet):
             u = (r.get("sender") or main).lower()
             used[u] = used.get(u, 0) + sum(1 for t in mailer.all_stamps(r) if istd(t))
         cap = int(os.getenv("DEV_JOB_ACCT_CAP", "40"))
-        if queued_jobs == 0:
-            for a in accts:
-                u = a["user"].lower(); pw[u] = a["pw"]
-                jobs_left[u] = max(0, cap - used.get(u, 0))
+        spare = int(os.getenv("DEV_JOB_ACCT_SPARE", "10"))               # per job mailbox per day: leaves the rest of its quota to job emails
+        for a in accts:
+            u = a["user"].lower()
+            if u in dev4: continue
+            pw[u] = a["pw"]
+            jobs_left[u] = max(0, min(spare, cap - used.get(u, 0)))
         print(f"Job emails queued: {queued_jobs}; job-account spare quota today: {jobs_left or 'none (jobs have priority)'}")
     except Exception as e:
         print(f"[warn] could not read job log, using only the dedicated dev account: {e}")
-    import suppression, reply_core
+    import suppression, reply_core, dev_email
     sup = suppression.load(spreadsheet)                                # permanent do-not-contact list (opt-outs)
     ws = spreadsheet.worksheet(TAB)
     if ws.col_count < len(HEADER):
@@ -137,7 +124,7 @@ def run(spreadsheet):
         u = (r["sender"] or "").lower()
         if u in jobs_left:
             allow[u] = max(0, allow[u] - sum(1 for t in mailer.all_stamps(r) if istd(t)))
-    pool = [u for u in list(jobs_left) + dev4 if u in pw]                # job accounts first, then the dedicated one
+    pool = [u for u in dev4 + list(jobs_left) if u in pw]                # the Catalit account first; job mailboxes only once its quota is used (always as Catalit, never as the job applicant)
     svs, dead = {}, set()
 
     def conn(u):
@@ -199,15 +186,16 @@ def run(spreadsheet):
         sv = conn(u)
         if not sv: continue
         if kind == "first":
-            msg = mailer.compose(r["email"], subj, body, sender=u)
+            plain, html = dev_email.render(body); body = plain
+            msg = dev_email.dress(mailer.compose(r["email"], subj, plain, sender=u), plain, html, u)
         elif isinstance(kind, str):                                      # soft-no check-in, written from the whole thread
             if not style_box:
                 style_box.append(reply_core.load_style(spreadsheet)[0])
-            msg = mailer.compose(r["email"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I),
-                                 checkin_body(r, int(kind[1]), u, pw[u], me, style_box[0], what), reply_to_id=r["message_id"] or None, sender=u)
+            plain, html = dev_email.render(checkin_body(r, int(kind[1]), u, pw[u], me, style_box[0], what) + "\n" + dev_email.company_link())
+            msg = dev_email.dress(mailer.compose(r["email"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I), plain, reply_to_id=r["message_id"] or None, sender=u), plain, html, u)
         else:
-            msg = mailer.compose(r["email"], "Re: " + r["subject"], reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + f"\n\nThanks,\n{me['DEV_NAME']}", r.get("country", ""), fu_names(r)["first_name"]),
-                                 reply_to_id=r["message_id"] or None, sender=u)
+            plain, html = dev_email.render(reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + f"\n\nThanks,\n{me['DEV_NAME']}\n{dev_email.company_link()}", r.get("country", ""), fu_names(r)["first_name"]))
+            msg = dev_email.dress(mailer.compose(r["email"], "Re: " + r["subject"], plain, reply_to_id=r["message_id"] or None, sender=u), plain, html, u)
         try:
             __import__("blocklist").send(sv, msg)
         except Exception as e:

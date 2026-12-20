@@ -193,3 +193,20 @@ def test_dev_pitches_follow_the_seven_catalit_services():
     for k in ("custom_software", "web_mobile", "saas_build", "product_strategy", "digital_transformation", "gov_tech", "agents_mcp"):
         assert k in dev_send.PITCH
     assert "built around your processes" in dev_send.PITCH["custom_software"][0] and "scalable product" in dev_send.PITCH["saas_build"][0]
+
+
+def test_dev_email_is_catalit_only_hyperlinked_and_personal():
+    import dev_send, dev_email, reply_core
+    me = dev_send.ident()
+    assert me["DEV_COMPANY"] == "Catalit AI" and me["DEV_PORTFOLIO"].startswith("https://prodman0901.github.io/catalitai")
+    lead = dict(pitch="agents_mcp", name="Anna Berg", company="Acme", signal="AI assistant for our payments team", source="HN hiring", country="Germany")
+    subj, body = dev_send.first_email(lead, me)
+    plain, html = dev_email.render(reply_core.localize(body, "Germany"))
+    assert "Acme" in subj and plain.startswith("Dear Anna,")
+    assert 'href="https://prodman0901.github.io/catalitai"' in html
+    assert "similar projects" in plain and "Anaflux" in plain and "audit trail" in plain
+    low = (plain + html).lower()
+    assert "linkedin" not in low and "lokal" not in low and "product manager" not in low
+    assert dev_email.dress(__import__("mailer").EmailMessage(), plain, html, "catalit.global@gmail.com")["From"] == "Catalit AI <catalit.global@gmail.com>"
+    t_subj, t_body = dev_send.first_email(dict(pitch="tender_eoi", name="", company="", signal="Supply of web portal", source="Tender portal India", country="India"), me)
+    assert "logistics" not in t_body.lower() and t_subj.startswith("Expression of interest")
