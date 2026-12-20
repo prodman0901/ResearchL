@@ -95,8 +95,8 @@ def run(spreadsheet):
         for r in jrows:
             u = (r.get("sender") or main).lower()
             used[u] = used.get(u, 0) + sum(1 for t in mailer.all_stamps(r) if istd(t))
-        cap = int(os.getenv("DEV_JOB_ACCT_CAP", "40"))
-        spare = int(os.getenv("DEV_JOB_ACCT_SPARE", "10"))               # per job mailbox per day: leaves the rest of its quota to job emails
+        cap = int(os.getenv("DEV_JOB_ACCT_CAP") or "40")
+        spare = int(os.getenv("DEV_JOB_ACCT_SPARE") or "10")               # per job mailbox per day: leaves the rest of its quota to job emails
         for a in accts:
             u = a["user"].lower()
             if u in dev4: continue
@@ -116,7 +116,7 @@ def run(spreadsheet):
     rows = []
     for i, v in enumerate(vals[1:], start=2):
         r = dict(zip(HEADER, v + [""] * len(HEADER))); r["_row"] = i; r["_orig"] = tuple(r[h] for h in HEADER); rows.append(r)
-    dev_cap = int(os.getenv("DEV_DAILY_MAX", "40"))                      # dedicated account's own daily cap
+    dev_cap = int(os.getenv("DEV_DAILY_MAX") or "40")                      # dedicated account's own daily cap
     allow = dict(jobs_left)
     for u in dev4:
         allow[u] = max(0, dev_cap - sum(1 for r in rows if (r["sender"] or "").lower() == u for t in mailer.all_stamps(r) if istd(t)))
@@ -210,7 +210,7 @@ def run(spreadsheet):
             r["next_action"] = ""
         stamp(r)
         time.sleep(random.uniform(40, 120))
-        if sent >= int(os.getenv("DEV_MAX_PER_RUN", "12")): break
+        if sent >= int(os.getenv("DEV_MAX_PER_RUN") or "12"): break
     for r in rows:
         if tuple(r[h] for h in HEADER) != r["_orig"]: stamp(r)
     for sv in svs.values():
