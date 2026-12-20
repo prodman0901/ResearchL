@@ -195,7 +195,7 @@ def run(spreadsheet):
             plain, html = dev_email.render(checkin_body(r, int(kind[1]), u, pw[u], me, style_box[0], what) + "\n" + dev_email.company_link())
             msg = dev_email.dress(mailer.compose(r["email"], "Re: " + re.sub(r"^(re:\s*)+", "", r["subject"], flags=re.I), plain, reply_to_id=r["message_id"] or None, sender=u), plain, html, u)
         else:
-            plain, html = dev_email.render(reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + f"\n\nThanks,\n{me['DEV_NAME']}\n{dev_email.company_link()}", r.get("country", ""), fu_names(r)["first_name"]))
+            plain, html = dev_email.render(reply_core.follow_style(FU[kind - 1].format(what=what, **fu_names(r)) + (dev_email.followup_extra(r) if kind <= 5 else "") + f"\n\nThanks,\n{me['DEV_NAME']}\n{dev_email.company_link()}", r.get("country", ""), fu_names(r)["first_name"]))
             msg = dev_email.dress(mailer.compose(r["email"], "Re: " + r["subject"], plain, reply_to_id=r["message_id"] or None, sender=u), plain, html, u)
         try:
             __import__("blocklist").send(sv, msg)

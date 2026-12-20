@@ -51,6 +51,14 @@ DOMAIN = [(r"\b(payments?|fintech|lending|banks?|banking|insurance|nbfc)\b", "In
           (r"\b(marketplace|ecommerce|e-commerce|retail)\b", "In a marketplace, trust and payouts decide churn, so we build those flows first and the browsing second."),
           (r"\b(education|edtech|schools?|universit\w+)\b", "In education products, retention comes from the first-week experience, so we ship that path first."),
           (r"\b(logistics|supply chain|fleet|warehouse)\b", "In logistics, one wrong status costs more than a slow screen, so we make status the single source of truth first.")]
+ACTION = {"agents_mcp": "a 1-page map of what the assistant may read and do, with permissions and a pilot scope", "data_pipeline": "a source-by-source list of where your numbers can silently break, with the checks to add",
+          "automation": "a map of the 2-3 exceptions causing most rework, and which step to automate first", "saas_build": "the smallest slice that can charge money, with a 4-6 week build plan",
+          "custom_software": "a short gap list: where off-the-shelf tools fail your process, and what to build first", "web_mobile": "a quick review of speed, conversion and mobile experience with the top 3 fixes",
+          "product_strategy": "a sequenced roadmap draft showing what unlocks your next milestone first", "digital_transformation": "a cutover plan that keeps old and new running in parallel",
+          "gov_tech": "an eligibility and registration checklist for this procurement", "white_label": "a capacity plan with named engineers reserved before award",
+          "ai_media": "a pilot content workflow with a brand-consistency review step"}
+for _k, _v in (("fde", "agents_mcp"), ("support_bot", "agents_mcp"), ("website", "web_mobile"), ("app_mvp", "saas_build"), ("tender_eoi", "gov_tech")):
+    ACTION[_k] = ACTION[_v]
 HOOK = {"agents_mcp": "an AI assistant that gets past pilot", "data_pipeline": "pipelines you can trust", "automation": "automation that survives exceptions",
         "saas_build": "from idea to a product that charges", "custom_software": "software that fits your process", "web_mobile": "a site or app that converts",
         "product_strategy": "a roadmap in the right order", "digital_transformation": "modernizing without downtime", "gov_tech": "delivery that clears procurement",
@@ -109,11 +117,15 @@ def build(l, me):
     culture = CULTURE.get(_region(l.get("country", "")), "")
     sign = f"{me['DEV_NAME']}\n{portfolio}" + (f"\n{me['DEV_PHONE']}" if me.get("DEV_PHONE") else "")
     optout = "If this is not relevant, reply 'no' and I will not write again."
+    act = ACTION.get(key, ACTION["saas_build"])
     if key == "tender_eoi":
         title = (l.get("signal") or "your notice")[:140]
-        body = (f"Hello {first or 'there'},\n\nWe noticed your published notice: \"{title}\" ({l['source'].replace('Tender portal ', '')}).\n\n{ins} {dom}\n\n"
-                f"{portfolio} delivers software, web and mobile platforms, data systems and government-grade portals, and we have delivered similar work, for example {ex}. "
-                f"Could you confirm whether international suppliers may bid, and share the tender documents and registration requirements? We would like to submit a proposal.\n\n"
+        body = (f"Hello {first or 'there'},\n\nWe noticed your published notice: \"{title}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
+                f"• Who we are: {portfolio}, software, web and mobile platforms, data systems and government-grade portals\n"
+                f"• Proof: we have delivered similar work, for example {ex}\n"
+                f"• Watch-out: {ins}{(' ' + dom) if dom else ''}\n"
+                f"• Our first step: {act}\n"
+                f"• Your next step: confirm whether international suppliers may bid, and share the tender documents and registration requirements\n\n"
                 f"{culture}\n\nKind regards,\n{sign}\n\n{optout}")
     else:
         src = {"HN": "your Hacker News post", "Reddit": "your Reddit post", "Funding": "the recent funding news", "YC": "your Y Combinator hiring post",
@@ -121,11 +133,14 @@ def build(l, me):
         ctx = next((v for k, v in src.items() if (l.get("source") or "").startswith(k)), "")
         what = PITCHES(key)
         opener = f"I read {ctx} about {what}." if ctx else f"I came across your work and the need around {what}."
-        why = "Why us: a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build."
-        body = (f"Hi {first or 'there'},\n\n{opener} {ins}{(' ' + dom) if dom else ''}\n\n"
-                f"We are {portfolio}, and we have done similar projects, for example {ex}. {why}\n\n"
-                f"{culture + ' ' if culture else ''}Worth a 20-minute call this week?\n\nThanks,\n{sign}\n\n{optout}")
-    return subject_for(l), re.sub(r"  +", " ", body)
+        body = (f"Hi {first or 'there'},\n\n{opener}\n\n"
+                f"• What we noticed: {ins}{(' ' + dom) if dom else ''}\n"
+                f"• Proof: we have done similar projects, for example {ex}\n"
+                f"• Why us: {portfolio}, a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build\n"
+                f"• What you get first: {act}\n"
+                f"• Next step: reply 'yes' or pick a 20-minute slot this week\n\n"
+                f"{culture}\n\nThanks,\n{sign}\n\n{optout}")
+    return subject_for(l), re.sub(r"\n{3,}", "\n\n", re.sub(r"  +", " ", body)).replace("\n\n\nThanks", "\n\nThanks")
 
 
 def PITCHES(key):
@@ -139,12 +154,19 @@ TOKEN = re.compile(r"\[\[([^|\]]+)\|([^\]]+)\]\]")
 def render(body):
     """(plain text, html): [[text|url]] becomes 'text (url)' in plain and a real hyperlink in HTML."""
     plain = TOKEN.sub(lambda m: f"{m.group(1)} ({m.group(2)})" if m.group(2) not in m.group(1) else m.group(2), body)
+    return plain, _html_of(body)
+
+
+def _html_of(body):
     out, pos = [], 0
     for m in TOKEN.finditer(body):
         out.append(_html.escape(body[pos:m.start()]).replace("\n", "<br>"))
         out.append(f'<a href="{_html.escape(m.group(2), quote=True)}">{_html.escape(m.group(1))}</a>'); pos = m.end()
     out.append(_html.escape(body[pos:]).replace("\n", "<br>"))
-    return plain, '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + "".join(out) + "</div>"
+    h = "".join(out)
+    h = re.sub(r"((?:(?:<br>)?• .*?(?=<br>(?!• )|$))+)", lambda m: "<ul>" + "".join(f"<li>{x.strip()}</li>" for x in re.split(r"(?:<br>)?• ", m.group(1)) if x.strip()) + "</ul>", h)
+    h = h.replace("</ul><br>", "</ul>").replace("<br><ul>", "<ul>")
+    return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + h + "</div>"
 
 
 def dress(msg, plain, html, sender):
@@ -153,3 +175,11 @@ def dress(msg, plain, html, sender):
     msg.add_alternative(html, subtype="html")
     del msg["From"]; msg["From"] = f"{CO} <{sender}>"
     return msg
+
+
+def followup_extra(l):
+    """Bullets added to every follow-up (same days and loop as before): a relevant example and one concrete next step."""
+    key = l.get("pitch") or "app_mvp"
+    return (f"\n\n• Relevant example: {EXAMPLE.get(key, EXAMPLE['saas_build'])}\n"
+            f"• What you get first: {ACTION.get(key, ACTION['saas_build'])}\n"
+            f"• Next step: reply 'yes' or pick a 20-minute slot")
