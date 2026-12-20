@@ -21,8 +21,8 @@ STATS = {"fetched": 0}
 # titles that look like a role match but are really marketing/sales/brand jobs
 NONROLE_RE = re.compile(r"\b(marketing|sales|brand|merchandis|supply chain|procurement|recruit|payroll|accountant)\b", re.I)
 STRICT_PM_RE = re.compile(r"product manage|product owner|\bPM-?2\b|product lead|head of product|group product", re.I)
-INDIA_RE = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata"
-                      r"|ahmedabad|jaipur|kochi|chandigarh|indore|remote|anywhere|work from home|hybrid", re.I)
+import india as _india
+INDIA_RE = re.compile(r"(?:" + _india.INDIA_RE.pattern + r")|remote|anywhere|work from home|hybrid", re.I)
 
 
 def g(d, *path, default=""):
@@ -70,6 +70,8 @@ APIFY_DEAD = {"v": False}      # set when Apify says credit/limit is exhausted: 
 
 
 def run_actor(actor, run_input):
+    if os.getenv("USE_APIFY", "false").lower() != "true":
+        return []                                       # Apify is off everywhere unless USE_APIFY=true
     if os.getenv("APIFY_POSTS_ONLY", "true").lower() == "true" and actor != "harvestapi/linkedin-post-search":
         return []                                       # Apify is used only for LinkedIn post search (tracker.fetch); job boards use the free sources
     if APIFY_DEAD["v"] or not os.getenv("APIFY_TOKEN"):

@@ -30,3 +30,37 @@
 "looking for" "product manager" "join our team" India
 "we are expanding our product team" India
 "DM me" "product manager" hiring India
+# --- every other Indian city (ranked by yield like the rest; silent ones rest) ---
+"we're hiring" "product manager" Kolkata
+"we're hiring" "product manager" Ahmedabad
+"we're hiring" "product manager" Jaipur
+"we're hiring" "product manager" Kochi
+"we're hiring" "product manager" Chandigarh
+"we're hiring" "product manager" Indore
+"we're hiring" "product manager" Coimbatore
+"we're hiring" "product manager" Lucknow
+"we're hiring" "product manager" Nagpur
+"we're hiring" "product manager" Bhubaneswar
+"we're hiring" "product manager" Thiruvananthapuram
+"we're hiring" "product manager" Vadodara
+"we're hiring" "product manager" Surat
+"we're hiring" "product manager" Visakhapatnam
+"we're hiring" "product manager" Mysuru
+"we're hiring" "product manager" Bhopal
+"we're hiring" "product manager" Patna
+"we're hiring" "product manager" Guwahati
+"we're hiring" "product manager" Dehradun
+"we're hiring" "product manager" Goa
+#hiring #productmanager #kolkatajobs
+#hiring #productmanager #ahmedabadjobs
+#hiring #productmanager #jaipurjobs
+#hiring #productmanager #kochijobs
+#hiring #productmanager #chandigarhjobs
+#hiring #productmanager #indorejobs
+#hiring #productmanager #coimbatorejobs
+#hiring #productmanager #lucknowjobs
+#hiring #productmanager #nagpurjobs
+#hiring #productmanager #bhubaneswarjobs
+#hiring #productmanager #chennaijobs
+#hiring #productmanager #noidajobs
+#hiring #productmanager #delhijobs

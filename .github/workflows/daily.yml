@@ -38,7 +38,7 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         env:
           RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          USE_APIFY: "false"          # Apify is switched off; set to "true" and pass APIFY_TOKEN to use it again
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}

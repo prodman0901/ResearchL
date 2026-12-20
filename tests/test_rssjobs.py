@@ -120,7 +120,7 @@ def test_hunt_queries_are_product_role_india_queries():
     assert len(b) > 800 and len(set(b)) == len(b)
     assert all("site:linkedin.com/posts" in q and "product" in q.lower() for q in b)
     assert not any(re.search(r"\b(intern|associate|director|head of|vp)\b", q, re.I) for q in b)
-    assert not any(re.search(r'pharma|life ?sciences|biotech', q, re.I) for q in b) and any('quick commerce' in q for q in b) and any('Bangalore' in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
+    assert not any(re.search(r'pharma|life ?sciences|biotech', q, re.I) for q in b) and any('quick commerce' in q for q in b) and any('Bengaluru' in q for q in b) and any('"3-6 years"' in q for q in b) and any("fintech" in q for q in b)
 
 
 def test_assistant_pm_is_junior_and_pharma_senior_posts_fail_the_check():
@@ -139,3 +139,14 @@ def test_hashtag_bank_and_host_filter():
     assert bs.KEEP.search("https://www.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
     assert bs.KEEP.search("https://in.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
     assert not bs.KEEP.search("https://ru.linkedin.com/posts/a-b_c-activity-7539595286143356928-ab")
+
+
+def test_every_indian_city_is_covered():
+    import india, post_hunt as h, tracker
+    for c in ["Kochi", "Coimbatore", "Guwahati", "Jaipur", "Bhubaneswar", "Chandigarh", "Lucknow", "Dehradun", "Mysuru", "Visakhapatnam"]:
+        assert india.INDIA_RE.search(f"Hiring a Product Manager in {c}"), c
+        assert any(c in q for q in h.bank()), ("text bank", c)
+    tb = " ".join(h.tag_bank())
+    assert all(t in tb for t in ["#kochijobs", "#jaipurjobs", "#coimbatorejobs", "#guwahatijobs", "#bangalorejobs"])
+    kws = tracker.load_keywords()
+    assert any("Kochi" in k for k in kws) and any(k.startswith("#hiring #productmanager #jaipurjobs") for k in kws)

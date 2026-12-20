@@ -22,6 +22,10 @@ for c, names in {
 }.items():
     for n in names.split("|"):
         CITIES[n] = (c, IN)
+import india as _india
+for _c, _al in _india.ALL.items():
+    for _n in _al.split("|"):
+        if re.fullmatch(r"[a-z ]+", _n): CITIES.setdefault(_n, (_c, IN))
 for country, names in {
     "United Kingdom": "london|manchester|birmingham|edinburgh|glasgow|bristol|leeds|cambridge|oxford",
     "Ireland": "dublin|cork|galway", "Germany": "berlin|munich|hamburg|frankfurt|cologne|stuttgart|dusseldorf|leipzig",

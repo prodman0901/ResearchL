@@ -330,7 +330,10 @@ def main():
     stats_sp = ws.spreadsheet
     results = {}
     parsed_ok = []
-    kws = apify_posts.plan(stats_sp, load_keywords())                 # best-yielding queries first, capped per run; silent ones rest
+    use_apify = os.getenv("USE_APIFY", "false").lower() == "true" and bool(os.getenv("APIFY_TOKEN"))
+    kws = apify_posts.plan(stats_sp, load_keywords()) if use_apify else []   # Apify is OFF by default (USE_APIFY=true turns the LinkedIn post search back on); posts come from the free hunt
+    if not use_apify:
+        print("Apify is off (USE_APIFY!=true): LinkedIn posts come from the free post hunt")
     print(f"LinkedIn post queries this run: {len(kws)}")
     for kw in kws:
         if RUN["apify_usd"] >= apify_posts.BUDGET_USD:

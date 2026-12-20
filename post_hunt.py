@@ -12,7 +12,9 @@ DOMAINS = ["fintech", "payments", "lending", "wealthtech", "banking", "insurance
            "logistics", "supply chain", "travel", "mobility", "food delivery", "quick commerce", "retail", "proptech real estate", "media OTT", "adtech", "telecom", "cleantech energy",
            "agritech", "HR tech", "cybersecurity", "data analytics", "cloud", "developer tools", "IoT hardware", "automotive", "social", "content creator", "crypto web3", "growth", "platform",
            "enterprise", "mobile app", "voice AI", "generative AI", "chatbot", "CRM", "martech", "government public sector", "manufacturing", "hospitality", "sports", "music audio", "video streaming"]   # every domain except pharma / life sciences
-CITIES = ["Bangalore", "Bengaluru", "Mumbai", "Delhi NCR", "Gurgaon", "Gurugram", "Hyderabad", "Pune", "Chennai", "Noida", "Kolkata", "Ahmedabad", "Jaipur", "India"]
+import india
+CITIES = list(india.TIER1) + ["India"]            # tier-1 cities: searched most; tier-2 cities (every other Indian city) get their own, lighter set below
+CITIES2 = list(india.TIER2)
 EXPERIENCE = ['"3-6 years"', '"2-4 years"', '"4-7 years"', '"3-5 years"', '"5 years"', '"4+ years"']
 # phrasings copied from real posts: "We're Hiring | Product Manager | Bangalore", "Hiring: Product Manager", "Share your updated CV", "Immediate joiners", "Experience: 3-6 years"
 PER_RUN = int(os.getenv("HUNT_QUERIES", "9"))
@@ -25,6 +27,8 @@ def bank():
     for role, city in itertools.product(ROLES, CITIES):
         out += [f'"we\'re hiring" {role} {city} site:linkedin.com/posts', f'"we are hiring" {role} {city} site:linkedin.com/posts', f'hiring {role} {city} "apply" site:linkedin.com/posts',
                 f'{role} {city} "share your updated CV" site:linkedin.com/posts', f'{role} {city} "immediate joiners" site:linkedin.com/posts', f'"looking for" {role} {city} "join our team" site:linkedin.com/posts']
+    for role, city in itertools.product(ROLES[:3], CITIES2):                 # every other Indian city: a few phrasings each
+        out += [f'"we\'re hiring" {role} {city} site:linkedin.com/posts', f'hiring {role} {city} "apply" site:linkedin.com/posts', f'{role} {city} "share your updated CV" site:linkedin.com/posts']
     for role, dom, city in itertools.product(ROLES[:3], DOMAINS, CITIES[:8]):
         out.append(f'hiring {role} {dom} {city} site:linkedin.com/posts')
     for role, ex, city in itertools.product(ROLES[:3], EXPERIENCE, CITIES[:8]):
@@ -35,8 +39,8 @@ def bank():
 # ---- hashtag family (reverse-engineered from real posts: authors open with '#hiring #productmanager #bangalorejobs ...'; the engines match those tags as words) ----
 TAG_HIRING = ["#hiring", "#wearehiring", "#nowhiring", "#urgenthiring", "#jobopening", "#hiringalert", "#productjobs"]
 TAG_ROLES = ["#productmanager", "#productmanagement", "#seniorproductmanager", "#aiproductmanager", "#productowner", "#technicalproductmanager", "#productmanagerjobs", "#pmjobs", "#productmanagers"]
-TAG_PLACES = ["#bangalorejobs", "#bengalurujobs", "#mumbaijobs", "#hyderabadjobs", "#gurgaonjobs", "#gurugramjobs", "#punejobs", "#delhijobs", "#delhincrjobs", "#noidajobs", "#chennaijobs",
-              "#kolkatajobs", "#ahmedabadjobs", "#jaipurjobs", "#indiajobs", "#jobsinindia", "#hiringinindia", "#bangalore", "#mumbai", "#hyderabad", "#gurgaon", "#pune", "#delhi", "#chennai"]
+TAG_PLACES = india.tags(tier1_only=True)                       # #bangalorejobs, #mumbaijobs ... for the big cities
+TAG_PLACES2 = [t for t in india.tags() if t not in TAG_PLACES]     # #kochijobs, #jaipurjobs, #coimbatorejobs ... every other city
 TAG_DOMAINS = ["#fintech", "#payments", "#lending", "#banking", "#insurance", "#lifeinsurance", "#wealthtech", "#saas", "#ai", "#genai", "#edtech", "#healthtech", "#gaming", "#ecommerce",
                "#marketplace", "#logistics", "#proptech", "#realestate", "#adtech", "#martech", "#cybersecurity", "#datascience", "#analytics", "#cloud", "#b2b", "#d2c", "#startup", "#startups",
                "#mobility", "#traveltech", "#foodtech", "#retail", "#telecom", "#cleantech", "#agritech", "#hrtech", "#crypto", "#web3", "#iot", "#automotive", "#media", "#ott", "#sports"]   # every domain except pharma
@@ -49,6 +53,8 @@ def tag_bank():
         out.append(f"{hi} {role} {place} site:linkedin.com/posts")
     for role, dom in itertools.product(TAG_ROLES[:6], TAG_DOMAINS):
         out.append(f"#hiring {role} {dom} India site:linkedin.com/posts")
+    for hi, role, place in itertools.product(TAG_HIRING[:2], TAG_ROLES[:5], TAG_PLACES2):
+        out.append(f"{hi} {role} {place} site:linkedin.com/posts")
     for hi, role in itertools.product(TAG_HIRING, TAG_ROLES):
         out.append(f"{hi} {role} India site:linkedin.com/posts")
     return sorted(dict.fromkeys(out), key=lambda q: hash_key(q))

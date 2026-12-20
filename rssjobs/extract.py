@@ -2,7 +2,8 @@
 import re
 from roles import ROLE_RE
 
-CITY = re.compile(r"\b(india|bengaluru|bangalore|mumbai|delhi(?: ncr)?|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi|remote|hybrid|anywhere|worldwide)\b", re.I)
+import india as _india
+CITY = re.compile(r"(?:" + _india.INDIA_RE.pattern + r")|\b(?:remote|hybrid|anywhere|worldwide)\b", re.I)
 EXP = re.compile(r"(\d{1,2})\s*(?:[-–to]+\s*(\d{1,2}))?\s*\+?\s*(?:years?|yrs?)(?:\s+of)?\s*(?:experience|exp)?", re.I)
 ROLE_PHRASE = re.compile(r"((?:senior|sr\.?|staff|lead|principal|group|associate|technical|ai|growth|platform|payments?|data)?\s*(?:product (?:manager|owner|lead)|pm-?2|\bpm\b)[^|–—\-:,(]{0,40})", re.I)
 COMPANY_PATTERNS = [
@@ -31,7 +32,7 @@ def extract(item):
         for p in COMPANY_PATTERNS:
             m = p.search(title) or p.search(text[:400])
             if m: company = m.group(1).strip(" .,-"); break
-    loc = CITY.findall(both)
+    loc = [m.group(0) for m in CITY.finditer(both)]
     exp = EXP.search(both)
     return {"role": role[:120], "company": company[:60], "location": ", ".join(dict.fromkeys(x.title() for x in loc))[:60],
             "exp": f"{exp.group(0).strip()}" if exp and int(exp.group(1)) < 40 else ""}

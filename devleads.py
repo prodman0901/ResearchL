@@ -92,7 +92,7 @@ def remote_boards(rx):
 def social():
     """LinkedIn posts (and X when ENABLE_X=true) through the same Apify actors the job search uses. Capped: DEV_SOCIAL_QUERIES queries a run."""
     out = []
-    if not os.getenv("APIFY_TOKEN") or os.getenv("DEV_SOCIAL", "true").lower() != "true":
+    if os.getenv("USE_APIFY", "false").lower() != "true" or not os.getenv("APIFY_TOKEN") or os.getenv("DEV_SOCIAL", "true").lower() != "true":
         return out
     qs = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), "dev_social_queries.txt")) if l.strip() and not l.startswith("#")]
     import random

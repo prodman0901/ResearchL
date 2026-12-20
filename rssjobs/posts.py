@@ -23,7 +23,8 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 URL = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
 PHONE = re.compile(r"(?<!\d)(?:\+?91[\s\-]?)?[6-9]\d{9}(?!\d)")
 EXP = re.compile(r"(\d{1,2})\s*(?:[\-\u2013to]+\s*(\d{1,2}))?\s*\+?\s*(?:years?|yrs?|yoe)\b", re.I)
-CITY = re.compile(r"\b(india|bengaluru|bangalore|mumbai|delhi(?: ncr)?|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|ahmedabad|jaipur|kochi|indore|chandigarh|remote|hybrid|work from (?:office|home)|wfo|wfh)\b", re.I)
+import india as _india
+CITY = re.compile(r"(?:" + _india.INDIA_RE.pattern + r")|\b(?:remote|hybrid|work from (?:office|home)|wfo|wfh)\b", re.I)
 SKILLS = ["sql", "python", "figma", "agile", "scrum", "roadmap", "analytics", "a/b test", "experimentation", "fintech", "payments", "lending", "kyc", "ai", "ml", "llm", "genai",
           "saas", "b2b", "b2c", "growth", "monetisation", "monetization", "data-driven", "stakeholder", "0-to-1", "gtm", "api", "mobile", "gaming", "ecommerce", "banking"]
 ROLE_TITLE = re.compile(r"\b((?:(?:Senior|Sr\.?|Lead|Principal|Staff|Associate|Assistant|Junior|Jr\.?|Technical|Group|AI|Growth|Platform|Data|Product|Software|Backend|Frontend|Full[- ]?Stack|Mobile|Business|Marketing|Sales|Customer|Engineering|UI/UX|UX|SAP)\s+){0,3}"
@@ -108,7 +109,7 @@ def jobs(text, company=""):
         seen.add(key)
         near = t[m.end():m.end() + 90]
         ex = EXP.search(near)
-        place = CITY.findall(t[max(0, m.start() - 40):m.end() + 90])
+        place = [x.group(0) for x in CITY.finditer(t[max(0, m.start() - 40):m.end() + 90])]
         out.append({"role": title, "experience": ex.group(0) if ex else "", "location": ", ".join(dict.fromkeys(p.title() for p in place))[:50], "company": company, "_pos": m.start()})
     return out[:12]
 
@@ -185,7 +186,7 @@ def parse(url, text, title="", author="", author_profile="", source="", query=""
     comp, mention = company_guess(text, title, tags, author)
     js = jobs(text, comp)
     if ok and not any(relevant(j) for j in js) and re.search(r"product (?:management|manager|professional|team|role|leader)", text[:400], re.I) and not re.search(r"designer|engineer", text[:120], re.I):
-        js.append({"role": "Product Manager (exact title not stated)", "experience": "", "location": ", ".join(dict.fromkeys(p.title() for p in CITY.findall(text[:600])))[:50], "company": comp, "_pos": 0})   # a PM opening whose exact title is not stated
+        js.append({"role": "Product Manager (exact title not stated)", "experience": "", "location": ", ".join(dict.fromkeys(p.title() for p in [x.group(0) for x in CITY.finditer(text[:600])]))[:50], "company": comp, "_pos": 0})   # a PM opening whose exact title is not stated
     app = applications(text)
     for j in js:
         j.update(application_url=app["application_url"], application_email=app["application_email"], application_method=app["application_method"],

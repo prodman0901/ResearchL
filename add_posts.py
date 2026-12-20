@@ -10,7 +10,7 @@ from roles import PHARMA_RE, too_senior
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-INDIA = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|jaipur|ahmedabad|kochi|indore|chandigarh", re.I)   # a named Indian place; 'remote' alone is not enough here
+from india import INDIA_RE as INDIA          # every Indian city / state capital named in india.py; 'remote' alone is not enough here
 
 
 def read(links):

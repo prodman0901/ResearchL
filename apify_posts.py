@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 
 from rssjobs import posts as lp
 
-INDIA = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|jaipur|ahmedabad|kochi|indore|chandigarh|coimbatore|nagpur", re.I)
+from india import INDIA_RE as INDIA
 QUERIES_PER_RUN = int(os.getenv("APIFY_POST_QUERIES", "12"))
 BUDGET_USD = float(os.getenv("APIFY_POST_BUDGET_USD", "0.40"))
 HEAD = ["keyword", "runs", "fetched", "kept", "last_run"]

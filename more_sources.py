@@ -12,9 +12,9 @@ HDR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML,
        "Accept": "application/json, text/plain, */*"}
 PM_QUERY = "product manager"
 CITIES = ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Gurugram", "Noida"]
-INDIA_OR_REMOTE = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata"
-                             r"|ahmedabad|jaipur|kochi|chandigarh|indore|remote|anywhere|worldwide|global|apac|asia|work from home", re.I)
-INDIA_ONLY = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|ahmedabad", re.I)
+INDIA_OR_REMOTE = re.compile(r"(?:" + _india.INDIA_RE.pattern + r")|remote|anywhere|worldwide|global|apac|asia|work from home", re.I)
+import india as _india
+INDIA_ONLY = _india.INDIA_RE
 
 
 def _wanted(title):

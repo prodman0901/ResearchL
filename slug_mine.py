@@ -9,7 +9,7 @@ ws = tracker.open_sheet(); sp = ws.spreadsheet
 rows = ws.get_all_values(); h = rows[0]; ix = {c: i for i, c in enumerate(h)}
 g = lambda r, c: (r + [""] * len(h))[ix[c]]
 SLUG = re.compile(r"linkedin\.com/posts/(?:[^_/]+_)?([a-z0-9\-%]+?)-(?:activity|share|ugcPost)-\d", re.I)
-CITY = re.compile(r"india|bengaluru|bangalore|mumbai|delhi|gurgaon|gurugram|noida|hyderabad|pune|chennai|kolkata|jaipur|ahmedabad", re.I)
+from india import INDIA_RE as CITY
 slugs, bi, uni, tri = [], collections.Counter(), collections.Counter(), collections.Counter()
 for r in rows[1:]:
     u = g(r, "post_url")

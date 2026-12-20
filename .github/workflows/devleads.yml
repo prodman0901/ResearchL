@@ -25,7 +25,7 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          USE_APIFY: "false"          # Apify is switched off; set to "true" and pass APIFY_TOKEN to use it again
           ENABLE_X: ${{ vars.ENABLE_X }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # intel feeds: reads funding news / newsletters
   tenders:
