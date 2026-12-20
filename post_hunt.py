@@ -119,7 +119,9 @@ def main():
     known = {key(r[allv[0].index("post_url")]) for r in allv[1:] if len(r) > allv[0].index("post_url")} | {key(u) for u in inbox.col_values(1)[1:]}
     fresh = [p for p in found if key(p["link"]) not in known][:MAX_OPEN]
     print(f"HUNT search found {len(found)} posts, {len(fresh)} new")
+    import posts_today
     if not fresh:
+        posts_today.build(sp)
         return
     opened = add_posts.read([p["link"] for p in fresh])
     for i, x in enumerate(opened):
@@ -134,8 +136,9 @@ def main():
     for p in fresh:
         if key(p["link"]) not in got:
             rows.append([p["link"], "", "unreadable", "could not open the post", now, now, "auto-hunt"])
-    inbox.append_rows(rows, value_input_option="RAW")
+    inbox.append_rows(rows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     print("HUNT done:", {s: sum(1 for r in rows if r[2] == s) for s in ("added", "skipped", "unreadable")})
+    posts_today.build(sp)
 
 
 if __name__ == "__main__":

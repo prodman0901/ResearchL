@@ -150,3 +150,16 @@ def test_every_indian_city_is_covered():
     assert all(t in tb for t in ["#kochijobs", "#jaipurjobs", "#coimbatorejobs", "#guwahatijobs", "#bangalorejobs"])
     kws = tracker.load_keywords()
     assert any("Kochi" in k for k in kws) and any(k.startswith("#hiring #productmanager #jaipurjobs") for k in kws)
+
+
+def test_dev_hunt_queries_and_classification():
+    import dev_hunt as dh, devleads
+    from datetime import datetime, timezone
+    b = dh.bank()
+    assert len(b) > 25 and all("site:linkedin.com/posts" in q for q in b) and len(set(b)) == len(b)
+    a = dh.slice_for(datetime(2026, 12, 20, 10, tzinfo=timezone.utc)); c = dh.slice_for(datetime(2026, 12, 20, 11, tzinfo=timezone.utc))
+    assert len(a) == 6 and not set(a) & set(c)
+    pit = devleads.pitches()
+    l = devleads.lead("LinkedIn post", "Priya S. We are looking for a development partner to build our MVP and an AI agent for our SaaS. DM me.", "https://www.linkedin.com/posts/x-activity-7539595286143356928-ab")
+    assert devleads.classify(l, pit)
+    assert dh.SEEKER.search("Open to work: freelance developer, dm me for projects")

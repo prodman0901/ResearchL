@@ -71,6 +71,7 @@ def main():
     if 6 <= now.hour < 24 and now >= at(6, 10):                                                     # sending: a run in the last 35 minutes, 06:00-24:00 IST
         out.append(ensure("send.yml", now - timedelta(minutes=35), at(6, 10), now, ok, min_gap_min=10))
     out.append(ensure("post-hunt.yml", now - timedelta(minutes=40), day, now, ok, min_gap_min=15))   # LinkedIn post hunt: a run in the last 40 minutes, all day
+    out.append(ensure("dev-hunt.yml", now - timedelta(minutes=80), day, now, ok, min_gap_min=20))      # dev-lead LinkedIn hunt: a run in the last 80 minutes, all day
     # GitHub switches scheduled workflows off after 60 days without repo activity: switch them back on
     for w in (api("actions/workflows") or {}).get("workflows", []):
         if w["state"] != "active" and w["path"].endswith(".yml") and w["state"].startswith("disabled_inactivity"):

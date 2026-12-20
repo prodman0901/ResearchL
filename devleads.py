@@ -653,7 +653,7 @@ def classify(l, pit):
     if l["source"].startswith("Funding") and not funded_enough(l["text"][:200]):
         return ""
     for k, rx in pit:
-        if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN")) else l["text"][:200]):
+        if rx.search(l["text"][:400] if l["source"].startswith(("Reddit", "HN", "LinkedIn")) else l["text"][:200]):
             return k
     return "saas_build" if l["source"].startswith(("Funding", "YC", "Show HN", "Intel")) else "automation" if l["source"].startswith(("TED", "UK tender", "World Bank")) else ""
 

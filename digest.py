@@ -72,7 +72,10 @@ def main():
     replied = [r for r in log if str(r.get("status", "")).startswith("replied")]
     bounced = [r for r in log if str(r.get("status", "")).startswith("bounced")]
 
+    li_posts = [r for r in jobs if "linkedin.com/posts" in str(r.get("post_url", "")) or "linkedin.com/feed/update" in str(r.get("post_url", ""))]
+    li_email = [r for r in li_posts if str(r.get("emails", "")).strip()]
     d_new = [r for r in dev if recent(str(r.get("found", "")), date_only=True)]
+    d_li = [r for r in d_new if "linkedin" in str(r.get("source", "")).lower()]
     d_email = [r for r in d_new if str(r.get("email", "")).strip()]
     d_sent = [r for r in dev if recent(r.get("first_sent", ""))]
     d_fu = sum(1 for r in dev for c in ("followup1_sent", "followup2_sent", "followup3_sent", "followup4_sent", "followup5_sent") if recent(r.get(c, "")))
@@ -85,6 +88,8 @@ def main():
     h = [f"<h2>Lead digest, {ist.strftime('%a %d %b %Y, %H:%M')} IST</h2><p>Covers the last 24 hours.</p>",
          "<h3>Summary</h3><ul>"
          f"<li><b>Job leads:</b> {len(jobs)} new, {len(j_email)} with an email</li>"
+         f"<li><b>LinkedIn posts (jobs):</b> {len(li_posts)} new, {len(li_email)} with an email (full list: tab posts_today)</li>"
+         f"<li><b>LinkedIn posts (dev leads):</b> {len(d_li)} new (tab dev_leads_today)</li>"
          f"<li><b>Job emails sent:</b> {len(first)} first emails, follow-ups " + ", ".join(f"D{n}: {len(v)}" for n, v in zip(("1", "3", "7", "14", "30"), fu.values())) + "</li>"
          f"<li><b>Replies / bounces (all time):</b> {len(replied)} replied, {len(bounced)} bounced</li>"
          f"<li><b>Dev leads:</b> {len(d_new)} new, {len(d_email)} with an email</li>"
@@ -95,6 +100,9 @@ def main():
     h.append("<h3>Top new job leads by quality (all, incl. no email)</h3>" + table(j_top[:25], [
         ("Quality", lambda r: esc(r.get("quality"), 5)), ("Role", lambda r: esc(r.get("role_type"), 25)), ("Company", lambda r: esc(r.get("company"), 35)),
         ("Status", lambda r: esc(r.get("status"), 30)), ("Source", lambda r: esc(r.get("source"), 20)), ("Link", lambda r: link(r.get("post_url"), "open"))]))
+    h.append("<h3>New LinkedIn hiring posts (last 24 hours)</h3>" + table(li_posts[:40], [
+        ("Role", lambda r: esc(str(r.get("text", "")).split("\n")[0].split("|")[0], 45)), ("Company", lambda r: esc(r.get("company"), 25)), ("City", lambda r: esc(r.get("city"), 14)),
+        ("Reach", lambda r: esc(r.get("reach_via"), 14)), ("Contact", lambda r: esc(r.get("emails") or r.get("phones"), 34)), ("Link", lambda r: link(r.get("post_url"), "open"))]))
     h.append("<h3>Job applications emailed (first emails)</h3>" + table(first, [
         ("To", lambda r: esc(r.get("to"), 45)), ("Subject", lambda r: esc(r.get("subject"), 70)), ("From", lambda r: esc(r.get("sender"), 30)), ("Sent", lambda r: esc(r.get("first_sent"), 16))]))
     h.append("<h3>New dev leads with an email</h3>" + table(d_email, [
@@ -110,7 +118,7 @@ def main():
     me = os.environ["SMTP_USER"]
     msg["From"], msg["To"] = me, os.getenv("DIGEST_TO") or me
     msg["Subject"] = f"Lead digest {ist.strftime('%d %b')}: {len(jobs)} job leads ({len(j_email)} emails), {len(d_new)} dev leads ({len(d_email)} emails), {len(first) + len(d_sent)} sent"
-    msg.set_content(f"Job leads {len(jobs)} ({len(j_email)} with email); first emails sent {len(first)}; dev leads {len(d_new)} ({len(d_email)} with email); dev emails sent {len(d_sent)}. Open in an HTML mail client for the tables.")
+    msg.set_content(f"LinkedIn posts {len(li_posts)} ({len(li_email)} with email), dev LinkedIn {len(d_li)}; Job leads {len(jobs)} ({len(j_email)} with email); first emails sent {len(first)}; dev leads {len(d_new)} ({len(d_email)} with email); dev emails sent {len(d_sent)}. Open in an HTML mail client for the tables.")
     msg.add_alternative(body, subtype="html")
     import blocklist
     if blocklist.guard(msg):                              # the digest address is blocked: send the summary to Telegram instead
