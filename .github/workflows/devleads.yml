@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: {description: "collect | send | both", default: "both"}
+      test_send: {description: "yes = one-off test: send up to 10 now, even on a weekend", default: "no"}
   schedule:
     - cron: "40 3 * * *"          # collect once a day (09:10 IST)
     - cron: "17 4-15/2 * * *"     # send every 2 hours (only does anything once DEV_SEND=true)
@@ -71,3 +72,5 @@ jobs:
           DEV_PORTFOLIO: ${{ vars.DEV_PORTFOLIO }}
           DEV_PHONE: ${{ vars.DEV_PHONE }}
           DEV_DAILY_MAX: ${{ vars.DEV_DAILY_MAX }}
+          NO_WEEKEND_SEND: ${{ inputs.test_send == 'yes' && 'false' || '' }}
+          DEV_MAX_PER_RUN: ${{ inputs.test_send == 'yes' && '10' || vars.DEV_MAX_PER_RUN }}

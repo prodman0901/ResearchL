@@ -9,7 +9,7 @@ def ist_now(now=None):
 
 
 def is_weekend(now=None):
-    if os.getenv("NO_WEEKEND_SEND", "true").lower() != "true":
+    if (os.getenv("NO_WEEKEND_SEND") or "true").lower() != "true":
         return False
     days = {int(x) for x in os.getenv("WEEKEND_DAYS", "5,6").split(",") if x.strip().isdigit()}
     return ist_now(now).weekday() in days
