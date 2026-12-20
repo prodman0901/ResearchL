@@ -527,6 +527,10 @@ def send_due(spreadsheet):
     split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent",) + FU_COLS}
     print("Sent today (IST) by type: first emails %d, " % split["first_sent"] + ", ".join(f"follow-up {i+1} {split[c]}" for i, c in enumerate(FU_COLS)))
     print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap} per account x {len(accts)} account(s); this hour up to {max(room, 0)}")
+    import workday
+    if workday.is_weekend():
+        print("Weekend (Saturday / Sunday IST): no emails are sent. Search and queueing continue; the queue is sent from Monday.")
+        save_log(log, rows); return rows
     if not (lo <= ist_hour < hi) or room <= 0:
         print("Outside send window or at the daily cap: nothing sent this hour")
         save_log(log, rows); return rows

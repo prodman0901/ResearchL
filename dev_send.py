@@ -164,7 +164,11 @@ def run(spreadsheet):
     def tier_of(r):
         try: return int(r.get("tier") or 3)
         except ValueError: return 3
-    order_rows = sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, tier_of(r)))     # follow-ups first, then new leads: tier-1 markets before the rest
+    import workday
+    weekend = workday.is_weekend()
+    if weekend:
+        print("Weekend (Saturday / Sunday IST): no dev emails are sent; they go out from Monday.")
+    order_rows = [] if weekend else sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, tier_of(r)))     # follow-ups first, then new leads: tier-1 markets before the rest
     style_box = []                                                      # the style guide is loaded once, only when a check-in is due
     for r in order_rows:
         kind = None

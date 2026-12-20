@@ -163,3 +163,18 @@ def test_dev_hunt_queries_and_classification():
     l = devleads.lead("LinkedIn post", "Priya S. We are looking for a development partner to build our MVP and an AI agent for our SaaS. DM me.", "https://www.linkedin.com/posts/x-activity-7539595286143356928-ab")
     assert devleads.classify(l, pit)
     assert dh.SEEKER.search("Open to work: freelance developer, dm me for projects")
+
+
+def test_no_email_on_saturday_and_sunday_ist(monkeypatch):
+    from datetime import datetime, timezone
+    import workday
+    monkeypatch.delenv("NO_WEEKEND_SEND", raising=False); monkeypatch.delenv("WEEKEND_DAYS", raising=False)
+    utc = lambda s: datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+    assert not workday.is_weekend(utc("2026-12-18 12:00"))       # Friday
+    assert not workday.is_weekend(utc("2026-12-18 18:00"))       # Friday 23:30 IST
+    assert workday.is_weekend(utc("2026-12-18 18:30"))           # Saturday 00:00 IST
+    assert workday.is_weekend(utc("2026-12-19 12:00")) and workday.is_weekend(utc("2026-12-20 12:00"))
+    assert workday.is_weekend(utc("2026-12-20 18:00"))           # Sunday 23:30 IST
+    assert not workday.is_weekend(utc("2026-12-20 18:30"))       # Monday 00:00 IST
+    monkeypatch.setenv("NO_WEEKEND_SEND", "false")
+    assert not workday.is_weekend(utc("2026-12-19 12:00"))

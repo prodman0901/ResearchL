@@ -209,6 +209,9 @@ def run(sp):
     if MODE not in ("draft", "live"):
         print(f"Unknown REPLY_MODE={MODE!r}: running as draft")
     mode = "live" if MODE == "live" else "draft"
+    import workday
+    if workday.is_weekend():
+        print("Weekend (Saturday / Sunday IST): the reply engine sends nothing; replies are handled from Monday."); return
     now = datetime.now(timezone.utc)
     tgts, job_ws, jobs, dev_ws, dev_rows = targets(sp)
     drafts_ws = _tab(sp, DRAFT_TAB, DRAFT_HEADER)
