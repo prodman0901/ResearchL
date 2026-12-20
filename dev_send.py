@@ -124,6 +124,7 @@ def run(spreadsheet):
         u = (r["sender"] or "").lower()
         if u in jobs_left:
             allow[u] = max(0, allow[u] - sum(1 for t in mailer.all_stamps(r) if istd(t)))
+    print(f"Dev sender accounts configured (DEV_SENDERS): {len(dev4)}" + (f" -> {dev4[0].split('@')[0][:3]}***@{dev4[0].split('@')[1]}" if dev4 else " (none: dev mail uses job mailboxes as Catalit)"))
     pool = [u for u in dev4 + list(jobs_left) if u in pw]                # the Catalit account first; job mailboxes only once its quota is used (always as Catalit, never as the job applicant)
     svs, dead = {}, set()
 
