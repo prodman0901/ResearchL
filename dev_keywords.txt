@@ -4,6 +4,10 @@ agents_mcp|\bmcp\b|multi.?agent|ai agents?|voice agent|\brag\b|copilot|chatbot|k
 data_pipeline|data engineer|\betl\b|\belt\b|data pipeline|data warehouse|analytics engineer|business intelligence|\bbi (developer|engineer)\b|power ?bi|looker|natural.language analytics
 automation|automation|workflow orchestration|n8n|\brpa\b|erp|crm integration|operations transformation|process automation
 product_strategy|fractional (cpo|head of product|product)|interim (cpo|head of product|product)|product strategy|0.?to.?1|product discovery|product.market fit|head of product|vp(,)? product|chief product|go.to.market
+digital_transformation|digital transformation|legacy (system|modernis|modernization)|modernis(e|ation)|modernization|cloud migration|migrate to (the )?cloud|replatform
+gov_tech|e.?governance|public sector|government (portal|project|department|software)|municipal|institution(al)? (technology|software)|formal procurement|\brfp\b|\brfq\b
+custom_software|custom software|bespoke software|software (built|tailored) (for|around)|erp development|internal tools? (development|build)|enterprise software
+web_mobile|web ?site (design|development|redesign)|web app|mobile app|ios app|android app|app development|\bpwa\b|e.?commerce (store|site)
 saas_build|saas|\bmvp\b|marketplace|fintech|edtech|healthtech|b2b platform|mobile app|full.?stack|looking for a (developer|dev|cto|technical co)|need(ed)? (a )?(developer|dev|cto)|custom (enterprise )?software|app development
 ai_media|ai video|ugc|ad creative|content (pipeline|production|automation)|video automation|marketing automation
 white_label|white.?label|agency|software house|dev shop|outsourc|delivery partner|implementation partner

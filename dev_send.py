@@ -17,8 +17,17 @@ PITCH = {   # key: (what we sell, what the buyer is working on). Always a comple
  "ai_media": ("AI-powered content and video production systems for marketing teams", "producing campaign and content volume without growing headcount"),
  "white_label": ("a dedicated offshore engineering team for public-sector software delivery: you keep the client and the contract, we provide reliable build, integration and support capacity under your brand", "delivery capacity for your government and enterprise projects"),
 }
+# Catalit AI's seven services in three pillars (Build / Intelligence / Transform), in the wording of its site; new pitch keys map each lead to the matching service.
+PITCH["custom_software"] = ("custom software development: software built around your processes", "software that fits how your business actually works")
+PITCH["web_mobile"] = ("web and mobile apps: websites and apps your users enjoy", "a website or mobile app your users will enjoy")
+PITCH["product_strategy"] = ("product strategy and go-to-market: planning, positioning and launch", "planning, positioning and launching a product")
+PITCH["digital_transformation"] = ("digital transformation: modernizing your systems without disrupting operations", "modernizing legacy systems without disrupting operations")
+PITCH["gov_tech"] = ("government and institutional technology: delivery aligned to formal procurement", "technology delivery under formal procurement")
+PITCH["fde"] = ("AI and intelligent solutions: AI that works inside your existing systems", PITCH["fde"][1])
+PITCH["agents_mcp"] = ("AI and intelligent solutions: production AI agents, RAG and MCP integrations that work inside your existing systems", PITCH["agents_mcp"][1])
+PITCH["saas_build"] = ("product development (SaaS and MVPs): from first idea to a scalable product", "building and launching a SaaS product or MVP")
 PITCH["tender_eoi"] = ("software, digital-platform and IT implementation services for public-sector clients", "this procurement")
-PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["saas_build"]
+PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["web_mobile"]
 FU = ["Quick follow-up on my note below. Happy to share a relevant example or do a free 20-minute scoping call.",
       "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
       "A week on: still glad to help with {what}. A reply with just 'later' is fine too.",
@@ -48,7 +57,7 @@ def first_email(l, me):
     ctx = {"Funding": "Congratulations on the recent funding. ", "HN": "I saw your post on Hacker News. ", "Reddit": "I saw your post on Reddit. "}
     opener = next((v for k, v in ctx.items() if l["source"].startswith(k)), "")
     subj = f"{short.split(',')[0].capitalize()} for {l['company'] or 'your team'}"
-    body = (f"Hi {who},\n\n{opener}I run a small team ({me['DEV_COMPANY'] or me['DEV_NAME']}) that builds {short}. "
+    body = (f"Hi {who},\n\n{opener}I run a small team ({me['DEV_COMPANY'] or me['DEV_NAME']}) that does {short}. "
             f"If you are working on {what}, I would be glad to help. We usually start with a short paid discovery and architecture phase, "
             f"then move to a fixed-scope build.\n\nExamples of our work: {me['DEV_PORTFOLIO']}\n\n"
             f"Worth a 20-minute call this week?\n\nThanks,\n{me['DEV_NAME']}\n{me['DEV_PHONE']}\n\n"

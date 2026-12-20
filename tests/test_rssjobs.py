@@ -178,3 +178,18 @@ def test_no_email_on_saturday_and_sunday_ist(monkeypatch):
     assert not workday.is_weekend(utc("2026-12-20 18:30"))       # Monday 00:00 IST
     monkeypatch.setenv("NO_WEEKEND_SEND", "false")
     assert not workday.is_weekend(utc("2026-12-19 12:00"))
+
+
+def test_dev_pitches_follow_the_seven_catalit_services():
+    import dev_send, devleads
+    pit = devleads.pitches()
+    cls = lambda t: devleads.classify(devleads.lead("LinkedIn post", t, "u"), pit)
+    assert cls("We need a digital transformation partner to modernize our legacy systems") == "digital_transformation"
+    assert cls("Looking for a vendor for an e-governance portal, formal procurement via RFP") == "gov_tech"
+    assert cls("Need bespoke software built around our processes") == "custom_software"
+    assert cls("We want a new mobile app and website redesign") == "web_mobile"
+    assert cls("Looking for a development partner to build our SaaS MVP") == "saas_build"
+    assert cls("Need an AI agent with RAG on our internal tools") == "agents_mcp"
+    for k in ("custom_software", "web_mobile", "saas_build", "product_strategy", "digital_transformation", "gov_tech", "agents_mcp"):
+        assert k in dev_send.PITCH
+    assert "built around your processes" in dev_send.PITCH["custom_software"][0] and "scalable product" in dev_send.PITCH["saas_build"][0]
