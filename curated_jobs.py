@@ -40,6 +40,10 @@ def read(urls):
                 try: pg.wait_for_load_state("networkidle", timeout=15000)
                 except Exception: pass
                 pg.wait_for_timeout(3500)
+                if "lnkd.in" in pg.url or "not on LinkedIn" in (pg.inner_text("body")[:300] if pg.query_selector("body") else ""):      # LinkedIn's interstitial: follow the real link
+                    ext = pg.evaluate("() => { const a=[...document.querySelectorAll('a[href]')].map(x=>x.href).find(h=>!/linkedin\\.com|lnkd\\.in\\/?$/.test(h)&&/^https?:/.test(h)); return a||''; }")
+                    if ext:
+                        pg.goto(ext, timeout=45000, wait_until="domcontentloaded"); pg.wait_for_timeout(4000)
                 title = (pg.title() or "").strip()
                 site = pg.evaluate("() => (document.querySelector('meta[property=\"og:site_name\"]')||{}).content || ''")
                 h1 = pg.evaluate("() => (document.querySelector('h1')||{}).innerText || ''")
