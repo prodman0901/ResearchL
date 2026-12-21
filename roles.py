@@ -4,7 +4,7 @@ business/growth. Consultant and founder's/CEO/MD-office roles are deliberately n
 import re
 
 # Too junior: never applied to (checked on the post headline).
-JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate product|assistant product|\bAPM\b", re.I)
+JUNIOR_RE = re.compile(r"\bintern(ship)?s?\b|\btrainee\b|\bfreshers?\b|associate (?:\w+ ){0,2}product|assistant (?:\w+ ){0,2}product|\bAPM\b", re.I)
 
 # Pharma / life-sciences roles: the only domain skipped outright.
 PHARMA_RE = re.compile(r"pharma|therapy area|cardio-?diabet|gynecolog|\bderma\b|b\.?pharm|life ?sciences|biotech|clinical", re.I)
@@ -126,7 +126,7 @@ def too_senior(text, limit=5):
 # Seniority the applicant is targeting: Product Manager (PM-2) and Senior Product Manager. Above that (director, VP, head, principal, staff, group...)
 # and below that (associate, APM, intern, trainee) are not applied to.
 ABOVE_RE = re.compile(r"\b(director|vp|vice[- ]president|avp|svp|evp|head of|head,|head -|product head|chief|cpo|principal|staff|distinguished|fellow|group product|group pm|gpm|general manager|president|lead product|product lead|lead pm|pm lead|product management lead|lead,? product)\b", re.I)
-BELOW_RE = re.compile(r"\b(associate product|assistant product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
+BELOW_RE = re.compile(r"\b(associate (?:\w+ ){0,2}product|assistant (?:\w+ ){0,2}product|associate pm|apm|intern(ship)?s?|trainee|freshers?|junior|jr\.? product)\b", re.I)
 
 
 def wrong_level(title):
