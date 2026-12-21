@@ -3,7 +3,7 @@ on:
   schedule:
     - cron: "47 */2 * * *"
   workflow_dispatch:
-concurrency: {group: sheet-write, cancel-in-progress: false}
+concurrency: {group: finders, cancel-in-progress: false}
 jobs:
   add:
     runs-on: ubuntu-latest

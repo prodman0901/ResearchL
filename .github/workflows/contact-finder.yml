@@ -6,7 +6,7 @@ on:
     inputs:
       recheck: {description: "yes = look again at companies where nothing was found before (after the address rules changed)", default: "no"}
       write: {description: "yes = put the addresses on the sheet rows and queue first emails; anything else = look up and list only", default: "yes"}
-concurrency: {group: sheet-write, cancel-in-progress: false}
+concurrency: {group: finders, cancel-in-progress: false}
 permissions: {contents: read, actions: write}
 jobs:
   add:
