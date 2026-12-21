@@ -276,7 +276,8 @@ def test_product_leaders_parse_real_search_result_shapes():
 def test_nothing_is_emailed_before_eight_in_the_morning_ist(monkeypatch):
     import workday
     from datetime import datetime, timezone
-    monkeypatch.setenv("SEND_WINDOW_IST", "8-24")
+    monkeypatch.setenv("SEND_WINDOW_IST", "8-21")
     assert workday.before_send_window(datetime(2026, 12, 22, 1, 0, tzinfo=timezone.utc))          # 06:30 IST
     assert not workday.before_send_window(datetime(2026, 12, 22, 2, 30, tzinfo=timezone.utc))     # 08:00 IST
-    assert not workday.before_send_window(datetime(2026, 12, 22, 18, 0, tzinfo=timezone.utc))     # 23:30 IST
+    assert not workday.before_send_window(datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc))     # 20:30 IST
+    assert workday.before_send_window(datetime(2026, 12, 22, 15, 30, tzinfo=timezone.utc))        # 21:00 IST: closed for the night

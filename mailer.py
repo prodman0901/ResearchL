@@ -25,7 +25,7 @@ RAMP_START = int(os.getenv("RAMP_START", "50"))              # day-1 cap; grows 
 RAMP_STEP = int(os.getenv("RAMP_STEP", "10"))
 RAMP_START_DATE = os.getenv("RAMP_START_DATE", "2026-12-09")  # IST date of the first full day at RAMP_START; +RAMP_STEP/day after
 MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))   # never hit one company's inbox more than this
-SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST") or "8-24"       # e.g. "8-21" to send only in office hours (IST)
+SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST") or "8-21"       # e.g. "8-21" to send only in office hours (IST)
 GAP_MIN, GAP_MAX = float(os.getenv("GAP_MIN_SECS", "30")), float(os.getenv("GAP_MAX_SECS", "120"))
 ADDR_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 

@@ -242,7 +242,7 @@ def run(sp):
     if workday.is_weekend():
         print("Weekend (Saturday / Sunday IST): the reply engine sends nothing; replies are handled from Monday."); return
     if workday.before_send_window():
-        print("Before 08:00 IST: the reply engine sends nothing yet."); return
+        print("Outside 08:00-21:00 IST: the reply engine sends nothing now."); return
     now = datetime.now(timezone.utc)
     tgts, job_ws, jobs, dev_ws, dev_rows = targets(sp)
     drafts_ws = _tab(sp, DRAFT_TAB, DRAFT_HEADER)
