@@ -767,6 +767,10 @@ def send_applications(spreadsheet, new_rows, header):
         known = {r["to"].lower() for r in rows}
         for nr in new_rows:
             emails = [e.strip() for e in nr[ix["emails"]].split(",") if e.strip()]
+            head = nr[ix["text"]].split("\n")[0]
+            from roles import strict_pm_title
+            if "|" in head and not strict_pm_title(head):
+                continue                      # a post whose role line is not a Product Manager title (analyst, owner, growth manager...): never emailed
             if not emails or len(emails) > MAX_EMAILS_PER_POST or not PM_HEAD.search(nr[ix["text"]][:300]) \
                     or excluded(nr[ix["text"]]):
                 continue                      # digest posts / PM not in the headline: never emailed

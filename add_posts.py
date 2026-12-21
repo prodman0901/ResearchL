@@ -63,7 +63,7 @@ def process(seen_posts, write, total=None):
         P["url_resolved"] = x["url"]
         rdb.store_post(conn, P, relevant=lp.relevant)                 # local cache only; the sheet gets just the roles you would apply to
         loc = bool(INDIA.search(f"{x['title']} {x['text']}"))
-        rel = [j for j in P["jobs"] if lp.relevant(j)]
+        rel = [j for j in P["jobs"] if lp.relevant(j) and roles.strict_pm_title(j["role"])]      # every post is read first: only real Product Manager titles go on
         pharma = bool(PHARMA_RE.search(f"{x['title']} {x['text'][:1500]} {P['company']} {x['author']}"))
         senior = too_senior(x["text"][:3000])
         forced = os.getenv("FORCE_ADD", "no") == "yes"                 # the user asked for these links: only a missing PM role still blocks
