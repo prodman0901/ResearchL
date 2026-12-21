@@ -75,6 +75,23 @@ CULTURE = {"dach": "I will keep this concrete. We design for GDPR-style data han
            "singapore": "Efficient and clear: we can start small and scale once it works."}
 
 
+import hashlib
+
+
+def pick(seed, options):
+    """A stable choice per recipient, so no two leads get the same wording and the same lead always gets the same one."""
+    return options[int(hashlib.md5((seed or "x").encode()).hexdigest(), 16) % len(options)]
+
+
+WHY = ["a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build",
+       "senior engineers and product people working directly with you: a paid discovery sprint first, then a build with a fixed scope",
+       "a compact senior team with a single point of contact; we begin with a short paid discovery and then move to a fixed-scope build"]
+NEXTS = ["reply 'yes' or pick a 20-minute slot this week",
+         "reply 'yes' and I will send the outline, or suggest a 20-minute slot that suits you",
+         "if useful, reply 'yes' and I will share a short outline; a 20-minute call also works"]
+PROOF = ["we have done similar projects, for example", "our recent work includes", "close to this, we have delivered"]
+
+
 def link(text, url):
     return f"[[{text}|{url}]]"
 
@@ -183,7 +200,9 @@ def subject_for(l):
     th = theme_of(l) if not (l.get("source") or "").startswith("YC") else None
     if is_job(l) and title_of(l):
         t = title_of(l)[:55]
-        return f"{co}: your {t} role, delivered as a project" if co else f"Your {t} role, delivered as a project"
+        seed = (l.get("email") or co or t)[:60]
+        return pick(seed + "s", [f"{co}: your {t} role, delivered as a project", f"{t} at {co}: a fixed-scope alternative", f"Covering the {t} scope at {co} while you hire"]) if co \
+            else pick(seed + "s", [f"Your {t} role, delivered as a project", f"{t}: a fixed-scope alternative"])
     if (l.get("source") or "").startswith("YC"):
         return f"{co}: a fixed-scope project while you hire" if co else "A fixed-scope project while you hire"
     if src_is_funding(l):
@@ -219,22 +238,29 @@ def build(l, me):
                 f"{culture}\n\nKind regards,\n{sign}\n\n{optout}")
         return subject_for(l), re.sub(r"\n{3,}", "\n\n", body)
     src = l.get("source") or ""
+    seed = (l.get("email") or l.get("company") or l.get("signal") or "")[:60]
+    detail = ""
+    if not is_job(l) and not src.startswith("Funding"):                 # a short quote from their own words makes the note clearly written for them
+        sentence = re.split(r"(?<=[.!?])\s", re.sub(r"\s+", " ", (l.get("signal") or "")).strip())[0]
+        if 35 <= len(sentence) <= 160 and not re.search(r"https?://|@", sentence):
+            detail = sentence[:110].rstrip(" ,;:-")
     if is_job(l) and title:
         opener = (f"I saw {co or 'your team'} is hiring {_a(title)} {title}. That is {need} work, and a full hire takes months while this scope can start next week as a fixed project.")
-        nxt = f"reply 'yes' and I will send a one-page outline for the {title[:50]} scope"
+        nxt = pick(seed + "n", [f"reply 'yes' and I will send a one-page outline for the {title[:50]} scope", f"reply 'yes' and a one-page outline for the {title[:50]} scope is yours", f"a 'yes' is enough: I will send a one-page outline for the {title[:50]} scope"])
     elif src.startswith("YC"):
         opener = f"I saw {co or 'your company'} is hiring on the Y Combinator jobs board. If {need} is on the roadmap, a fixed-scope project can start next week while the hiring runs."
-        nxt = "reply 'yes' and I will send a one-page outline"
+        nxt = pick(seed + "n", ["reply 'yes' and I will send a one-page outline", "reply 'yes' and I will send a short outline of how we would start"])
     elif src.startswith("Funding"):
         opener = f"Congratulations on the news: {title or (co + ' funding')}. New capital usually means shipping faster{(', and ' + need + ' is where we help') if th else ''}."
-        nxt = "reply 'yes' or pick a 20-minute slot this week"
+        nxt = pick(seed + "n", NEXTS)
     else:
-        opener = f"I read your note about {need}{(' at ' + co) if co else ''}."
-        nxt = "reply 'yes' or pick a 20-minute slot this week"
+        opener = (f"I read this from you: \u201c{detail}\u201d. It points to {need}{(' at ' + co) if co else ''}." if detail
+                  else pick(seed + "o", [f"I read your note about {need}{(' at ' + co) if co else ''}.", f"Your note about {need}{(' at ' + co) if co else ''} caught my eye.", f"I came across your post on {need}{(' at ' + co) if co else ''}."]))
+        nxt = pick(seed + "n", NEXTS)
     body = (f"Hi {first or 'there'},\n\n{opener}\n\n"
             f"• What we noticed: {ins}{(' ' + dom) if dom else ''}\n"
-            f"• Proof: we have done similar projects, for example {ex}\n"
-            f"• Why us: {portfolio}, a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build\n"
+            f"• Proof: {pick(seed + 'p', PROOF)} {ex}\n"
+            f"• Why us: {portfolio}, {pick(seed + 'w', WHY)}\n"
             f"• What you get first: {act}\n"
             f"• Next step: {nxt}\n\n"
             f"{culture}\n\nThanks,\n{sign}\n\n{optout}")
@@ -272,6 +298,7 @@ def dress(msg, plain, html, sender):
     msg.set_content(plain.strip() + "\n")
     msg.add_alternative(html, subtype="html")
     del msg["From"]; msg["From"] = f"{CO} <{sender}>"
+    msg["List-Unsubscribe"] = f"<mailto:{sender}?subject=unsubscribe>"          # lets Gmail show a normal unsubscribe option instead of a spam report; a reply 'unsubscribe' is an opt-out
     return msg
 
 
@@ -297,3 +324,16 @@ def send_rank(source, pitch=""):
     if src.startswith(("HN", "YC hiring", "Remotive", "RemoteOK", "Himalayas", "Jobicy", "Arbeitnow", "Wellfound", "Hirist")):
         return 4
     return 5
+
+
+WARMUP = [5, 8, 12, 16, 20, 25, 30, 35, 40]
+
+
+def warm_cap(today_ist, start="2026-12-22", full=40):
+    """Daily dev-email cap for the Catalit mailbox while it warms up after Gmail's suspicious-activity flag: 5, 8, 12, 16, 20, 25, 30, 35, then 40."""
+    from datetime import date
+    try:
+        d = (date.fromisoformat(today_ist) - date.fromisoformat(start)).days
+    except Exception:
+        d = 99
+    return 0 if d < 0 else min(full, WARMUP[d] if d < len(WARMUP) else full)

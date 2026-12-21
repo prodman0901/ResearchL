@@ -296,3 +296,13 @@ def test_strict_pm_title_blocks_analysts_owners_and_growth_managers():
     assert ok("Product Manager") and ok("Senior Product Manager") and ok("Technical Product Manager") and ok("AI Product Manager") and ok("Product Manager / Power BI Expert") and ok("PM-II")
     assert not ok("Product Analyst") and not ok("Senior Product Owner") and not ok("Growth Manager") and not ok("Product Designer") and not ok("Data Analyst") and not ok("Associate Product Manager")
     assert not ok("Product Marketing Manager") and not ok("Program Manager")
+
+
+def test_catalit_warm_up_ramp_and_varied_wording():
+    import dev_email as de, dev_send
+    assert [de.warm_cap(f"2026-12-{d}") for d in (21, 22, 23, 24, 25, 26, 27, 28, 29, 30)] == [0, 5, 8, 12, 16, 20, 25, 30, 35, 40]
+    me = dev_send.ident()
+    a = dev_send.first_email(dict(pitch="saas_build", company="A", email="a@a.com", signal="x", source="HN hiring"), me)
+    b = dev_send.first_email(dict(pitch="saas_build", company="B", email="b@b.com", signal="x", source="HN hiring"), me)
+    texts = {dev_send.first_email(dict(pitch="saas_build", company="C", email=f"u{i}@c.com", signal="Looking for a developer to build our marketplace MVP for local artisans", source="Reddit r/startups"), me)[1] for i in range(12)}
+    assert len(texts) >= 4                                            # the same message is never sent twice

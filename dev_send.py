@@ -118,14 +118,18 @@ def run(spreadsheet):
         r = dict(zip(HEADER, v + [""] * len(HEADER))); r["_row"] = i; r["_orig"] = tuple(r[h] for h in HEADER); rows.append(r)
     dev_cap = int(os.getenv("DEV_DAILY_MAX") or "40")                      # dedicated account's own daily cap
     allow = dict(jobs_left)
-    for u in dev4:
-        allow[u] = max(0, dev_cap - sum(1 for r in rows if (r["sender"] or "").lower() == u for t in mailer.all_stamps(r) if istd(t)))
+    import dev_email as _de
+    from datetime import date as _date
+    warm = _de.warm_cap((datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"), os.getenv("DEV_WARMUP_START") or "2026-12-22", dev_cap)
+    for u in dev4:                                                     # the Catalit mailbox is warmed up slowly after Gmail's suspicious-activity flag
+        allow[u] = max(0, min(dev_cap, warm) - sum(1 for r in rows if (r["sender"] or "").lower() == u for t in mailer.all_stamps(r) if istd(t)))
+        print(f"Catalit mailbox warm-up: today's cap {min(dev_cap, warm)} (ramp 5, 8, 12, 16, 20, 25, 30, 35, 40 from {os.getenv('DEV_WARMUP_START') or '2026-12-22'})")
     for r in rows:                                                       # dev emails already sent today from a job account use up its spare quota
         u = (r["sender"] or "").lower()
         if u in jobs_left:
             allow[u] = max(0, allow[u] - sum(1 for t in mailer.all_stamps(r) if istd(t)))
     print(f"Dev sender accounts configured (DEV_SENDERS): {len(dev4)}" + (f" -> {dev4[0].split('@')[0][:3]}***@{dev4[0].split('@')[1]}" if dev4 else " (none: dev mail uses job mailboxes as Catalit)"))
-    pool = [u for u in dev4 + list(jobs_left) if u in pw]                # the Catalit account first; job mailboxes only once its quota is used (always as Catalit, never as the job applicant)
+    pool = [u for u in list(jobs_left) + dev4 if u in pw]                # the job mailboxes first (their spare quota, as Catalit), the Catalit mailbox last while it warms up
     svs, dead = {}, set()
 
     def conn(u):
