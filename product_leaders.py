@@ -12,7 +12,7 @@ import email_format as ef
 FORMAT_TAB = "email_formats"
 HEAD = ["company", "person", "title", "linkedin", "domain", "email", "email_basis", "status", "found_at"]
 SENIOR = re.compile(r"head of product|vp,? product|vice president,? product|director,? (?:of )?product|chief product|\bcpo\b|group product|principal product|senior (?:product|director)|product (?:head|lead|director)|lead product|gm,? product|general manager|talent acquisition|recruit\\w*|head of (?:hr|people|talent)|hr (?:head|manager|business partner|lead)|human resources|people (?:partner|operations|lead)|chief people", re.I)
-MAX_COMPANIES = int(os.getenv("LEADERS_COMPANIES", "25"))
+MAX_COMPANIES = int(os.getenv("LEADERS_COMPANIES", "10"))
 MAX_EMAILS = int(os.getenv("LEADERS_EMAILS", "20"))
 GENERIC = {"info", "contact", "hello", "support", "help", "sales", "admin", "careers", "career", "jobs", "hr", "hiring", "talent", "recruiting", "recruitment", "people", "team", "office", "mail", "work", "press", "legal", "accounts", "billing", "enquiry", "enquiries"}
 
