@@ -7,7 +7,7 @@ concurrency: {group: sheet-write, cancel-in-progress: false}
 jobs:
   hunt:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,6 +18,8 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           EMAILS: ${{ vars.POST_HUNT_EMAILS || 'yes' }}
+          HUNT_QUERIES: ${{ vars.HUNT_QUERIES || '16' }}
+          HUNT_MAX_OPEN: ${{ vars.HUNT_MAX_OPEN || '40' }}
           MAIL_MODE: "queue"
           DRY_RUN: "false"
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

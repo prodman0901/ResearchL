@@ -1,0 +1,39 @@
+"""Apify LinkedIn post search for Product Manager roles in India, run on its own schedule (apify-posts.yml). Job leads only; dev leads never use Apify.
+Posts go through the same checks as every other post (add_posts.process): India, apply-worthy PM role, no pharma / junior / 5+ years."""
+import os, sys
+import apify_posts, add_posts, tracker
+
+def main():
+    if os.getenv("USE_APIFY", "false").lower() != "true" or not os.getenv("APIFY_TOKEN"):
+        print("Apify is off (USE_APIFY / APIFY_TOKEN): nothing to do"); return
+    ws = tracker.open_sheet(); sp = ws.spreadsheet
+    kws = apify_posts.plan(sp, tracker.load_keywords())
+    print(f"Apify LinkedIn post queries this run: {len(kws)} (budget ${apify_posts.BUDGET_USD})")
+    results, seen, got = {}, {}, 0
+    for kw in kws:
+        if tracker.RUN["apify_usd"] >= apify_posts.BUDGET_USD:
+            print(f"[warn] budget ${apify_posts.BUDGET_USD} reached after {len(results)} queries"); break
+        try:
+            posts = tracker.fetch(kw)
+        except Exception as e:
+            print(f"[warn] {kw!r} failed: {str(e)[:120]}")
+            if any(w in str(e).lower() for w in ("credit", "limit", "402", "payment", "quota", "insufficient")): break
+            continue
+        good = 0
+        for p in posts:
+            if not tracker.keep(p):
+                continue
+            ok, P, rel = apify_posts.check(p)
+            url = tracker.g(p, "linkedinUrl")
+            if ok and url and url not in seen:
+                seen[url] = dict(src=url, url=url, title="", text=tracker.g(p, "content") or "", author=tracker.g(p, "author", "name") or "", profile=tracker.g(p, "author", "linkedinUrl") or "")
+                good += 1
+        results[kw] = (len(posts), good); got += len(posts)
+        print(f"{kw!r}: {len(posts)} fetched, {good} pass the first check")
+    apify_posts.record(sp, results)
+    print(f"Apify spend this run: ${tracker.RUN['apify_usd']:.3f}; {got} posts fetched, {len(seen)} to check")
+    if seen:
+        add_posts.process(list(seen.values()), True, len(seen))
+
+if __name__ == "__main__":
+    main()
