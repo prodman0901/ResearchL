@@ -98,6 +98,10 @@ def main():
         qs += [f"{c} head of product India linkedin", f"{c} director VP product linkedin", f"{c} talent acquisition HR head India linkedin"]
     hits = browser_search.search(qs, retries=1, pause=(3, 6), profiles=True)
     print(f"LEADERS search returned {len(hits)} profile links")
+    if os.getenv("LEADERS_DEBUG"):                                  # shapes only: the person's name is masked in the public log
+        for r in hits[:30]:
+            t = re.sub(r"\s*[|\u2013\u2014]\s*LinkedIn.*$", "", r.get("title") or "", flags=re.I)
+            print("LEADERS hit |", "NAME - " + " - ".join(t.split(" - ")[1:])[:90] if " - " in t else t[:60], "|", (r.get("text") or "")[:80].replace("\n", " "))
     out, queue, from_utc = [], [], __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M")
     for c in todo:
         found = []
