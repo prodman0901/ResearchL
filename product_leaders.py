@@ -88,7 +88,7 @@ def main():
     except gspread.WorksheetNotFound:
         tab = sp.add_worksheet(TAB, 2000, len(HEAD)); tab.update(range_name="A1", values=[HEAD])
     have = tab.get_all_values()
-    done_co = {r[0].lower() for r in have[1:] if r}
+    done_co = {r[0].lower() for r in have[1:] if r and (r[1] or (len(r) > 8 and r[8] >= "2026-12-21 14:30"))}      # "nothing found" before the parser fix is searched again
     todo = [c for c, rs in sorted(open_rows.items(), key=lambda kv: -len(kv[1])) if c.lower() not in done_co and len(c) > 2][:MAX_COMPANIES]
     print(f"LEADERS {len(open_rows)} companies with open roles, {len(done_co)} already searched, searching {len(todo)} now")
     if not todo: return
