@@ -281,3 +281,11 @@ def test_nothing_is_emailed_before_eight_in_the_morning_ist(monkeypatch):
     assert not workday.before_send_window(datetime(2026, 12, 22, 2, 30, tzinfo=timezone.utc))     # 08:00 IST
     assert not workday.before_send_window(datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc))     # 20:30 IST
     assert workday.before_send_window(datetime(2026, 12, 22, 15, 30, tzinfo=timezone.utc))        # 21:00 IST: closed for the night
+
+
+def test_dev_send_priority_tender_then_community_then_funding_then_stale_then_hiring():
+    import dev_email as de
+    order = [de.send_rank("Tender portal India", "tender_eoi"), de.send_rank("Reddit r/startups"), de.send_rank("Show HN"), de.send_rank("LinkedIn post"),
+             de.send_rank("Funding Inc42"), de.send_rank("Stale job"), de.send_rank("HN hiring"), de.send_rank("YC hiring"), de.send_rank("Jobicy")]
+    assert order == sorted(order) and [order[0], order[1], order[4], order[5], order[6]] == [0, 1, 2, 3, 4]
+    assert de.send_rank("UK tender", "automation") == 0 and de.send_rank("Partner directory") == 5

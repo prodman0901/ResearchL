@@ -165,7 +165,7 @@ def run(spreadsheet):
     weekend = workday.is_weekend() or workday.before_send_window()
     if weekend:
         print("Weekend or outside 08:00-21:00 IST: no dev emails are sent now; they go out in the next sending window.")
-    order_rows = [] if weekend else sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, tier_of(r)))     # follow-ups first, then new leads: tier-1 markets before the rest
+    order_rows = [] if weekend else sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, dev_email.send_rank(r.get("source"), r.get("pitch")), tier_of(r)))     # follow-ups first, then new leads: tenders, community posts, funding news, stale jobs, hiring posts (in that order), then tier-1 markets first within each
     style_box = []                                                      # the style guide is loaded once, only when a check-in is due
     for r in order_rows:
         kind = None

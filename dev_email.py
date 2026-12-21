@@ -281,3 +281,19 @@ def followup_extra(l):
     return (f"\n\n• Relevant example: {EXAMPLE.get(key, EXAMPLE['saas_build'])}\n"
             f"• What you get first: {ACTION.get(key, ACTION['saas_build'])}\n"
             f"• Next step: reply 'yes' or pick a 20-minute slot")
+
+
+def send_rank(source, pitch=""):
+    """Order in which NEW dev emails use the day's quota: 0 tenders, 1 community posts, 2 funding news, 3 stale jobs, 4 hiring posts, 5 everything else."""
+    src = source or ""
+    if pitch == "tender_eoi" or src.startswith(("Tender portal", "TED tender", "UK tender", "World Bank tender", "UK grant", "Award winner")):
+        return 0
+    if src.startswith(("Reddit", "Show HN", "LinkedIn post", "X post")):
+        return 1
+    if src.startswith("Funding"):
+        return 2
+    if src.startswith("Stale job"):
+        return 3
+    if src.startswith(("HN", "YC hiring", "Remotive", "RemoteOK", "Himalayas", "Jobicy", "Arbeitnow", "Wellfound", "Hirist")):
+        return 4
+    return 5
