@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "23 * * * *"                 # hourly: new LinkedIn posts where someone asks for outside dev / AI build help
-concurrency: {group: sheet-write, cancel-in-progress: false}
+concurrency: {group: dev-hunt-run, cancel-in-progress: false}
 env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   hunt:
