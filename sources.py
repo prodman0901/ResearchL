@@ -438,8 +438,10 @@ def discovered_board_jobs(spreadsheet, names):
 EMAIL_ANY = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 HIRING_LOCALS = {"careers", "career", "jobs", "job", "hr", "hiring", "talent", "recruitment", "recruiter", "recruiting",
                  "recruit", "people", "join", "joinus", "work", "workwithus", "apply", "resume", "resumes", "cv",
-                 "talentacquisition", "ta", "humanresources", "peopleops", "jobsindia", "careersindia", "hrindia"}
-CONTACT_PAGES = ["", "/careers", "/jobs", "/contact", "/contact-us", "/about", "/about-us", "/join-us", "/company/careers"]
+                 "talentacquisition", "ta", "humanresources", "peopleops", "jobsindia", "careersindia", "hrindia",
+                 "hrteam", "hrd", "hrhead", "hrmanager", "hrdept", "humanresource", "recruitments", "talentteam", "careersteam", "hiringteam", "peopleteam", "jobsteam", "joinourteam",
+                 "product", "products", "productteam", "productmanagement", "pm", "cpo", "headofproduct", "productjobs", "productcareers"}   # HR / careers / recruiting inboxes, plus product leadership; never support, info, sales or help
+CONTACT_PAGES = ["", "/careers", "/jobs", "/contact", "/contact-us", "/about", "/about-us", "/join-us", "/company/careers", "/careers/", "/work-with-us", "/join", "/team", "/leadership", "/company", "/about/careers"]
 THIRD_PARTY = re.compile(r"(gmail|yahoo|outlook|hotmail|example|sentry|wixpress|godaddy|domain)\.", re.I)
 LINKEDIN_DESC_MAX = int(os.getenv("LINKEDIN_DESC_MAX", "60"))        # LinkedIn pages fetched per run
 COMPANY_LOOKUP_MAX = int(os.getenv("COMPANY_LOOKUP_MAX", "120"))     # new companies looked up per run
@@ -579,7 +581,7 @@ def company_contacts(spreadsheet, companies):
         tab.update(range_name="A1", values=[["company", "domain", "emails", "checked"]])
     allrows = tab.get_all_values()
     known = {r[0].lower(): [e for e in (r[2] if len(r) > 2 else "").split(",") if e] for r in allrows[1:] if r and r[0]}
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d")      # no address found a month ago: look again
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=int(os.getenv("CONTACT_STALE_DAYS") or "30"))).strftime("%Y-%m-%d")      # no address found a month ago: look again (CONTACT_STALE_DAYS=-1: look at every "none" again)
     stale = [(n, r[0], r[1] if len(r) > 1 else "") for n, r in enumerate(allrows, start=1)
              if n > 1 and r and r[0] and not (len(r) > 2 and r[2].strip()) and len(r) > 3 and r[3] and r[3] < cutoff][:int(os.getenv("CONTACT_REFRESH_MAX", "40"))]
     todo, seen = [], set()

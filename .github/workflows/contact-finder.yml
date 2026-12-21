@@ -4,6 +4,7 @@ on:
     - cron: "37 */3 * * *"
   workflow_dispatch:
     inputs:
+      recheck: {description: "yes = look again at companies where nothing was found before (after the address rules changed)", default: "no"}
       write: {description: "yes = put the addresses on the sheet rows and queue first emails; anything else = look up and list only", default: "no"}
 concurrency: {group: sheet-write, cancel-in-progress: false}
 jobs:
@@ -19,6 +20,8 @@ jobs:
         env:
           APPLY: ${{ github.event_name == 'schedule' && (vars.CONTACT_FIND_APPLY || 'no') || inputs.write }}
           CONTACT_FIND_MAX: ${{ vars.CONTACT_FIND_MAX || '150' }}
+          CONTACT_STALE_DAYS: ${{ inputs.recheck == 'yes' && '-1' || '30' }}
+          CONTACT_REFRESH_MAX: ${{ inputs.recheck == 'yes' && '150' || '40' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           MAIL_MODE: "queue"
