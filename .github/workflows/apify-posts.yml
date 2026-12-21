@@ -2,7 +2,7 @@ name: Apify posts
 on:
   workflow_dispatch:
   schedule:
-    - cron: "27 */4 * * *"
+    - cron: "27 * * * *"
 concurrency: {group: apify-run, cancel-in-progress: false}
 env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
