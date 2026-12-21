@@ -184,6 +184,8 @@ def subject_for(l):
     if is_job(l) and title_of(l):
         t = title_of(l)[:55]
         return f"{co}: your {t} role, delivered as a project" if co else f"Your {t} role, delivered as a project"
+    if (l.get("source") or "").startswith("YC"):
+        return f"{co}: a fixed-scope project while you hire" if co else "A fixed-scope project while you hire"
     if src_is_funding(l):
         return f"{co}: turning the new funding into shipped product" if co else "Turning the new funding into shipped product"
     if th:
