@@ -50,9 +50,24 @@ def handle(msg, target, mode=MODE, auto_classes=AUTO, ask=None, now=None):
     if target["kind"] == "dev" and c["intent"] in ("send_resume_again", "confirm_interest"):
         c["intent"], c["confidence"] = "asks_question", min(float(c.get("confidence") or 0), 0.5)     # a dev client asking for a 'resume' is not routine
     action, reason = core.decide(c, mode, auto_classes, automated)
+    ans_plan = None
+    if action == "escalate" and not automated and target["kind"] == "job" and c["intent"] not in ("offer_or_negotiation",):
+        import reply_answers
+        ans_plan = reply_answers.plan(f"{msg['subject']}\n{msg['text']}", c.get("sensitive"), target.get("answers", {}))
+        if ans_plan and "sentences" in ans_plan:
+            greet = core.greeting_for(target.get("country", ""), target.get("first_name", ""))
+            body = core.spell(reply_answers.compose(ans_plan["sentences"], greet, target["signoff"]), target.get("country", ""))
+            act = "auto" if mode == "live" else "draft"
+            plan = {"action": act, "reason": "answered from known facts", "intent": c["intent"], "summary": c["summary"] + " (answered from your known answers)", "class": core.fu_class(c["intent"]),
+                    "draft": body, "attach_resume": False, "status": "send now" if act == "auto" else "draft", "suppress": False,
+                    "row": {"reply_class": core.fu_class(c["intent"]), "reply_at": stamp, "status": "replied", "next_action": "engine"}}
+            return plan
     if target["kind"] == "dev" and action == "auto" and c["intent"] != "ack":
         action, reason = "draft", "dev threads: only acknowledgements are auto-sent"
-    plan = {"action": action, "reason": reason, "intent": c["intent"], "summary": c["summary"], "class": core.fu_class(c["intent"]),
+    needs = (ans_plan or {}).get("needs") or []
+    if needs:
+        action, reason = "escalate", "waiting for your answer: " + ",".join(ans_plan["topics"])
+    plan = {"action": action, "reason": reason, "needs": needs, "intent": c["intent"], "summary": c["summary"], "class": core.fu_class(c["intent"]),
             "draft": "", "attach_resume": False, "status": "", "suppress": False, "row": {"reply_class": core.fu_class(c["intent"]), "reply_at": stamp}}
     if action == "ignore":
         plan["status"] = "ignored (automatic)"
@@ -81,7 +96,7 @@ def handle(msg, target, mode=MODE, auto_classes=AUTO, ask=None, now=None):
                                         orig=target.get("orig", ("", "")), country=target.get("country", ""), model=use_model)
     plan["draft"] = body
     plan["attach_resume"] = c["intent"] == "send_resume_again" and action in ("auto", "draft") and target["kind"] == "job"
-    plan["status"] = {"auto": "send now", "draft": "draft", "escalate": "needs you"}[action]
+    plan["status"] = {"auto": "send now", "draft": "draft", "escalate": "needs you" + (" (waiting for your answer)" if needs else "")}[action]
     plan["row"].update(status="replied", next_action="needs you" if action == "escalate" else "engine")
     return plan
 
@@ -230,7 +245,12 @@ def run(sp):
     tgts, job_ws, jobs, dev_ws, dev_rows = targets(sp)
     drafts_ws = _tab(sp, DRAFT_TAB, DRAFT_HEADER)
     dvals = drafts_ws.get_all_values()[1:]
-    done_ids = {r[7] for r in dvals if len(r) > 7}
+    import reply_answers
+    answers_now = reply_answers.known(sp)
+    def _waiting_answered(r):          # a reply that waited for an answer you have since given is read again
+        m = re.search(r"waiting for your answer: ([a-z_,]+)", r[11] if len(r) > 11 else "")
+        return bool(m and r[6].startswith("needs you") and all(t in answers_now for t in m.group(1).split(",")))
+    done_ids = {r[7] for r in dvals if len(r) > 7 and not _waiting_answered(r)}
     day0 = (now + timedelta(hours=5, minutes=30)).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
     sent_today = sum(1 for r in dvals if len(r) > 9 and r[6].startswith("sent") and (core._ts(r[9]) or now - timedelta(days=9)) >= day0)
     recent_threads = {r[8] for r in dvals if len(r) > 9 and r[6].startswith("sent") and (core._ts(r[9]) or now - timedelta(days=9)) > now - timedelta(hours=24)}
@@ -241,7 +261,7 @@ def run(sp):
     sup = suppression.load(sp)
     boxes = mailboxes()
     print(f"Reply engine: mode={mode}, {len(tgts)} threads of ours, {len(boxes)} mailbox(es)")
-    new_rows, to_suppress = [], []
+    new_rows, to_suppress, ask_user = [], [], {}
     stats = {"matched": 0, "ignored": 0, "opted out": 0, "soft no": 0, "postponed": 0, "draft": 0, "needs you": 0, "sent": 0}
     by_acct = {}
     for t in tgts:
@@ -283,7 +303,7 @@ def run(sp):
                 me = dev_send.ident(); country = row.get("country", "")
                 identity = f"{me['DEV_NAME']}" + (f"\n{me['DEV_PHONE']}" if me["DEV_PHONE"] else "")
             facts = (core_dev_facts() if tgt["kind"] == "dev" else mailer.CANDIDATE_FACTS) + ("\nSTATED BY YATHARTH IN PAST REPLIES:\n" + stated if stated else "")
-            ctx = dict(tgt, first_name=_first_name(row, tgt["kind"]), signoff=f"{core.closing_for(country)}\n{identity}", facts=facts, style=style, country=country,
+            ctx = dict(tgt, answers=answers_now, first_name=_first_name(row, tgt["kind"]), signoff=f"{core.closing_for(country)}\n{identity}", facts=facts, style=style, country=country,
                        orig=(row.get("subject", ""), row.get("body", "")),
                        thread=(lambda t=tgt, c=boxes[user], fs=first_sent: core.fetch_thread(user, c, t["addr"], fs)))
             plan = handle(msg, ctx, mode)
@@ -301,6 +321,8 @@ def run(sp):
                     except Exception as e:
                         action, status = "draft", f"draft (send failed: {type(e).__name__})"
             row.update(plan["row"])
+            if plan.get("needs"):
+                for q in plan["needs"]: ask_user.setdefault(q, set()).add((row.get("company") or "a recruiter")[:40])
             if plan["suppress"]:
                 to_suppress.append((msg["from"], plan["reason"])); sup.add(msg["from"])
             key = {"ignore": "ignored", "stop_forever": "opted out", "checkin": "soft no", "postpone": "postponed"}.get(plan["action"]) or ("needs you" if plan["action"] == "escalate" else "draft")
@@ -315,6 +337,12 @@ def run(sp):
                              core.strip_quotes(msg.get("text", ""))[:3000], (row.get("subject") or "")[:150], (row.get("body") or "")[:600],
                              (row.get("company") or "")[:60], tgt["kind"]])
             done_ids.add(mid)
+    if ask_user:
+        try:
+            import tg_questions
+            print(f"Reply engine: {tg_questions.register(sp, ask_user)} new question(s) sent to you on Telegram (the replies wait for your answer)")
+        except Exception as e:
+            print(f"[warn] could not ask on Telegram ({type(e).__name__}); the questions are in the reply_drafts tab")
     if to_suppress:
         suppression.add(sp, to_suppress, "reply engine")
     if new_rows:

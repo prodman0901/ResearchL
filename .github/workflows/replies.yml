@@ -7,7 +7,7 @@ on:
     - cron: "23 */2 * * *"
   workflow_dispatch:
     inputs:
-      force_draft: {description: "true = ignore the REPLY_MODE variable and run in draft mode (sends nothing)", default: "true"}
+      force_draft: {description: "true = ignore the REPLY_MODE variable and run in draft mode (sends nothing)", default: "false"}
 concurrency: {group: reply-engine, cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
@@ -30,7 +30,7 @@ jobs:
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           SENDERS: ${{ secrets.SENDERS }}
           DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
-          REPLY_MODE: ${{ (inputs.force_draft == 'true' && 'draft') || vars.REPLY_MODE || 'draft' }}
+          REPLY_MODE: ${{ (inputs.force_draft == 'true' && 'draft') || vars.REPLY_MODE || 'live' }}
           REPLY_AUTO_CLASSES: ${{ vars.REPLY_AUTO_CLASSES }}
           REPLY_DAILY_MAX: ${{ vars.REPLY_DAILY_MAX }}
           MY_NAME: ${{ vars.MY_NAME }}
@@ -38,5 +38,9 @@ jobs:
           EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
           MY_PHONE: ${{ vars.MY_PHONE }}
           MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
+          MY_CITY: ${{ vars.MY_CITY }}
+          WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DEV_NAME: ${{ vars.DEV_NAME }}
           DEV_PHONE: ${{ vars.DEV_PHONE }}

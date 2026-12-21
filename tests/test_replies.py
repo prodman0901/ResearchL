@@ -182,9 +182,19 @@ class Handle(unittest.TestCase):
 
     def test_salary_is_escalated_even_if_model_says_ack(self):
         p = replies.handle(msg("Thanks for applying. What is your expected CTC and notice period?"), JOB, "live", ask=ask_with("ack"), now=NOW)
-        self.assertEqual((p["action"], p["status"]), ("escalate", "needs you"))
+        self.assertEqual((p["action"], p["status"]), ("escalate", "needs you (waiting for your answer)"))      # we do not know the answers yet: ask once
         self.assertEqual(p["row"]["next_action"], "needs you")
         self.assertIn("I will confirm and get back to you", p["draft"])
+        self.assertEqual(sorted(p["needs"]), ["What is your expected CTC?", "What is your notice period?"])
+
+    def test_known_answers_are_used_without_you(self):
+        q = msg("Thanks for applying. What is your expected CTC and notice period?")
+        j = dict(JOB, answers={"expected_ctc": "20 LPA", "notice_period": "30 days"})
+        p = replies.handle(q, j, "live", ask=ask_with("ack"), now=NOW)
+        self.assertEqual((p["action"], p["status"]), ("auto", "send now"))
+        self.assertIn("My notice period is 30 days.", p["draft"]); self.assertIn("My expected CTC is 20 LPA.", p["draft"])
+        p = replies.handle(msg("Please fill this Google form: https://forms.gle/x and share your notice period"), j, "live", ask=ask_with("ack"), now=NOW)
+        self.assertEqual(p["action"], "escalate")                                                              # a form always needs you
 
     def test_ooo_postpones_to_stated_date(self):
         p = replies.handle(msg("I am out of office until 5 January 2027.", "Automatic reply: Application", headers={"Auto-Submitted": "auto-replied"}), JOB, "live", ask=ask_with("ooo_or_later", date="2027-01-05"), now=NOW)
