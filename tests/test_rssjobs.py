@@ -248,3 +248,11 @@ def test_product_leaders_parse_pattern_and_guard():
     assert ef.build("Jane Doe", "acme.com", None) == ""
     assert ef.from_text("Most common email format is {first}.{last}@acme.com", "acme.com") == "first.last" and ef.from_text("random", "acme.com") is None
     assert pl.parse_profile({"title": "Anil K - Head of Talent Acquisition - Acme | LinkedIn", "text": "acme"}, "Acme")
+
+
+def test_learn_headlines_rank_groups_and_ignore_tiny_ones():
+    import learn
+    rows = [["city", "Pune", 40, 8, 20.0, 3, 7.5, 1.9], ["city", "Mumbai", 50, 2, 4.0, 0, 0.0, 0.5], ["city", "Kochi", 3, 3, 100.0, 1, 33.0, 1.0], ["role type", "Senior Product Manager", 30, 6, 20.0, 2, 6.6, 1.6]]
+    out = learn.headlines([200, 20, 5], rows)
+    assert "Overall: 200 first emails sent, 20 people wrote back (10.0%), 5 showed interest." in out[0]
+    assert any("best Pune" in x and "weakest Mumbai" in x for x in out) and not any("Kochi" in x for x in out)      # 3 sent: not ranked

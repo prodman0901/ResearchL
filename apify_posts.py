@@ -39,11 +39,19 @@ def _load(sp):
         return {}
 
 
+LEARNED = {}          # {query_lower: weight} from learn.py (replies per query), filled by plan()
+
+
 def plan(sp, keywords, limit=None, now=None):
     """Best queries first: never-run queries, then by kept/fetched; a query with 3+ runs and 0 kept rests until a week after its last run."""
     limit = limit or QUERIES_PER_RUN
     now = now or datetime.now(timezone.utc)
     st = _load(sp) if sp is not None else {}
+    try:
+        import learn
+        LEARNED.update({k[1]: v for k, v in learn.weights(sp).items() if k[0] == "found by query"} if sp is not None else {})
+    except Exception:
+        pass
     scored = []
     for kw in keywords:
         r = st.get(kw)
@@ -56,7 +64,7 @@ def plan(sp, keywords, limit=None, now=None):
             last = now - timedelta(days=30)
         if runs >= 3 and kept == 0 and now - last < timedelta(days=7):
             continue                                                  # resting
-        scored.append(((kept + 0.5) / (fetched + 5) + (now - last).days * 0.001, kw))
+        scored.append((((kept + 0.5) / (fetched + 5) + (now - last).days * 0.001) * LEARNED.get(kw.lower(), 1.0), kw))
     scored.sort(reverse=True)
     return [kw for _, kw in scored[:limit]]
 

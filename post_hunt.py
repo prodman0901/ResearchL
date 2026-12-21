@@ -65,13 +65,28 @@ def hash_key(q):
     return hashlib.md5(q.encode()).hexdigest()
 
 
-def slice_for(now, n=PER_RUN):
+def boosted(qs, w, m, slot):
+    """m queries from `qs`, drawn from the ones whose city replied best (learned weights); the rest of the slots keep the normal rotation."""
+    cities = {k[1]: v for k, v in w.items() if k[0] == "city" and v > 1.0}
+    if not cities or m <= 0:
+        return []
+    score = lambda q: max([v for c, v in cities.items() if c and c != "?" and c in q.lower()] or [1.0])
+    top = sorted(qs, key=lambda q: -score(q))[:max(3 * m, 12)]
+    top = [q for q in top if score(q) > 1.0]
+    return [top[(slot * m + i) % len(top)] for i in range(m)] if top else []
+
+
+def slice_for(now, n=PER_RUN, w=None):
     """The queries for this half-hour slot: two thirds from the hashtag family (the best yield: ~3 posts a query), the rest from the text family. Each bank is walked in order."""
     slot = (now.timetuple().tm_yday * 48 + now.hour * 2 + (1 if now.minute >= 30 else 0))
     k = (2 * n) // 3 if n >= 3 else 0
     tags, txt = tag_bank(), bank()
     pick = lambda qs, m: [qs[(slot * m + i) % len(qs)] for i in range(m)]
-    return pick(tags, k) + pick(txt, n - k)
+    base = pick(tags, k) + pick(txt, n - k)
+    if w:                                                       # a third of the slots go to the cities whose roles got replies
+        extra = boosted(tags + txt, w, n // 3, slot)
+        if extra: base = base[:n - len(extra)] + extra
+    return list(dict.fromkeys(base))
 
 
 def reconcile(sp, allv, add_posts):
@@ -117,7 +132,11 @@ def main(qs=None):
     now = datetime.now(timezone.utc)
     allv = sp.sheet1.get_all_values()
     reconcile(sp, allv, add_posts)
-    qs = qs or slice_for(now, PER_RUN)
+    try:
+        import learn; wts = learn.weights(sp)
+    except Exception:
+        wts = {}
+    qs = qs or slice_for(now, PER_RUN, wts)
     print(f"HUNT {len(qs)} queries (bank of {len(bank())}):", *[q[:80] for q in qs], sep="\n   ")
     found = browser_search.search(qs, retries=1, pause=(3, 6))
     inbox = post_inbox.tab(sp)
