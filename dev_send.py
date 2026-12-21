@@ -83,7 +83,7 @@ def run(spreadsheet):
     dev4 = []
     for pair in re.split(r"[;\n,]+", os.environ.get("DEV_SENDERS", "")):
         if ":" in pair:
-            u, p = pair.split(":", 1); u = u.strip().lower(); pw[u] = p.strip().replace(" ", ""); dev4.append(u)
+            u, p = pair.split(":", 1); u = u.strip().strip("'\"").lower(); pw[u] = re.sub(r"[^A-Za-z0-9]", "", p); dev4.append(u)   # tolerate quotes / spaces / dashes pasted around an app password
     # job accounts: spare quota only
     jobs_left = {}
     try:
