@@ -1,0 +1,38 @@
+name: backfill-replies
+# Answers replies to our outreach (job applications and dev outreach). SAFE BY DEFAULT: REPLY_MODE defaults to 'draft', which only writes
+# proposed replies to the private sheet tab `reply_drafts` and sends nothing. To go live, set the repo variable REPLY_MODE=live (see replies.py).
+# Only mail that belongs to threads we started is read in full; logs carry counts only (this repo is public).
+on:
+  workflow_dispatch:
+concurrency: {group: reply-engine, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python backfill_replies.py
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          RESUME_PATH: resume_v2.pdf        # plain resume with the patent line, attached to new emails
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SENDERS: ${{ secrets.SENDERS }}
+          DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
+          REPLY_MODE: draft
+          REPLY_AUTO_CLASSES: ${{ vars.REPLY_AUTO_CLASSES }}
+          REPLY_DAILY_MAX: ${{ vars.REPLY_DAILY_MAX }}
+          MY_NAME: ${{ vars.MY_NAME }}
+          TARGET_ROLE: ${{ vars.TARGET_ROLE }}
+          EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
+          MY_PHONE: ${{ vars.MY_PHONE }}
+          MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
+          DEV_NAME: ${{ vars.DEV_NAME }}
+          DEV_PHONE: ${{ vars.DEV_PHONE }}
