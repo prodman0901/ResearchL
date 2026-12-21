@@ -233,3 +233,15 @@ def test_dev_email_never_quotes_the_company_name_as_a_role():
     assert dev_email.title_of(yc) == ""
     s, b = dev_send.first_email(yc, me)
     assert "hiring an Amplitude" not in b and "your Amplitude role" not in s and "Y Combinator" in b
+
+
+def test_product_leaders_parse_pattern_and_guard():
+    import product_leaders as pl
+    r = {"title": "Jane Doe - Head of Product - Acme Payments | LinkedIn", "text": "Jane Doe Head of Product at Acme Payments Bengaluru"}
+    assert pl.parse_profile(r, "Acme Payments") == ("Jane Doe", "Head of Product - Acme Payments")
+    assert pl.parse_profile({"title": "Raj K - Software Engineer - Acme | LinkedIn", "text": "acme"}, "Acme") is None
+    assert pl.parse_profile(r, "Globex") is None                                     # a different company
+    assert pl.pattern_for("acme.com", ["priya.nair@acme.com", "careers@acme.com", "hr@acme.com"]) == "first.last"
+    assert pl.pattern_for("acme.com", ["careers@acme.com", "info@acme.com"]) is None        # generic inboxes are never evidence
+    assert pl.make_email("Jane Doe", "acme.com", "first.last") == "jane.doe@acme.com"
+    assert pl.make_email("Jane Doe", "acme.com", None) == ""

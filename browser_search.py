@@ -22,6 +22,10 @@ JS = """() => {
 KEEP = re.compile(r"^https?://(?:www|in)\.linkedin\.com/(posts|feed/update)/", re.I) if not os.getenv("BS_ANY_HOST") else re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)   # main + India sites only (ru./de./es. are other countries)
 
 
+PROFILE_MODE = [False]          # True: collect linkedin.com/in/ profile links (senior product people) instead of posts
+KEEP_PROFILE = re.compile(r"^https?://(?:www|in)\.linkedin\.com/in/[^/]+/?$", re.I)
+
+
 def post_age_days(link):
     """LinkedIn post ids (activity-/share-/ugcPost- followed by 19 digits) carry the posting time: id >> 22 = unix ms."""
     m = re.search(r"(?:activity|share|ugcPost)[-:](\d{18,19})", link)
@@ -66,7 +70,7 @@ def _one(pg, eng, q, seen, res, dead):
     got = 0
     for it in items:
         link = _real(it["href"]).split("?")[0].split("#")[0]
-        if not KEEP.search(link) or link in seen:
+        if not (KEEP_PROFILE if PROFILE_MODE[0] else KEEP).search(link) or link in seen:
             continue
         age = post_age_days(link)
         if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
@@ -76,11 +80,12 @@ def _one(pg, eng, q, seen, res, dead):
     return got
 
 
-def search(queries, engines=("yahoo", "bing", "brave"), pause=(4, 8), limit=None, retries=None):
+def search(queries, engines=("yahoo", "bing", "brave"), pause=(4, 8), limit=None, retries=None, profiles=False):
     """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped).
     A query that finds nothing is retried (RETRIES, default 2) with looser wording, a fresh browser context and a growing pause."""
     from playwright.sync_api import sync_playwright
     retries = int(os.getenv("BS_RETRIES", "2")) if retries is None else retries
+    PROFILE_MODE[0] = profiles
     seen, res = set(), []
     stats = {"queries": 0, "retried": 0, "recovered": 0, "empty": 0}
     with sync_playwright() as p:
