@@ -64,5 +64,6 @@ def read(urls):
 if __name__ == "__main__":
     urls = links_from(sys.argv[1:])
     print(f"CURATED {len(urls)} links")
+    os.environ.setdefault("LENIENT_ADD", "yes")
     posts = read(urls)
     add_posts.process(posts, os.getenv("WRITE", "no") == "yes", len(urls))

@@ -64,6 +64,7 @@ def main():
             continue
         x["src"] = f"row{i}"
         posts.append(x); by_src[f"row{i}"] = i
+    os.environ.setdefault("LENIENT_ADD", "yes")
     verdicts = add_posts.process(posts, os.getenv("WRITE", "yes") == "yes", len(todo)) or {}
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     upd = []

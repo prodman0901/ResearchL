@@ -7,6 +7,7 @@ from rssjobs import classify, extract, posts as lp, db as rdb, history
 import roles
 from roles import PHARMA_RE, too_senior
 
+FOREIGN = re.compile(r"\b(united states|usa|u\.s\.|new york|san francisco|seattle|austin|boston|london|united kingdom|\buk\b|germany|berlin|france|paris|netherlands|amsterdam|dubai|uae|abu dhabi|saudi|singapore|canada|toronto|vancouver|australia|sydney|melbourne|ireland|dublin|spain|portugal|poland|brazil|mexico|japan|tokyo|hong kong|philippines|nigeria|south africa|europe|emea|apac|latam)\b", re.I)
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -66,8 +67,14 @@ def process(seen_posts, write, total=None):
         pharma = bool(PHARMA_RE.search(f"{x['title']} {x['text'][:1500]} {P['company']} {x['author']}"))
         senior = too_senior(x["text"][:3000])
         forced = os.getenv("FORCE_ADD", "no") == "yes"                 # the user asked for these links: only a missing PM role still blocks
-        verdict = "KEEP" if (rel and (forced or (P["is_hiring"] and loc and not pharma and not senior))) else "SKIP"
-        why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "pharma / life sciences" if pharma else "asks 7+ years" if senior else "no named Indian place")
+        lenient = os.getenv("LENIENT_ADD", "no") == "yes"              # links the user shares: info that is simply absent (city, experience, hiring words) never skips; only a clear mismatch does
+        foreign = bool(FOREIGN.search(f"{x['title']} {x['text'][:1500]}")) and not INDIA.search(f"{x['title']} {x['text'][:1500]}")
+        if lenient:
+            ok = bool(rel) and not pharma and not senior and not foreign
+        else:
+            ok = bool(rel) and P["is_hiring"] and loc and not pharma and not senior
+        verdict = "KEEP" if (rel and forced) or ok else "SKIP"
+        why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "pharma / life sciences" if pharma else "asks 7+ years" if senior else "outside India" if (lenient and foreign) else "no named Indian place")
         print(f"POST {verdict} {why} | {P['post_type']} | author={x['author'][:22]} ({P['author_type']}) | company={P['company'][:20]} | jobs={[(j['role'][:22], j['experience']) for j in P['jobs']][:5]} | relevant={len(rel)} | "
               f"app={P['application']['application_method']} {P['application']['application_email'][:30]} | tags={P['hashtags'][:50]} | {x['url'][:100]}")
         result[x["src"]] = (verdict, why)
@@ -107,6 +114,7 @@ def process(seen_posts, write, total=None):
 
 
 def main(links, write):
+    os.environ.setdefault("LENIENT_ADD", "yes")                    # links you share are added unless clearly wrong
     process(read(links), write, len(links))
 
 
