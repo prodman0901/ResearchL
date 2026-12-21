@@ -28,7 +28,8 @@ DAILY_MAX = core.env_int("REPLY_DAILY_MAX", 20)
 LOOKBACK = core.env_int("REPLY_LOOKBACK_DAYS", 3)
 SCAN_MAX = core.env_int("REPLY_SCAN_MAX", 600)          # inbox headers looked at per mailbox per run
 DRAFT_TAB = "reply_drafts"
-DRAFT_HEADER = ["received_at", "from", "subject", "class", "summary", "draft", "status", "incoming_id", "thread_id", "handled_at", "account", "reason"]
+DRAFT_HEADER = ["received_at", "from", "subject", "class", "summary", "draft", "status", "incoming_id", "thread_id", "handled_at", "account", "reason",
+                "their_reply", "we_sent_subject", "we_sent_body", "company", "kind"]       # the last five: the response itself and the email it answers, so the tab reads as a full conversation
 PROFILE_TAB = "reply_profile"
 LIVE_STATES = {"sent", "followup1 sent", "followup2 sent", "followup3 sent", "followup4 sent", "followup5 sent", "followup6 sent", "followup7 sent", "replied", "no_roles_now"}   # opted_out / suppressed are absent on purpose: never contacted again
 LEGACY = {"not_interested"}      # the first version stopped these on any decline; they are re-read once under the opt_out / no_roles_now split
@@ -91,6 +92,14 @@ def _tab(sp, name, header):
         ws = sp.worksheet(name)
     except Exception:
         ws = sp.add_worksheet(name, 3000, len(header)); ws.update(range_name="A1", values=[header]); ws.freeze(rows=1)
+        return ws
+    try:                                                          # an older tab with fewer columns gets the new headings added
+        have = ws.row_values(1)
+        if len(have) < len(header) and have == header[:len(have)]:
+            if ws.col_count < len(header): ws.resize(cols=len(header))
+            ws.update(range_name="A1", values=[header])
+    except Exception:
+        pass
     return ws
 
 
@@ -302,7 +311,9 @@ def run(sp):
             if key:
                 stats[key] += 1
             new_rows.append([msg["date"].strftime(core.STAMP), msg["from"], msg["subject"][:120], plan["class"], plan["summary"], plan["draft"], status,
-                             mid, thread, now.strftime(core.STAMP), user, plan["reason"]])
+                             mid, thread, now.strftime(core.STAMP), user, plan["reason"],
+                             core.strip_quotes(msg.get("text", ""))[:3000], (row.get("subject") or "")[:150], (row.get("body") or "")[:600],
+                             (row.get("company") or "")[:60], tgt["kind"]])
             done_ids.add(mid)
     if to_suppress:
         suppression.add(sp, to_suppress, "reply engine")
