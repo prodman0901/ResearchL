@@ -89,3 +89,37 @@ def archive(sp, parsed):
         c.commit(); history.export(sp, c)
     except Exception as e:
         print(f"[warn] apify archive: {str(e)[:100]}")
+
+
+# ---- daily spend cap (all Apify runs of the IST day share it) ----------------------------------------------------------------------
+DAILY_USD = float(os.getenv("APIFY_DAILY_USD") or "1.20")
+SPEND_TAB = "apify_spend"
+
+
+def _today_ist():
+    return (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
+
+
+def spent_today(sp):
+    try:
+        return sum(float(r[2] or 0) for r in sp.worksheet(SPEND_TAB).get_all_values()[1:] if len(r) > 2 and r[0] == _today_ist())
+    except Exception:
+        return 0.0
+
+
+def remaining_today(sp):
+    """Dollars still allowed today (IST) under the daily cap."""
+    return max(0.0, DAILY_USD - spent_today(sp))
+
+
+def record_spend(sp, usd, label=""):
+    if sp is None or not usd:
+        return
+    try:
+        try:
+            ws = sp.worksheet(SPEND_TAB)
+        except Exception:
+            ws = sp.add_worksheet(SPEND_TAB, 1000, 4); ws.update(range_name="A1", values=[["date_ist", "time_utc", "usd", "run"]])
+        ws.append_rows([[_today_ist(), datetime.now(timezone.utc).strftime("%H:%M"), round(float(usd), 4), label]], value_input_option="RAW", insert_data_option="INSERT_ROWS")
+    except Exception as e:
+        print(f"[warn] could not record Apify spend: {e}")

@@ -48,3 +48,19 @@ def test_query_plan_ranks_by_yield_and_rests_silent_queries(monkeypatch):
     monkeypatch.setattr(ap, "_load", lambda sp: st)
     order = ap.plan(object(), ["weak", "new_q", "silent_recent", "strong", "silent_old"], limit=10, now=now)
     assert order[0] == "new_q" and order.index("strong") < order.index("weak") and "silent_recent" not in order and "silent_old" in order
+
+
+def test_daily_apify_cap_counts_every_run_of_the_ist_day():
+    import apify_posts as ap
+
+    class Tab:
+        def __init__(self, rows): self.rows = rows
+        def get_all_values(self): return self.rows
+
+    class SP:
+        def __init__(self, rows): self.t = Tab(rows)
+        def worksheet(self, name): return self.t
+    today = ap._today_ist()
+    sp = SP([["date_ist", "time_utc", "usd", "run"], [today, "01:00", "0.50", "x"], [today, "02:00", "0.60", "y"], ["2000-01-01", "01:00", "9", "old"]])
+    assert round(ap.spent_today(sp), 2) == 1.10 and round(ap.remaining_today(sp), 2) == 0.10      # the old day does not count
+    assert ap.remaining_today(SP([["h"], [today, "01:00", "1.50", "z"]])) == 0.0

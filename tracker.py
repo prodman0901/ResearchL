@@ -331,6 +331,10 @@ def main():
     results = {}
     parsed_ok = []
     use_apify = os.getenv("USE_APIFY", "false").lower() == "true" and bool(os.getenv("APIFY_TOKEN"))
+    if use_apify and apify_posts.remaining_today(stats_sp) < 0.03:
+        print(f"Apify daily cap ${apify_posts.DAILY_USD:.2f} reached: no Apify post search in this run"); use_apify = False
+    elif use_apify:
+        apify_posts.BUDGET_USD = min(apify_posts.BUDGET_USD, apify_posts.remaining_today(stats_sp))
     kws = apify_posts.plan(stats_sp, load_keywords()) if (use_apify and os.getenv("POST_QUERIES_OFF") != "yes") else []   # Apify is OFF by default (USE_APIFY=true turns the LinkedIn post search back on); posts come from the free hunt
     if not use_apify:
         print("Apify is off (USE_APIFY!=true): LinkedIn posts come from the free post hunt")
@@ -369,6 +373,7 @@ def main():
                 seen.add(url); new_rows.append(row); added += 1
         print(f"{kw!r}: {len(posts)} kept, {added} new")
     apify_posts.record(stats_sp, results)
+    apify_posts.record_spend(stats_sp, RUN["apify_usd"], "nightly search")
     if parsed_ok:
         apify_posts.archive(stats_sp, parsed_ok)
     if os.getenv("ENABLE_LINKEDIN_FREE", "true").lower() == "true":      # LinkedIn guest job search, no Apify (li_free.py)

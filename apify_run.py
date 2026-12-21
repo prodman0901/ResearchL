@@ -7,6 +7,10 @@ def main():
     if os.getenv("USE_APIFY", "false").lower() != "true" or not os.getenv("APIFY_TOKEN"):
         print("Apify is off (USE_APIFY / APIFY_TOKEN): nothing to do"); return
     ws = tracker.open_sheet(); sp = ws.spreadsheet
+    left = apify_posts.remaining_today(sp)
+    if left < 0.03:
+        print(f"APIFYCAP daily cap ${apify_posts.DAILY_USD:.2f} reached (spent ${apify_posts.spent_today(sp):.2f} today): no Apify run until tomorrow"); return
+    apify_posts.BUDGET_USD = min(apify_posts.BUDGET_USD, left)
     kws = apify_posts.plan(sp, tracker.load_keywords())
     print(f"Apify LinkedIn post queries this run: {len(kws)} (budget ${apify_posts.BUDGET_USD})")
     results, seen, got = {}, {}, 0
@@ -31,6 +35,8 @@ def main():
         results[kw] = (len(posts), good); got += len(posts)
         print(f"{kw!r}: {len(posts)} fetched, {good} pass the first check")
     apify_posts.record(sp, results)
+    apify_posts.record_spend(sp, tracker.RUN["apify_usd"], "apify-posts")
+    print(f"APIFYCAP spent today ${apify_posts.spent_today(sp):.2f} of ${apify_posts.DAILY_USD:.2f}")
     print(f"Apify spend this run: ${tracker.RUN['apify_usd']:.3f}; {got} posts fetched, {len(seen)} to check")
     if seen:
         add_posts.process(list(seen.values()), True, len(seen))
