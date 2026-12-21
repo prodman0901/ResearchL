@@ -181,18 +181,20 @@ class Handle(unittest.TestCase):
         self.assertEqual(p["row"]["status"], "replied")
 
     def test_salary_is_escalated_even_if_model_says_ack(self):
-        p = replies.handle(msg("Thanks for applying. What is your expected CTC and notice period?"), JOB, "live", ask=ask_with("ack"), now=NOW)
+        p = replies.handle(msg("Thanks for applying. Are you available for a call tomorrow at 4pm?"), JOB, "live", ask=ask_with("ack"), now=NOW)
         self.assertEqual((p["action"], p["status"]), ("escalate", "needs you (waiting for your answer)"))      # we do not know the answers yet: ask once
         self.assertEqual(p["row"]["next_action"], "needs you")
         self.assertIn("I will confirm and get back to you", p["draft"])
-        self.assertEqual(sorted(p["needs"]), ["What is your expected CTC?", "What is your notice period?"])
+        self.assertEqual(p["needs"], ["When are you free for a call (days / times, IST)?"])
 
     def test_known_answers_are_used_without_you(self):
-        q = msg("Thanks for applying. What is your expected CTC and notice period?")
-        j = dict(JOB, answers={"expected_ctc": "20 LPA", "notice_period": "30 days"})
+        q = msg("Thanks for applying. What is your expected CTC and notice period? Are you available for a call tomorrow at 4pm?")
+        j = dict(JOB, answers={"expected_ctc": "20 LPA", "notice_period": "30 days", "availability": "I am free on weekdays after 6 pm IST."})
         p = replies.handle(q, j, "live", ask=ask_with("ack"), now=NOW)
         self.assertEqual((p["action"], p["status"]), ("auto", "send now"))
-        self.assertIn("My notice period is 30 days.", p["draft"]); self.assertIn("My expected CTC is 20 LPA.", p["draft"])
+        self.assertIn("My notice period is 30 days.", p["draft"]); self.assertIn("My expected CTC is 20 LPA.", p["draft"]); self.assertIn("weekdays after 6 pm IST", p["draft"])
+        p = replies.handle(msg("What is your notice period and expected CTC?"), JOB, "live", ask=ask_with("ack"), now=NOW)       # known from your profile settings
+        self.assertEqual(p["action"], "auto"); self.assertIn("notice period is", p["draft"])
         p = replies.handle(msg("Please fill this Google form: https://forms.gle/x and share your notice period"), j, "live", ask=ask_with("ack"), now=NOW)
         self.assertEqual(p["action"], "escalate")                                                              # a form always needs you
 
@@ -291,7 +293,7 @@ class ThreadAware(unittest.TestCase):
 
     def test_sensitive_message_gets_only_the_holding_reply(self):
         called = []
-        p = replies.handle(msg("What is your expected CTC?"), dict(JOB, thread=thread(), orig=(SUBJ, ORIG)), "live", ask=lambda *a, **k: called.append(a) or {"intent": "ack", "confidence": .95}, now=NOW)
+        p = replies.handle(msg("Are you available for a call tomorrow at 4pm?"), dict(JOB, thread=thread(), orig=(SUBJ, ORIG)), "live", ask=lambda *a, **k: called.append(a) or {"intent": "ack", "confidence": .95}, now=NOW)
         self.assertEqual(p["action"], "escalate"); self.assertIn("I will confirm and get back to you", p["draft"])
         self.assertEqual(len(called), 1)                                               # only the classifier ran, the writer was never called
 
@@ -632,7 +634,7 @@ class ZeroModelCalls(unittest.TestCase):
         core.write_reply("checkin", THEIR, "Priya", "Best regards,\nY", "f", kind="checkin", step=1, what="Payments Orchestration Product Manager", thread=thread(), orig=(SUBJ, ORIG))
         self.assertEqual(len(n), 1)                                                                  # one call per check-in
         n.clear()
-        p = replies.handle(msg("What is your expected CTC?"), dict(JOB, thread=thread()), "live", now=NOW)
+        p = replies.handle(msg("Are you available for a call tomorrow at 4pm?"), dict(JOB, thread=thread()), "live", now=NOW)
         self.assertEqual((p["action"], len(n)), ("escalate", 1))                                      # classification only; the holding reply is fixed text
         n.clear()
         p = replies.handle(msg("No openings, we will keep your CV on file."), dict(JOB, thread=thread()), "live", now=NOW)

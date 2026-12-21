@@ -42,6 +42,12 @@ def builtin(topic):
     city = os.getenv("MY_CITY", "").strip() or "Bengaluru"
     if topic == "location": return {"city": city}
     if topic == "relocation": return {"reloc": os.getenv("WORK_AUTH_LINE", "").strip() or "I am open to relocating."}
+    if topic in ("notice_period", "current_ctc", "expected_ctc"):         # the same profile values application forms already use
+        try:
+            import formfill
+            me = formfill.me(); return {"a": {"notice_period": me["notice"], "current_ctc": me["ctc"], "expected_ctc": me["ectc"]}[topic]}
+        except Exception:
+            return None
     if topic == "experience": return {"exp": os.getenv("EXPERIENCE_LINE", "").strip()} if os.getenv("EXPERIENCE_LINE", "").strip() else None
     return None
 
@@ -59,11 +65,11 @@ def plan(text, tags, answers):
         return None
     sentences, needs, miss = [], [], []
     for t in topics:
+        if t in answers:                                          # an answer you gave yourself wins over the built-in value
+            sentences.append(TOPICS[t][3].format(a=answers[t].rstrip(". "))); continue
         b = builtin(t)
         if b is not None:
-            sentences.append(TOPICS[t][3].format(**b)); continue
-        if t in answers:
-            sentences.append(TOPICS[t][3].format(a=answers[t].rstrip(". "))); continue
+            sentences.append(TOPICS[t][3].format(**{k: str(v).rstrip(". ") if k == "a" else v for k, v in b.items()})); continue
         if TOPICS[t][1]:
             needs.append(TOPICS[t][1]); miss.append(t)
     if needs:
