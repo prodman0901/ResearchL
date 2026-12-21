@@ -21,7 +21,8 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           WRITE: "yes"
           SEED_LINKS: ${{ inputs.seed }}
-          EMAILS: ${{ vars.POST_INBOX_EMAILS || 'no' }}
+          EMAILS: ${{ vars.POST_INBOX_EMAILS || 'yes' }}
+          INBOX_MAX: ${{ vars.INBOX_MAX || '40' }}
           MAIL_MODE: "queue"
           DRY_RUN: "false"
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
