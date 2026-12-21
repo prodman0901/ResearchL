@@ -1,6 +1,6 @@
 name: hourly-send
 on:
-  schedule: [{cron: "30 0 * * *"}, {cron: "7,27,47 1-18 * * *"}]    # 06:00 IST start, then (re)starts every 20 min until midnight; GitHub skips some runs, the chain below fills the gaps
+  schedule: [{cron: "30 2 * * *"}, {cron: "7,27,47 3-18 * * *"}]    # 08:00 IST start, then (re)starts every 20 min until midnight; GitHub skips some runs, the chain below fills the gaps
   workflow_dispatch:
     inputs:
       hourly_max: {description: "emails this run (default 14)", default: "14"}
@@ -34,7 +34,7 @@ jobs:
           RAMP_START_DATE: "2026-12-09"   # 9 Dec (IST) = first full day at 50; 10 Dec = 60 ... up to DAILY_MAX_TOTAL
           # the cap is counted per IST calendar day (resets at midnight IST)
           MAX_PER_DOMAIN_24H: "0"    # 0 = no per-company limit (set e.g. 2 to cap emails to one domain per 24 h)
-          SEND_WINDOW_IST: "6-24"    # emails go out from 06:00 IST until midnight; the search for new roles runs after midnight
+          SEND_WINDOW_IST: "8-24"    # emails go out from 08:00 IST until midnight; the search for new roles runs after midnight
           SMTP_USER: ${{ secrets.SMTP_USER }}
           RESUME_PATH: resume_v2.pdf        # plain resume with the patent line, attached to new emails
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # reads replies before later follow-ups (reply_core.triage_rows); without it the old 'any reply stops follow-ups' check is used

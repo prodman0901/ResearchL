@@ -13,3 +13,12 @@ def is_weekend(now=None):
         return False
     days = {int(x) for x in os.getenv("WEEKEND_DAYS", "5,6").split(",") if x.strip().isdigit()}
     return ist_now(now).weekday() in days
+
+
+def before_send_window(now=None):
+    """True before 08:00 IST (SEND_WINDOW_IST, default '8-24'): nothing is emailed overnight, by any sender."""
+    import os
+    from datetime import datetime, timedelta, timezone
+    lo, hi = (int(x) for x in (os.getenv("SEND_WINDOW_IST") or "8-24").split("-"))
+    h = ((now or datetime.now(timezone.utc)) + timedelta(hours=5, minutes=30)).hour
+    return not (lo <= h < hi)

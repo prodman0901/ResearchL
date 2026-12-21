@@ -68,8 +68,8 @@ def main():
     out.append(ensure("daily.yml", at(0, 1), at(0, 20), now, ok))                                  # job search once after 00:01 IST
     out.append(ensure("digest.yml", at(8), at(8, 25), now, ok))                                     # digest email at 08:00 IST
     out.append(ensure("devleads.yml", at(9, 10), at(9, 40), now, collect_ok, {"mode": "collect"}))  # dev-lead collection once after 09:10 IST
-    if 6 <= now.hour < 24 and now >= at(6, 10):                                                     # sending: a run in the last 35 minutes, 06:00-24:00 IST
-        out.append(ensure("send.yml", now - timedelta(minutes=35), at(6, 10), now, ok, min_gap_min=10))
+    if 8 <= now.hour < 24 and now >= at(8, 10):                                                     # sending: a run in the last 35 minutes, 08:00-24:00 IST
+        out.append(ensure("send.yml", now - timedelta(minutes=35), at(8, 10), now, ok, min_gap_min=10))
     out.append(ensure("post-hunt.yml", now - timedelta(minutes=40), day, now, ok, min_gap_min=15))   # LinkedIn post hunt: a run in the last 40 minutes, all day
     out.append(ensure("apify-posts.yml", now - timedelta(minutes=270), day, now, ok, min_gap_min=30))    # Apify LinkedIn PM-post search: a run in the last 4.5 hours, all day
     out.append(ensure("dev-hunt.yml", now - timedelta(minutes=80), day, now, ok, min_gap_min=20))      # dev-lead LinkedIn hunt: a run in the last 80 minutes, all day
