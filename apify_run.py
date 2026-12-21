@@ -1,6 +1,6 @@
 """Apify LinkedIn post search for Product Manager roles in India, run on its own schedule (apify-posts.yml). Job leads only; dev leads never use Apify.
 Posts go through the same checks as every other post (add_posts.process): India, apply-worthy PM role, no pharma / junior / 5+ years."""
-import os, sys
+import os, re, sys
 import apify_posts, add_posts, tracker
 
 def main():
@@ -19,6 +19,7 @@ _RECORDED = [False]
 
 
 def _main():
+    os.environ.setdefault("LENIENT_ADD", "yes"); os.environ.setdefault("APIFY_NO_CITY", "yes")      # no city in the search: a post with no place named is kept unless it names one abroad
     if os.getenv("USE_APIFY", "false").lower() != "true" or not os.getenv("APIFY_TOKEN"):
         print("Apify is off (USE_APIFY / APIFY_TOKEN): nothing to do"); return
     ws = tracker.open_sheet(); sp = ws.spreadsheet
@@ -27,7 +28,11 @@ def _main():
         print(f"APIFYCAP daily cap ${apify_posts.DAILY_USD:.2f} reached (spent ${apify_posts.spent_today(sp):.2f} today): no Apify run until tomorrow"); return
     apify_posts.BUDGET_USD = min(apify_posts.BUDGET_USD, left)
     import post_hunt                                         # the hunt's query banks (role x city x domain x experience, and hashtag forms) give Apify far more different searches than keywords.txt
-    pool = list(dict.fromkeys(tracker.load_keywords() + post_hunt.tag_bank() + post_hunt.bank()))
+    strip = lambda q: re.sub(r"\s*site:\S+", "", q).strip()          # the hunt's queries end in 'site:linkedin.com/posts', which is for web search, not for LinkedIn's own search
+    nocity = [f"{h} {role}" for h in post_hunt.TAG_HIRING[:4] for role in post_hunt.TAG_ROLES] + \
+             [f"{h} {role} India" for h in post_hunt.TAG_HIRING[:4] for role in post_hunt.TAG_ROLES] + \
+             [f"{h} {role} {dom}" for h in post_hunt.TAG_HIRING[:2] for role in post_hunt.TAG_ROLES[:4] for dom in post_hunt.TAG_DOMAINS]
+    pool = list(dict.fromkeys(nocity + tracker.load_keywords() + [strip(q) for q in post_hunt.tag_bank() + post_hunt.bank()]))     # searches without a city come first
     kws = apify_posts.plan(sp, pool)
     print(f"Apify LinkedIn post queries this run: {len(kws)} (budget ${apify_posts.BUDGET_USD})")
     results, seen, got = {}, {}, 0

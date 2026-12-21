@@ -21,7 +21,9 @@ def check(post):
     P = lp.parse(post.get("linkedinUrl") or post.get("url") or "", text, "", a.get("name", ""), a.get("linkedinUrl", ""), source="apify-posts")
     rel = [j for j in P["jobs"] if lp.relevant(j)]
     from roles import PHARMA_RE, too_senior
-    ok = P["is_hiring"] and rel and INDIA.search(text) and not PHARMA_RE.search(f"{text[:1500]} {P['company']}") and not too_senior(text[:3000])
+    from india import FOREIGN_RE
+    place_ok = bool(INDIA.search(text)) or (os.getenv("APIFY_NO_CITY", "yes") == "yes" and not FOREIGN_RE.search(text[:1500]))      # searches without a city: a post that names no city is kept unless it names a place abroad
+    ok = P["is_hiring"] and rel and place_ok and not PHARMA_RE.search(f"{text[:1500]} {P['company']}") and not too_senior(text[:3000])
     return bool(ok), P, rel
 
 

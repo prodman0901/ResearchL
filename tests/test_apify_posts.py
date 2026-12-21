@@ -35,7 +35,8 @@ def test_good_posts_pass():
     assert [j["role"] for j in rel] == ["PM-II"]
 
 
-def test_bad_posts_are_dropped():
+def test_bad_posts_are_dropped(monkeypatch):
+    monkeypatch.setenv("APIFY_NO_CITY", "no")                      # the strict mode: a post must name an Indian place
     for k, t in BAD.items():
         assert not ap.check(item(t))[0], k
 
@@ -64,3 +65,11 @@ def test_daily_apify_cap_counts_every_run_of_the_ist_day():
     sp = SP([["date_ist", "time_utc", "usd", "run"], [today, "01:00", "0.50", "x"], [today, "02:00", "0.60", "y"], ["2000-01-01", "01:00", "9", "old"]])
     assert round(ap.spent_today(sp), 2) == 1.10 and round(ap.remaining_today(sp), 2) == 0.10      # the old day does not count
     assert ap.remaining_today(SP([["h"], [today, "01:00", "1.50", "z"]])) == 0.0
+
+
+def test_city_free_searches_keep_posts_that_name_no_place_but_not_ones_abroad(monkeypatch):
+    monkeypatch.setenv("APIFY_NO_CITY", "yes")
+    ok = item("We are hiring! Product Manager. 4-6 years of experience in B2B SaaS. Apply: careers@acme.com")
+    assert ap.check(ok)[0]
+    abroad = item("We are hiring! Product Manager in London. 4-6 years of experience in B2B SaaS. Apply: careers@acme.com")
+    assert not ap.check(abroad)[0]

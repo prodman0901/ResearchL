@@ -36,3 +36,6 @@ def tags(tier1_only=False):
     for name, al in (TIER1 if tier1_only else ALL).items():
         out += [tag(a) for a in al.split("|") if re.fullmatch(r"[a-z ]+", a) and a not in ("ncr", "blr", "goa") and len(a) > 3][:2]
     return list(dict.fromkeys(out + ["#indiajobs", "#jobsinindia", "#hiringinindia"]))
+
+
+FOREIGN_RE = re.compile(r"\b(united states|usa|u\.s\.|new york|san francisco|seattle|austin|boston|london|united kingdom|\buk\b|germany|berlin|france|paris|netherlands|amsterdam|dubai|uae|abu dhabi|saudi|singapore|canada|toronto|vancouver|australia|sydney|melbourne|ireland|dublin|spain|portugal|poland|brazil|mexico|japan|tokyo|hong kong|philippines|nigeria|south africa|europe|emea|apac|latam)\b", re.I)
