@@ -49,7 +49,7 @@ def main():
             break
         chunk = ordered[c:c + CHUNK]
         known = sources.company_contacts(sp, [(names[k], "") for k, _ in chunk])           # new ones are looked up and remembered
-        hit = [(k, [e for e in known.get(k, []) if re.fullmatch(r"[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])@[a-z0-9.-]+\.[a-z]{2,}", e.strip().lower()) and len(e.split("@")[0]) >= 3][:2]) for k, _ in chunk]
+        hit = [(k, [e for e in known.get(k, []) if re.fullmatch(r"[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])@[a-z0-9.-]+\.[a-z]{2,}", e.strip().lower()) and len(e.split("@")[0]) >= 2][:2]) for k, _ in chunk]
         hit = [(k, e) for k, e in hit if e]
         done += len(chunk); found += len(hit)
         for k, e in hit: print("FINDER |", names[k], "|", ", ".join(e), "|", len(by[k]), "open roles")

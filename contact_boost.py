@@ -28,7 +28,7 @@ def pull(html, domain, any_person=False, context_ok=False):
     for m in sources.EMAIL_ANY.finditer(t):
         e = m.group(0).lower().strip(".")
         local = e.split("@")[0]
-        if len(local) < 3 or not re.fullmatch(r"[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])?", local) or local.startswith("non-"):
+        if len(local) < 2 or not re.fullmatch(r"[a-z0-9](?:[a-z0-9._+-]*[a-z0-9])?", local) or local.startswith("non-"):
             continue                                            # fragments such as 'non-@...' from running text
         if e in out or sources.THIRD_PARTY.search(e) or not (e.split("@")[1] == domain or e.split("@")[1].endswith("." + domain)):
             continue
