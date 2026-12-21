@@ -724,6 +724,14 @@ def collect_jobs(spreadsheet=None):
     backend = os.getenv("JOB_BACKEND", "jobspy").lower()
     fallback = os.getenv("APIFY_FALLBACK", "false").lower() == "true"
     jobs, blocked, fails = [], set(), {}
+    if os.getenv("JOBS_FREE_ONLY", "no") == "yes":                       # between nightly runs: only Google Jobs and the free / open source feeds (fast, no board scraping)
+        import more_sources
+        jobs = more_sources.collect()
+        for fn in (remotive, remoteok, hn_hiring):
+            try: jobs += fn()
+            except Exception as e: print(f"[warn] {fn.__name__} failed: {e}", file=sys.stderr)
+        print(f"Free sources: {len(jobs)} postings fetched (Google Jobs and open feeds)")
+        return jobs
     apify_fn = {"linkedin": linkedin_jobs, "indeed": indeed, "naukri": naukri}
     if os.getenv("ENABLE_JOB_BOARDS", "true").lower() == "true":
         for t in titles:

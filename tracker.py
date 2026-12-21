@@ -331,7 +331,7 @@ def main():
     results = {}
     parsed_ok = []
     use_apify = os.getenv("USE_APIFY", "false").lower() == "true" and bool(os.getenv("APIFY_TOKEN"))
-    kws = apify_posts.plan(stats_sp, load_keywords()) if use_apify else []   # Apify is OFF by default (USE_APIFY=true turns the LinkedIn post search back on); posts come from the free hunt
+    kws = apify_posts.plan(stats_sp, load_keywords()) if (use_apify and os.getenv("POST_QUERIES_OFF") != "yes") else []   # Apify is OFF by default (USE_APIFY=true turns the LinkedIn post search back on); posts come from the free hunt
     if not use_apify:
         print("Apify is off (USE_APIFY!=true): LinkedIn posts come from the free post hunt")
     print(f"LinkedIn post queries this run: {len(kws)}")
