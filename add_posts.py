@@ -66,7 +66,7 @@ def process(seen_posts, write, total=None):
         pharma = bool(PHARMA_RE.search(f"{x['title']} {x['text'][:1500]} {P['company']} {x['author']}"))
         senior = too_senior(x["text"][:3000])
         verdict = "KEEP" if P["is_hiring"] and rel and loc and not pharma and not senior else "SKIP"
-        why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "pharma / life sciences" if pharma else "asks 5+ years" if senior else "no named Indian place")
+        why = "" if verdict == "KEEP" else ("not hiring" if not P["is_hiring"] else "no relevant PM role" if not rel else "pharma / life sciences" if pharma else "asks 7+ years" if senior else "no named Indian place")
         print(f"POST {verdict} {why} | {P['post_type']} | author={x['author'][:22]} ({P['author_type']}) | company={P['company'][:20]} | jobs={[(j['role'][:22], j['experience']) for j in P['jobs']][:5]} | relevant={len(rel)} | "
               f"app={P['application']['application_method']} {P['application']['application_email'][:30]} | tags={P['hashtags'][:50]} | {x['url'][:100]}")
         result[x["src"]] = (verdict, why)

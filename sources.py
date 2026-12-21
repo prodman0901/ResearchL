@@ -814,7 +814,7 @@ def keep_job(j, any_location=False):
         return False
     if os.getenv("TARGET_LEVEL_ONLY", "true") == "true" and wrong_level(title):
         return False                                   # only Product Manager / Senior Product Manager level roles
-    if os.getenv("MAX_MIN_YEARS", "5") != "0" and too_senior(f"{title}. {j['desc'][:6000]}", int(os.getenv("MAX_MIN_YEARS", "5"))):
+    if os.getenv("MAX_MIN_YEARS", "7") != "0" and too_senior(f"{title}. {j['desc'][:6000]}", int(os.getenv("MAX_MIN_YEARS", "7"))):
         return False                                   # asks for 5+ years as the minimum
     if PHARMA_RE.search(f"{head} {j['desc'][:800]}"):
         return False

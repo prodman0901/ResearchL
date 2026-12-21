@@ -118,8 +118,8 @@ def year_mentions(text):
     return out
 
 
-def too_senior(text, limit=5):
-    """True when ANY mention asks for at least `limit` years as its minimum. A range such as 3-6 years (minimum 3) is fine."""
+def too_senior(text, limit=int(__import__("os").getenv("MAX_MIN_YEARS") or "7")):
+    """True when ANY mention asks for at least `limit` years (default 7) as its minimum. 5+ and 3-6 years are fine; 7+ is too senior."""
     return any(a >= limit for a in year_mentions(text))
 
 

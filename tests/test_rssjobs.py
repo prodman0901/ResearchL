@@ -128,7 +128,7 @@ def test_assistant_pm_is_junior_and_pharma_senior_posts_fail_the_check():
     assert excluded("WE ARE HIRING | ASSISTANT PRODUCT MANAGER \u2013 SCHOOL EDUCATION")
     assert not excluded("PRODUCT MANAGER & ASSOCIATE PRODUCT MANAGER | BANGALORE")
     assert PHARMA_RE.search("Product Manager | Cadila Pharmaceuticals | Ahmedabad")
-    assert too_senior("Product Manager 5\u201310 Years") and not too_senior("Product Manager 3\u20136 Years")
+    assert too_senior("Product Manager 7\u201310 Years") and not too_senior("Product Manager 5+ Years") and not too_senior("Product Manager 3\u20136 Years")
 
 
 def test_hashtag_bank_and_host_filter():
