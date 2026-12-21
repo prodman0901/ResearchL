@@ -4,6 +4,21 @@ import os, sys
 import apify_posts, add_posts, tracker
 
 def main():
+    try:
+        _main()
+    finally:                                                    # spend is recorded even when the run crashes, so retries never overshoot the daily cap
+        try:
+            if tracker.RUN['apify_usd'] and not _RECORDED[0]:
+                import apify_posts
+                apify_posts.record_spend(tracker.open_sheet().spreadsheet, tracker.RUN['apify_usd'], 'apify-posts (crashed)')
+        except Exception:
+            pass
+
+
+_RECORDED = [False]
+
+
+def _main():
     if os.getenv("USE_APIFY", "false").lower() != "true" or not os.getenv("APIFY_TOKEN"):
         print("Apify is off (USE_APIFY / APIFY_TOKEN): nothing to do"); return
     ws = tracker.open_sheet(); sp = ws.spreadsheet
@@ -35,7 +50,7 @@ def main():
         results[kw] = (len(posts), good); got += len(posts)
         print(f"{kw!r}: {len(posts)} fetched, {good} pass the first check")
     apify_posts.record(sp, results)
-    apify_posts.record_spend(sp, tracker.RUN["apify_usd"], "apify-posts")
+    apify_posts.record_spend(sp, tracker.RUN["apify_usd"], "apify-posts"); _RECORDED[0] = True
     print(f"APIFYCAP spent today ${apify_posts.spent_today(sp):.2f} of ${apify_posts.DAILY_USD:.2f}")
     print(f"Apify spend this run: ${tracker.RUN['apify_usd']:.3f}; {got} posts fetched, {len(seen)} to check")
     if seen:
