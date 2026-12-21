@@ -19,7 +19,8 @@ for link, r in latest.items():
     if link in applied or "needs answers" not in r[5]: continue
     row = by_link.get(link)
     if row and g(row, "status").startswith(("Applied", "Emailed", "Follow", "Replied", "Opted", "Not interested")): continue
-    qs = {formfill.norm_q(q) for q in tq.questions_from_reason(r[5])}
+    who = formfill.me()
+    qs = {formfill.norm_q(q) for q in tq.questions_from_reason(r[5]) if formfill.qa(q, who) is None}      # a question the built-in rules answer now is not a blocker any more
     qs = {q for q in qs if q and not any(a and a in q for a in answered)}
     if qs: need[link] = qs
 india = lambda l: bool(by_link.get(l)) and "india" in g(by_link[l], "country").lower()
