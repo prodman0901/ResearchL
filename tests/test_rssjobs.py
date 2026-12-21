@@ -224,3 +224,12 @@ def test_dev_email_centres_on_the_requirement_and_filters_non_fits():
     assert not dev_email.fit(dict(pitch="automation", company="UiPath", signal="Commercial Account Executive. Life at UiPath", source="RemoteOK"))
     assert not dev_email.fit(dict(pitch="tender_eoi", company="x", signal="Access to Information", source="Tender portal Seychelles"))
     assert dev_email.fit(dict(pitch="tender_eoi", company="x", signal="Supply of a web portal for the ministry", source="Tender portal India"))
+
+
+def test_dev_email_never_quotes_the_company_name_as_a_role():
+    import dev_send, dev_email
+    me = dev_send.ident()
+    yc = dict(pitch="saas_build", name="", company="Amplitude", signal="Amplitude. Digital Analytics Platform Since graduating from YC", source="YC hiring", country="")
+    assert dev_email.title_of(yc) == ""
+    s, b = dev_send.first_email(yc, me)
+    assert "hiring an Amplitude" not in b and "your Amplitude role" not in s and "Y Combinator" in b

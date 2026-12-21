@@ -96,7 +96,7 @@ def domain_line(text):
     return next((line for pat, line in DOMAIN if re.search(pat, t)), "")
 
 
-JOB_SRC = re.compile(r"^(HN|YC|RemoteOK|Jobicy|Arbeitnow|Himalayas|LinkedIn|WeWorkRemotely|Remotive)", re.I)
+JOB_SRC = re.compile(r"^(HN|RemoteOK|Jobicy|Arbeitnow|Himalayas|LinkedIn|WeWorkRemotely|Remotive)", re.I)
 THEMES = [  # (pattern, what the work is, what we noticed, what you get first, pitch key)
     (r"fraud|risk|aml|kyc|chargeback", "fraud and risk analytics", "Fraud models rarely fail on the algorithm; they fail on late or inconsistent data, so event timing and lineage come before any model tuning.", "a map of your fraud signals with their latency and gaps, plus the first 3 fixes", "data_pipeline"),
     (r"forward[- ]deployed|\bfde\b|solutions? engineer|solution architect", "customer-embedded engineering", "Embedded work stalls on integrations, not features: access, data quality and change management are the three blockers in almost every enterprise rollout.", "an integration-readiness checklist for your next customer rollout", "fde"),
@@ -146,7 +146,10 @@ def title_of(l):
     t = re.split(r"\. | - Job Summary|: ", t)[0] if len(t) > 90 else t
     t = re.split(r"\.\s", t)[0]
     t = re.sub(r"\s*\((m/f/d|all genders|m/w/d)\)", "", t, flags=re.I)
-    return t[:80].strip(" -|")
+    t = t[:80].strip(" -|")
+    if co and t.lower().rstrip(". ").startswith(co.split()[0]) and len(t) <= len(co) + 4:
+        return ""                                   # the headline is only the company name: no role to quote
+    return t
 
 
 def theme_of(l):
@@ -177,7 +180,7 @@ def subject_for(l):
     sig = re.sub(r"\s+", " ", (l.get("signal") or "")).strip()
     if l["pitch"] == "tender_eoi":
         return f"Expression of interest: {(sig or 'your notice')[:70]}"
-    th = theme_of(l)
+    th = theme_of(l) if not (l.get("source") or "").startswith("YC") else None
     if is_job(l) and title_of(l):
         t = title_of(l)[:55]
         return f"{co}: your {t} role, delivered as a project" if co else f"Your {t} role, delivered as a project"
@@ -194,7 +197,7 @@ def build(l, me):
     key = l["pitch"]
     first = (l.get("name") or "").split()[0].title() if (l.get("name") or "").split() else ""
     portfolio = company_link()
-    th = theme_of(l)
+    th = theme_of(l) if not (l.get("source") or "").startswith("YC") else None
     need, ins, act = (th[0], th[1], th[2]) if th else (PITCHES(key), INSIGHT.get(key, INSIGHT["saas_build"]), ACTION.get(key, ACTION["saas_build"]))
     ekey = th[3] if th else key
     ex = EXAMPLE.get(ekey, EXAMPLE["saas_build"])
@@ -217,6 +220,9 @@ def build(l, me):
     if is_job(l) and title:
         opener = (f"I saw {co or 'your team'} is hiring {_a(title)} {title}. That is {need} work, and a full hire takes months while this scope can start next week as a fixed project.")
         nxt = f"reply 'yes' and I will send a one-page outline for the {title[:50]} scope"
+    elif src.startswith("YC"):
+        opener = f"I saw {co or 'your company'} is hiring on the Y Combinator jobs board. If {need} is on the roadmap, a fixed-scope project can start next week while the hiring runs."
+        nxt = "reply 'yes' and I will send a one-page outline"
     elif src.startswith("Funding"):
         opener = f"Congratulations on the news: {title or (co + ' funding')}. New capital usually means shipping faster{(', and ' + need + ' is where we help') if th else ''}."
         nxt = "reply 'yes' or pick a 20-minute slot this week"
