@@ -5,6 +5,7 @@ on:
       mode: {description: "level | years | size", default: "level"}
       apply: {description: "yes = remove them (rows are saved to a tab first); anything else = dry run", default: "no"}
 concurrency: {group: apply-batch, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

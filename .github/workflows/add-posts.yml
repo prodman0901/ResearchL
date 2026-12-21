@@ -6,6 +6,7 @@ on:
       write: {description: "yes = add to the sheet and history tabs; anything else = preview only", default: "no"}
       emails: {description: "yes = also queue first emails for posts that carry an address", default: "no"}
 concurrency: {group: sheet-write, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   add:
     runs-on: ubuntu-latest

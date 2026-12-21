@@ -2,6 +2,7 @@ name: Add leads
 on:
   workflow_dispatch:
 concurrency: {group: sheet-write, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   add:
     runs-on: ubuntu-latest

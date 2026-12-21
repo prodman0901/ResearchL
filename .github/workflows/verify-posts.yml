@@ -4,6 +4,7 @@ on:
     inputs:
       urls: {description: "space-separated post URLs", required: true}
 concurrency: {group: diag-verify-posts, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   verify:
     runs-on: ubuntu-latest

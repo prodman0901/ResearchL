@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "27 */4 * * *"
 concurrency: {group: sheet-write, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   hunt:
     runs-on: ubuntu-latest

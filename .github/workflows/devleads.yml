@@ -8,6 +8,7 @@ on:
     - cron: "40 3 * * *"          # collect once a day (09:10 IST)
     - cron: "17 4-15/2 * * *"     # send every 2 hours (only does anything once DEV_SEND=true)
 # Every job below is independent and runs at the same time; none waits for another.
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   posts:
     if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}

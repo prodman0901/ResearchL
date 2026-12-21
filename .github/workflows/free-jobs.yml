@@ -10,6 +10,7 @@ concurrency:
 permissions:
   actions: write
   contents: read
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

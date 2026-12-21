@@ -3,6 +3,7 @@ on:
   schedule: [{cron: "20 */3 * * *"}]
   workflow_dispatch:
 concurrency: {group: li-resolve, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   migrate:
     runs-on: ubuntu-latest

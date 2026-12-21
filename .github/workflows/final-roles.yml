@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "40 */6 * * *"
 concurrency: {group: diag-final-roles, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   build:
     runs-on: ubuntu-latest

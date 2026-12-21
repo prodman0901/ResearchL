@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       url: {description: "form page to inspect (read-only)", default: ""}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   probe:
     runs-on: ubuntu-latest

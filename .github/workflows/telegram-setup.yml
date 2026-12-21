@@ -1,5 +1,6 @@
 name: Telegram setup
 on: workflow_dispatch
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   chat-id:
     runs-on: ubuntu-latest

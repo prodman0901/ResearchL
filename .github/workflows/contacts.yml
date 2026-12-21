@@ -4,6 +4,7 @@ on:
     inputs:
       mode: {description: "export = list of companies to look up in Apollo; import = read tab apollo_import into the contact book", default: "export"}
 concurrency: {group: contacts, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

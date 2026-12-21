@@ -10,6 +10,7 @@ on:
       force_draft: {description: "true = ignore the REPLY_MODE variable and run in draft mode (sends nothing)", default: "false"}
 concurrency: {group: reply-engine, cancel-in-progress: false}
 permissions: {contents: read}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

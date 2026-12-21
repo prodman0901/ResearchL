@@ -1,6 +1,7 @@
 name: send-alert-links
 on: workflow_dispatch
 concurrency: {group: send-alert-links, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   send:
     runs-on: ubuntu-latest

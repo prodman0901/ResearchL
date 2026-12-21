@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 concurrency: {group: telegram-poll, cancel-in-progress: false}
 permissions: {contents: read, actions: write}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   poll:
     runs-on: ubuntu-latest

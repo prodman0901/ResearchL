@@ -9,6 +9,7 @@ on:
       shards: {description: "parallel jobs (1-20)", default: "4"}
 concurrency: {group: apply-batch, cancel-in-progress: false}     # one pass at a time: two passes overlapping applied twice to the same job
 permissions: {contents: read, actions: read}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   plan:
     runs-on: ubuntu-latest

@@ -8,6 +8,7 @@ on:
       write: {description: "yes = put the addresses on the sheet rows and queue first emails; anything else = look up and list only", default: "yes"}
 concurrency: {group: finders, cancel-in-progress: false}
 permissions: {contents: read, actions: write}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   add:
     runs-on: ubuntu-latest

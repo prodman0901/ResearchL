@@ -4,6 +4,7 @@ on:
     inputs:
       queries: {description: "how many search queries", default: "30"}
 concurrency: {group: diag-find-posts, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   find:
     runs-on: ubuntu-latest

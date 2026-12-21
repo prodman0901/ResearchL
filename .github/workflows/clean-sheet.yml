@@ -6,6 +6,7 @@ on:
         description: "yes = backup and reorder; anything else = dry run"
         default: "no"
 concurrency: {group: diag-clean-sheet, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   migrate:
     runs-on: ubuntu-latest

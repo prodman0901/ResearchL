@@ -6,6 +6,7 @@ on:
     inputs:
       dry: {description: "true = print only, write nothing to the sheet", default: "false"}
 concurrency: {group: intel, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

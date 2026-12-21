@@ -10,6 +10,7 @@ on:
       demo: {description: "N = make N sample resumes for different countries under r/demo and write nothing to the sheet (0 = normal run)", default: "0"}
 concurrency: {group: resumes, cancel-in-progress: false}
 permissions: {contents: write, actions: write}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

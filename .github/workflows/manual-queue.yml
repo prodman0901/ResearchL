@@ -2,6 +2,7 @@ name: manual-queue
 on:
   workflow_dispatch:
 concurrency: {group: diag-funnel-today, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   migrate:
     runs-on: ubuntu-latest

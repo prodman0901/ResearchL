@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 concurrency: {group: apply-watch, cancel-in-progress: false}
 permissions: {contents: read, actions: read}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   watch:
     runs-on: ubuntu-latest

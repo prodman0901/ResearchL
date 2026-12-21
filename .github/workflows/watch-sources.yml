@@ -9,6 +9,7 @@ on:
       emails: {description: "yes = also queue first emails for posts that carry an address", default: "no"}
       force: {description: "yes = keep even without an Indian city / pharma / 7+ years (you asked for these)", default: "no"}
 concurrency: {group: sheet-write, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   add:
     runs-on: ubuntu-latest

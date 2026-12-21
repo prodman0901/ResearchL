@@ -3,6 +3,7 @@ on:
   schedule: [{cron: "30 20 * * *"}]         # 02:00 IST: learns from the day's applications before the morning batch
   workflow_dispatch:
 concurrency: {group: apply-learner, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   learn:
     runs-on: ubuntu-latest

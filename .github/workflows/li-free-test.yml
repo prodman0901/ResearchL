@@ -2,6 +2,7 @@ name: li-free-test
 on:
   workflow_dispatch:
 permissions: {contents: read}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   test:
     runs-on: ubuntu-latest

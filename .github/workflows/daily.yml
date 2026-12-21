@@ -6,6 +6,7 @@ on:
       paid_boards: {description: "Also run the Apify-only boards (iimjobs, Instahyre, Shine, GulfTalent)", default: "false"}
 concurrency: {group: daily-search, cancel-in-progress: false}
 permissions: {actions: write, contents: read}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest

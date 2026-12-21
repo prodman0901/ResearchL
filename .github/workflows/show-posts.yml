@@ -6,6 +6,7 @@ on:
       script: {description: "show_posts.py, diag_posts.py or clean_bad_posts.py", default: "show_posts.py"}
       apply: {description: "yes = clean_bad_posts.py deletes the rows it lists", default: "no"}
 concurrency: {group: sheet-write, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   show:
     runs-on: ubuntu-latest

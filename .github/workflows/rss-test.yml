@@ -2,6 +2,7 @@ name: RSS test
 on:
   workflow_dispatch:
 concurrency: {group: diag-rss-test, cancel-in-progress: false}
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   test:
     runs-on: ubuntu-latest

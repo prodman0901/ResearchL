@@ -1,5 +1,6 @@
 name: probe-sources
 on: {workflow_dispatch: {}}       # manual: checks which free job sources work from GitHub's servers. Costs nothing, touches no sheet.
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   probe:
     runs-on: ubuntu-latest

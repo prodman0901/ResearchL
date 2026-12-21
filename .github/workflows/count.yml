@@ -1,6 +1,7 @@
 name: resume-count
 # Read-only: counts how many sheet rows are eligible for a tailored resume. Writes nothing, publishes nothing.
 on: workflow_dispatch
+env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   run:
     runs-on: ubuntu-latest
