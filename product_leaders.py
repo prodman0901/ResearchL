@@ -17,16 +17,28 @@ MAX_EMAILS = int(os.getenv("LEADERS_EMAILS", "20"))
 GENERIC = {"info", "contact", "hello", "support", "help", "sales", "admin", "careers", "career", "jobs", "hr", "hiring", "talent", "recruiting", "recruitment", "people", "team", "office", "mail", "work", "press", "legal", "accounts", "billing", "enquiry", "enquiries"}
 
 
+CRUMB = re.compile(r"^\s*(?:LinkedIn|Linkedin)?\s*(?:https?://\S+)?(?:\s*[\u203a>]\s*[^\s]+)*\s*", re.I)
+JUNIOR = re.compile(r"intern\b|trainee|student|fresher", re.I)
+
+
+def clean_title(raw):
+    """'LinkedIn https://in.linkedin.com > in > slug Jane Doe - Head of Product at Acme | LinkedIn' -> 'Jane Doe - Head of Product at Acme'."""
+    t = re.sub(r"\s+", " ", raw or "")
+    t = CRUMB.sub("", t, count=1)
+    t = re.sub(r"\s*[|\u2013\u2014]?\s*LinkedIn.*$", "", t, flags=re.I).strip()
+    return t
+
+
 def parse_profile(r, company):
-    """(person, title) from a search hit 'Jane Doe - Head of Product - Acme | LinkedIn'; None when it is not a senior product person at this company."""
-    t = re.sub(r"\s*[|\u2013\u2014]\s*LinkedIn.*$", "", r.get("title") or "", flags=re.I).strip()
+    """(person, title) from a search hit such as 'Jane Doe - Head of Product at Acme | LinkedIn'; None when it is not a senior product / HR / talent person at this company."""
+    t = clean_title(r.get("title") or "") or clean_title((r.get("text") or "")[:200])
     parts = [x.strip() for x in re.split(r"\s+[-\u2013\u2014]\s+", t) if x.strip()]
     if len(parts) < 2:
         return None
-    person, title = parts[0], " - ".join(parts[1:])
+    person, title = re.sub(r"\s*\(.*?\)", "", parts[0]).strip(), " - ".join(parts[1:])
     blob = f"{t} {r.get('text', '')}".lower()
     first = re.sub(r"[^a-z0-9 ]", " ", company.lower()).split()[0] if company.split() else ""
-    if not (SENIOR.search(title) or SENIOR.search(blob[:200])) or len(person.split()) < 2 or len(person) > 40 or not first or first not in blob:
+    if not SENIOR.search(title) or JUNIOR.search(title) or len(person.split()) < 2 or len(person) > 40 or not first or first not in blob:
         return None
     return person, title[:90]
 
@@ -124,7 +136,7 @@ def main():
         for person, title, link in found[:3]:
             em = ef.build(person, dom, pat) if dom and pat else ""
             out.append([c, person, title, link, dom, em, f"inferred ({pat}): {src}" if em else "no address pattern known", "email queued" if em and len(queue) < MAX_EMAILS else ("profile only" if not em else "email later"), from_utc])
-            print(f"LEADERS | {c} | {person} | {title} | {link.split('/in/')[-1][:30]} | {em or '-'}")
+            print(f"LEADERS | {c} | {''.join(w[0] for w in person.split())[:3]}. | {title[:60]} | {'email inferred' if em else 'profile only'}")      # initials only: the log is public, the names are in tab product_leaders
             if em and len(queue) < MAX_EMAILS and open_rows.get(c):
                 role = list(open_rows[c][0]) + [""] * (len(h) - len(open_rows[c][0]))
                 role[ix["emails"]] = em; role[ix["author"]] = person; role[ix["reach_via"]] = "Email"; role[ix["contact_found"]] = "yes"

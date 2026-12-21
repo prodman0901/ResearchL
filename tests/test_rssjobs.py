@@ -261,3 +261,13 @@ def test_learn_headlines_rank_groups_and_ignore_tiny_ones():
 def test_more_sources_module_imports_and_lists_google_jobs():
     import more_sources                                   # a bad import order here silently disabled Google Jobs and every extra source
     assert "google_jobs" in [n for n, _ in more_sources.SOURCES] and more_sources.INDIA_OR_REMOTE.search("Pune, Maharashtra")
+
+
+def test_product_leaders_parse_real_search_result_shapes():
+    import product_leaders as pl
+    r = {"title": "LinkedIn https://in.linkedin.com \u203a in \u203a rahul9b71 Rahul Sharma - VP, Product @Abhibus (Bus Vertical @ixigo ... | Linkedin", "text": ""}
+    assert pl.parse_profile(r, "Abhibus") == ("Rahul Sharma", "VP, Product @Abhibus (Bus Vertical @ixigo ...")
+    r2 = {"title": "Linkedin https://in.linkedin.com \u203a in \u203a kriti-nayak-b03206212 Kriti Nayak - Talent Acquisition Executive at NetConnect ...", "text": ""}
+    assert pl.parse_profile(r2, "NetConnect")[0] == "Kriti Nayak"
+    assert pl.parse_profile({"title": "Linkedin https://in.linkedin.com \u203a in \u203a x Jo Li - Talent Intern at NetConnect | LinkedIn", "text": ""}, "NetConnect") is None
+    assert pl.parse_profile({"title": "Linkedin https://in.linkedin.com \u203a in \u203a y Ann Roy - Performance & Growth Marketing at NetConnect", "text": ""}, "NetConnect") is None
