@@ -112,12 +112,7 @@ def main():
     h.append("<h3>Dev outreach sent (first emails)</h3>" + (table(d_sent, [
         ("To", lambda r: esc(r.get("email"), 45)), ("Company", lambda r: esc(r.get("company"), 35)), ("Pitch", lambda r: esc(r.get("pitch"), 18)),
         ("Country", lambda r: esc(r.get("country"), 18)), ("Subject", lambda r: esc(r.get("subject"), 60))]) if d_sent else "<p><i>none (dev outreach is off until DEV_SEND is set)</i></p>"))
-    try:
-        import learn
-        L = learn.summary_lines(sp)
-        if L: h.insert(1, "<h3>What is working (from replies so far)</h3><ul>" + "".join(f"<li>{esc(x, 200)}</li>" for x in L) + "</ul>")
-    except Exception:
-        L = []
+    L = []
     body = "<html><body style='font-family:Arial,sans-serif'>" + "".join(h) + "</body></html>"
 
     msg = EmailMessage()

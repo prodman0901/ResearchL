@@ -47,11 +47,6 @@ def plan(sp, keywords, limit=None, now=None):
     limit = limit or QUERIES_PER_RUN
     now = now or datetime.now(timezone.utc)
     st = _load(sp) if sp is not None else {}
-    try:
-        import learn
-        LEARNED.update({k[1]: v for k, v in learn.weights(sp).items() if k[0] == "found by query"} if sp is not None else {})
-    except Exception:
-        pass
     scored = []
     for kw in keywords:
         r = st.get(kw)

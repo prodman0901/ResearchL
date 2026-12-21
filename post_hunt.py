@@ -132,11 +132,7 @@ def main(qs=None):
     now = datetime.now(timezone.utc)
     allv = sp.sheet1.get_all_values()
     reconcile(sp, allv, add_posts)
-    try:
-        import learn; wts = learn.weights(sp)
-    except Exception:
-        wts = {}
-    qs = qs or slice_for(now, PER_RUN, wts)
+    qs = qs or slice_for(now, PER_RUN)                          # learned weights are switched off: the normal rotation only
     print(f"HUNT {len(qs)} queries (bank of {len(bank())}):", *[q[:80] for q in qs], sep="\n   ")
     found = browser_search.search(qs, retries=1, pause=(3, 6))
     inbox = post_inbox.tab(sp)
