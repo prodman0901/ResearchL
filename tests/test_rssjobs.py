@@ -293,8 +293,8 @@ def test_dev_send_priority_tender_then_community_then_funding_then_stale_then_hi
 
 def test_strict_pm_title_blocks_analysts_owners_and_growth_managers():
     from roles import strict_pm_title as ok
-    assert ok("Product Manager") and ok("Senior Product Manager") and ok("Technical Product Manager") and ok("AI Product Manager") and ok("Product Manager / Power BI Expert") and ok("PM-II")
-    assert not ok("Product Analyst") and not ok("Senior Product Owner") and not ok("Growth Manager") and not ok("Product Designer") and not ok("Data Analyst") and not ok("Associate Product Manager")
+    assert ok("Product Manager") and ok("Senior Product Manager") and ok("Technical Product Manager") and ok("AI Product Manager") and ok("Product Manager / Power BI Expert") and ok("PM-II") and ok("Product Owner") and ok("Senior Product Owner")
+    assert not ok("Product Analyst") and not ok("Associate Product Owner") and not ok("Growth Manager") and not ok("Product Designer") and not ok("Data Analyst") and not ok("Associate Product Manager")
     assert not ok("Product Marketing Manager") and not ok("Program Manager")
 
 

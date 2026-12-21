@@ -26,7 +26,9 @@ def _main():
     if left < 0.03:
         print(f"APIFYCAP daily cap ${apify_posts.DAILY_USD:.2f} reached (spent ${apify_posts.spent_today(sp):.2f} today): no Apify run until tomorrow"); return
     apify_posts.BUDGET_USD = min(apify_posts.BUDGET_USD, left)
-    kws = apify_posts.plan(sp, tracker.load_keywords())
+    import post_hunt                                         # the hunt's query banks (role x city x domain x experience, and hashtag forms) give Apify far more different searches than keywords.txt
+    pool = list(dict.fromkeys(tracker.load_keywords() + post_hunt.tag_bank() + post_hunt.bank()))
+    kws = apify_posts.plan(sp, pool)
     print(f"Apify LinkedIn post queries this run: {len(kws)} (budget ${apify_posts.BUDGET_USD})")
     results, seen, got = {}, {}, 0
     for kw in kws:

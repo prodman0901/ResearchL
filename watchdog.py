@@ -71,7 +71,7 @@ def main():
     if 8 <= now.hour < 21 and now >= at(8, 10):                                                     # sending: a run in the last 35 minutes, 08:00-21:00 IST
         out.append(ensure("send.yml", now - timedelta(minutes=35), at(8, 10), now, ok, min_gap_min=10))
     out.append(ensure("post-hunt.yml", now - timedelta(minutes=40), day, now, ok, min_gap_min=15))   # LinkedIn post hunt: a run in the last 40 minutes, all day
-    out.append(ensure("apify-posts.yml", now - timedelta(minutes=75), day, now, ok, min_gap_min=30))    # Apify LinkedIn PM-post search: a run in the last 75 minutes, all day
+    out.append(ensure("apify-posts.yml", now - timedelta(minutes=200), day, now, ok, min_gap_min=30))    # Apify LinkedIn PM-post search: a run in the last 3h20m, all day
     out.append(ensure("dev-hunt.yml", now - timedelta(minutes=80), day, now, ok, min_gap_min=20))      # dev-lead LinkedIn hunt: a run in the last 80 minutes, all day
     # GitHub switches scheduled workflows off after 60 days without repo activity: switch them back on
     for w in (api("actions/workflows") or {}).get("workflows", []):

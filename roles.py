@@ -136,13 +136,13 @@ def wrong_level(title):
 
 
 # ---- strict Product Manager title: used before ANY post / job is added or emailed ------------------------------------------------------
-PM_TITLE_RE = re.compile(r"\bproduct (?:manager|management|mgr)\b|\bPM[- ]?(?:II|2|III|3)\b|\b(?:sr|senior|technical|ai|principal|staff)\.? ?PM\b|\bproduct lead\b", re.I)
-NOT_PM_RE = re.compile(r"analyst|analytics|data scien|\bowner\b|designer|marketing|\bgrowth manager\b|engineer|developer|operations|sales|support|recruit|executive|\bintern|associate|consultant|program(?:me)? manager|project manager|business manager|account manager|content|\bhr\b|talent", re.I)
+PM_TITLE_RE = re.compile(r"\bproduct (?:manager|management|mgr|owner)s?\b|\bPM[- ]?(?:II|2|III|3)\b|\b(?:sr|senior|technical|ai|principal|staff)\.? ?PM\b|\bproduct lead\b", re.I)
+NOT_PM_RE = re.compile(r"analyst|analytics|data scien|designer|marketing|\bgrowth manager\b|engineer|developer|operations|sales|support|recruit|executive|\bintern|associate|consultant|program(?:me)? manager|project manager|business manager|account manager|content|\bhr\b|talent", re.I)
 
 
 def strict_pm_title(title):
-    """True only for a real Product Manager title (Senior / Technical / AI / PM-II ...). 'Product Analyst', 'Product Owner', 'Growth Manager', 'Product Designer' are not.
+    """True only for a real Product Manager title (Senior / Technical / AI / PM-II ...). 'Product Analyst', 'Growth Manager', 'Product Designer' are not; a Product Owner is.
     A title such as 'Product Manager / Power BI Expert' counts by its first part."""
     t = re.split(r"\s*[/|]\s*", (title or "").strip())[0] if title else ""
     t = re.sub(r"^[^A-Za-z]+", "", t)
-    return bool(PM_TITLE_RE.search(t)) and not (NOT_PM_RE.search(t) and not re.search(r"product manager|product management", t, re.I)) and not wrong_level(t)
+    return bool(PM_TITLE_RE.search(t)) and not (NOT_PM_RE.search(t) and not re.search(r"product manager|product management|product owner", t, re.I)) and not wrong_level(t)

@@ -1,8 +1,10 @@
 name: Apify posts
 on:
   workflow_dispatch:
+    inputs:
+      posted: {description: "how far back each search looks: 1h, 24h, week", default: "24h"}
   schedule:
-    - cron: "27 * * * *"
+    - cron: "27 */3 * * *"
 concurrency: {group: apify-run, cancel-in-progress: false}
 env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
@@ -25,6 +27,7 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           EMAILS: ${{ vars.POST_HUNT_EMAILS || 'yes' }}
+          POSTED_LIMIT: ${{ inputs.posted || '24h' }}
           USE_APIFY: "true"
           APIFY_POSTS_ONLY: "true"
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
