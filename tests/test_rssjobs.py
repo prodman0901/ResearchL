@@ -204,9 +204,23 @@ def test_dev_email_is_catalit_only_hyperlinked_and_personal():
     plain, html = dev_email.render(reply_core.localize(body, "Germany"))
     assert "Acme" in subj and plain.startswith("Dear Anna,")
     assert 'href="https://prodman0901.github.io/catalitai"' in html
-    assert "similar projects" in plain and "Anaflux" in plain and "audit trail" in plain
+    assert "similar projects" in plain and "Anaflux" not in plain and "audit trail" in plain
+    assert html.count("href=") == html.count('href="https://prodman0901.github.io/catalitai"')       # the Catalit link is the only link
     low = (plain + html).lower()
     assert "linkedin" not in low and "lokal" not in low and "product manager" not in low
     assert dev_email.dress(__import__("mailer").EmailMessage(), plain, html, "catalit.global@gmail.com")["From"] == "Catalit AI <catalit.global@gmail.com>"
     t_subj, t_body = dev_send.first_email(dict(pitch="tender_eoi", name="", company="", signal="Supply of web portal", source="Tender portal India", country="India"), me)
     assert "logistics" not in t_body.lower() and t_subj.startswith("Expression of interest")
+
+
+def test_dev_email_centres_on_the_requirement_and_filters_non_fits():
+    import dev_send, dev_email, reply_core
+    me = dev_send.ident()
+    job = dict(pitch="data_pipeline", name="", company="SumUp", signal="Analytics Engineer - Global Fraud Prevention. About the team", source="Arbeitnow DE", country="Germany")
+    s, b = dev_send.first_email(job, me)
+    b = dev_email.fix_greeting(reply_core.localize(b, "Germany"), "Germany")
+    assert "Analytics Engineer" in s and "fraud" in b.lower() and b.startswith("Dear Sir or Madam,") and "putting AI into production" not in b
+    assert dev_email.fit(job)
+    assert not dev_email.fit(dict(pitch="automation", company="UiPath", signal="Commercial Account Executive. Life at UiPath", source="RemoteOK"))
+    assert not dev_email.fit(dict(pitch="tender_eoi", company="x", signal="Access to Information", source="Tender portal Seychelles"))
+    assert dev_email.fit(dict(pitch="tender_eoi", company="x", signal="Supply of a web portal for the ministry", source="Tender portal India"))

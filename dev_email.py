@@ -6,13 +6,12 @@ SITE = "https://prodman0901.github.io/catalitai"
 CO = "Catalit AI"
 
 CATALIT_FACTS = ("Catalit AI is a technology and product engineering company: AI solutions, custom software, web and mobile apps, SaaS and MVPs, product strategy and "
-                 "go-to-market, digital transformation, government technology. Delivered work: Verte (website), Scan2Fit (product), Anaflux (ETL tool moving data between "
-                 "Anaplan and Fluence); client work in web, mobile apps, ETL and custom software. Never mention anyone's job, employer or personal background.")
+                 "go-to-market, digital transformation, government technology. Delivered work: Verte (website), Scan2Fit (product), an ETL tool moving data between Anaplan and Fluence; client work in web, mobile apps, ETL and custom software. Never mention anyone's job, employer or personal background.")
 
 # real projects only (Catalit site): key -> (sentence fragment with [[text|url]] link tokens)
-VERTE = "[[Verte|https://verte.co.in/]]"
-SCAN = "[[Scan2Fit|https://scan2fit.com/]]"
-ANAFLUX = "[[Anaflux|https://www.anaplan.com]], an ETL tool that moves data between Anaplan and Fluence"
+VERTE = "Verte"
+SCAN = "Scan2Fit"
+ANAFLUX = "an ETL tool that moves data between Anaplan and Fluence"
 EXAMPLE = {
     "web_mobile": f"a website for {VERTE} and a mobile app for a product team in Europe",
     "data_pipeline": f"{ANAFLUX}",
@@ -20,7 +19,7 @@ EXAMPLE = {
     "saas_build": f"{SCAN}, a product we took from idea to launch",
     "custom_software": f"custom software for a business in the Middle East and {SCAN}",
     "product_strategy": f"{SCAN}, a product we took from idea to launch",
-    "agents_mcp": f"data-integration work such as {ANAFLUX}, which is the groundwork AI systems depend on",
+    "agents_mcp": f"data-integration work ({ANAFLUX}), the groundwork AI systems depend on",
     "digital_transformation": f"{ANAFLUX}, and custom software replacing manual processes for a Middle East client",
     "gov_tech": f"{VERTE} (web delivery) and {ANAFLUX}",
     "white_label": f"{VERTE} and {ANAFLUX}",
@@ -97,50 +96,141 @@ def domain_line(text):
     return next((line for pat, line in DOMAIN if re.search(pat, t)), "")
 
 
+JOB_SRC = re.compile(r"^(HN|YC|RemoteOK|Jobicy|Arbeitnow|Himalayas|LinkedIn|WeWorkRemotely|Remotive)", re.I)
+THEMES = [  # (pattern, what the work is, what we noticed, what you get first, pitch key)
+    (r"fraud|risk|aml|kyc|chargeback", "fraud and risk analytics", "Fraud models rarely fail on the algorithm; they fail on late or inconsistent data, so event timing and lineage come before any model tuning.", "a map of your fraud signals with their latency and gaps, plus the first 3 fixes", "data_pipeline"),
+    (r"forward[- ]deployed|\bfde\b|solutions? engineer|solution architect", "customer-embedded engineering", "Embedded work stalls on integrations, not features: access, data quality and change management are the three blockers in almost every enterprise rollout.", "an integration-readiness checklist for your next customer rollout", "fde"),
+    (r"\brag\b|retrieval|llm|genai|generative|prompt|ai engineer|machine learning|\bml\b", "LLM and RAG features", "RAG answers are only as good as retrieval: most wrong answers trace to chunking and stale documents, not the model.", "a retrieval-quality audit on your own documents with 20 test questions", "agents_mcp"),
+    (r"agent", "AI agents", "Agents lose trust at the handoff, so we define when the agent acts and when it asks a human before writing any prompt.", "an agent scope: allowed actions, permissions and escalation rules", "agents_mcp"),
+    (r"\bqa\b|test automation|quality assurance|sdet", "QA and test automation", "Flaky tests cost more than missing ones: once a red build is ignored, the suite is worth nothing.", "a test-suite health report: the 10 flakiest tests and a stabilisation plan", "custom_software"),
+    (r"crm|lifecycle|marketing automation|hubspot|salesforce|\bcdp\b", "CRM and lifecycle automation", "Lifecycle programmes break on identity: one customer split across three profiles quietly halves every campaign metric.", "an identity and event audit, with the first automations worth building", "automation"),
+    (r"etl|data pipeline|data engineer|warehouse|dbt|airflow|analytics engineer|\bbi\b|dashboard|analytics", "data pipelines and analytics", "Dashboards break upstream: one silent schema change in a source corrupts every number downstream.", "a source-by-source list of where your numbers can silently break, with the checks to add", "data_pipeline"),
+    (r"mobile|android|\bios\b|react native|flutter", "a mobile app", "Mobile retention is decided in the first session, so the onboarding path matters more than the feature list.", "a first-session flow review with the 3 biggest drop-off fixes", "web_mobile"),
+    (r"front-?end|web app|website|react|next\.?js|\bui\b|\bux\b", "a web product", "A web app that is slow on a mid-range phone loses people before the first click, so we budget performance on real devices.", "a quick speed and conversion review with the top 3 fixes", "web_mobile"),
+    (r"integration|ipaas|\bapi\b|\berp\b|\bsap\b|workflow|automation", "systems integration and automation", "Automating a messy process only makes the mess faster; the 2-3 exceptions that cause most rework come first.", "an exceptions map showing which step to automate first", "automation"),
+    (r"devops|cloud|kubernetes|\baws\b|azure|infrastructure|platform engineer|\bsre\b", "cloud and platform engineering", "Cloud bills and outages usually trace to a few unowned defaults, so we start with an ownership and cost map.", "a cloud cost and reliability review with the first 5 fixes", "digital_transformation"),
+    (r"e-?procurement|e-?gp|portal|ministry|government|public sector|digital transformation|modernis|modernization", "a public-sector digital platform", "Public-sector bids are lost more often on eligibility and registration paperwork than on price.", "an eligibility and registration checklist for this procurement", "gov_tech"),
+    (r"founding|saas|\bmvp\b|startup|product engineer|full[- ]?stack|software engineer|backend|developer", "product engineering", "The real MVP risk is rarely the code: it is building the whole product before one paying user exists.", "the smallest slice that can charge money, with a 4-6 week build plan", "saas_build"),
+]
+BAD_JOB = re.compile(r"account executive|sales|recruit|talent|human resources|financial management|\bintern\b|consultant|marketing manager|customer success|support specialist", re.I)
+TENDER_OK = re.compile(r"software|platform|portal|system|digital|\bict\b|application|website|\bapp\b|develop|data|e-?gov|technology|erp|mobile|cloud|\bit\b", re.I)
+TENDER_JUNK = re.compile(r"access to information|information policy|general information|useful information|documents and guidelines|keterangan|annonces d.information|hinweisgeber|weitere informationen|click there|google play|eforms|compliance and oversight|permit|recruitment of|individual consultant|specialist", re.I)
+
+
+def src_is_funding(l):
+    return (l.get("source") or "").startswith("Funding")
+
+
+def _a(word):
+    return "an" if re.match(r"(?i)[aeiou]|hr\b|sdet", (word or "").strip()) else "a"
+
+
+def fix_greeting(body, country):
+    """'Hi there,' / 'Dear there,' (no contact name) becomes the country's nameless greeting."""
+    import reply_core
+    return re.sub(r"^(?:Hi|Hello|Dear) there,", reply_core.greeting_for(country, ""), body, count=1)
+
+
+def is_job(l):
+    return bool(JOB_SRC.match(l.get("source") or ""))
+
+
+def title_of(l):
+    """The role or headline the lead is actually about (not the whole post)."""
+    sig = re.sub(r"\s+", " ", (l.get("signal") or "").replace("\u00e2", "")).strip()
+    co = (l.get("company") or "").strip().lower()
+    parts = [x.strip() for x in re.split(r"\s\|\s", sig) if x.strip()]
+    parts = [x for x in parts if x.lower() != co and not re.fullmatch(r"(?i)[\W_]*(we.?re |we are )?hiring[\W_]*", x)]
+    t = (parts[0] if parts else sig)
+    t = re.sub(r"^[^\w(]+", "", t)
+    t = re.split(r"\. | - Job Summary|: ", t)[0] if len(t) > 90 else t
+    t = re.split(r"\.\s", t)[0]
+    t = re.sub(r"\s*\((m/f/d|all genders|m/w/d)\)", "", t, flags=re.I)
+    return t[:80].strip(" -|")
+
+
+def theme_of(l):
+    text = f"{title_of(l)} {(l.get('signal') or '')[:500]}".lower()
+    title = title_of(l).lower()
+    for blob in (title, text):
+        for pat, need, ins, act, key in THEMES:
+            if re.search(pat, blob):
+                return need, ins, act, key
+    return None
+
+
+def fit(l):
+    """False for leads that are not a real software / data / AI need (non-tech roles, portal navigation text)."""
+    sig = (l.get("signal") or "")
+    if l.get("pitch") == "tender_eoi":
+        return bool(TENDER_OK.search(sig)) and not TENDER_JUNK.search(sig)
+    if is_job(l):
+        t = title_of(l)
+        if BAD_JOB.search(t):
+            return False
+        return theme_of(l) is not None
+    return True
+
+
 def subject_for(l):
     co = (l.get("company") or "").strip()
     sig = re.sub(r"\s+", " ", (l.get("signal") or "")).strip()
     if l["pitch"] == "tender_eoi":
         return f"Expression of interest: {(sig or 'your notice')[:70]}"
+    th = theme_of(l)
+    if is_job(l) and title_of(l):
+        t = title_of(l)[:55]
+        return f"{co}: your {t} role, delivered as a project" if co else f"Your {t} role, delivered as a project"
+    if src_is_funding(l):
+        return f"{co}: turning the new funding into shipped product" if co else "Turning the new funding into shipped product"
+    if th:
+        return f"{co}: {th[0]}, scoped in a week" if co else f"{th[0].capitalize()}, scoped in a week"
     hook = HOOK.get(l["pitch"], "your project")
     return f"{co}: {hook}" if co else f"{hook[0].upper() + hook[1:]}, from Catalit AI"
 
 
 def build(l, me):
-    """(subject, body with [[text|url]] tokens). The caller localises the greeting/closing, then render() makes plain + HTML."""
+    """(subject, body with [[text|url]] tokens): centred on the lead's own requirement. Only the Catalit link is ever a link."""
     key = l["pitch"]
     first = (l.get("name") or "").split()[0].title() if (l.get("name") or "").split() else ""
     portfolio = company_link()
-    ex = EXAMPLE.get(key, EXAMPLE["saas_build"])
-    ins = INSIGHT.get(key, INSIGHT["saas_build"])
+    th = theme_of(l)
+    need, ins, act = (th[0], th[1], th[2]) if th else (PITCHES(key), INSIGHT.get(key, INSIGHT["saas_build"]), ACTION.get(key, ACTION["saas_build"]))
+    ekey = th[3] if th else key
+    ex = EXAMPLE.get(ekey, EXAMPLE["saas_build"])
     dom = domain_line(f"{l.get('signal', '')} {l.get('company', '')}")
     culture = CULTURE.get(_region(l.get("country", "")), "")
+    co = (l.get("company") or "").strip()
     sign = f"{me['DEV_NAME']}\n{portfolio}" + (f"\n{me['DEV_PHONE']}" if me.get("DEV_PHONE") else "")
     optout = "If this is not relevant, reply 'no' and I will not write again."
-    act = ACTION.get(key, ACTION["saas_build"])
+    title = title_of(l)
     if key == "tender_eoi":
-        title = (l.get("signal") or "your notice")[:140]
-        body = (f"Hello {first or 'there'},\n\nWe noticed your published notice: \"{title}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
+        body = (f"Hello {first or 'there'},\n\nWe noticed your published notice: \"{(l.get('signal') or 'your notice')[:140]}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
                 f"• Who we are: {portfolio}, software, web and mobile platforms, data systems and government-grade portals\n"
                 f"• Proof: we have delivered similar work, for example {ex}\n"
                 f"• Watch-out: {ins}{(' ' + dom) if dom else ''}\n"
                 f"• Our first step: {act}\n"
                 f"• Your next step: confirm whether international suppliers may bid, and share the tender documents and registration requirements\n\n"
                 f"{culture}\n\nKind regards,\n{sign}\n\n{optout}")
+        return subject_for(l), re.sub(r"\n{3,}", "\n\n", body)
+    src = l.get("source") or ""
+    if is_job(l) and title:
+        opener = (f"I saw {co or 'your team'} is hiring {_a(title)} {title}. That is {need} work, and a full hire takes months while this scope can start next week as a fixed project.")
+        nxt = f"reply 'yes' and I will send a one-page outline for the {title[:50]} scope"
+    elif src.startswith("Funding"):
+        opener = f"Congratulations on the news: {title or (co + ' funding')}. New capital usually means shipping faster{(', and ' + need + ' is where we help') if th else ''}."
+        nxt = "reply 'yes' or pick a 20-minute slot this week"
     else:
-        src = {"HN": "your Hacker News post", "Reddit": "your Reddit post", "Funding": "the recent funding news", "YC": "your Y Combinator hiring post",
-               "LinkedIn": "your LinkedIn post"}
-        ctx = next((v for k, v in src.items() if (l.get("source") or "").startswith(k)), "")
-        what = PITCHES(key)
-        opener = f"I read {ctx} about {what}." if ctx else f"I came across your work and the need around {what}."
-        body = (f"Hi {first or 'there'},\n\n{opener}\n\n"
-                f"• What we noticed: {ins}{(' ' + dom) if dom else ''}\n"
-                f"• Proof: we have done similar projects, for example {ex}\n"
-                f"• Why us: {portfolio}, a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build\n"
-                f"• What you get first: {act}\n"
-                f"• Next step: reply 'yes' or pick a 20-minute slot this week\n\n"
-                f"{culture}\n\nThanks,\n{sign}\n\n{optout}")
-    return subject_for(l), re.sub(r"\n{3,}", "\n\n", re.sub(r"  +", " ", body)).replace("\n\n\nThanks", "\n\nThanks")
+        opener = f"I read your note about {need}{(' at ' + co) if co else ''}."
+        nxt = "reply 'yes' or pick a 20-minute slot this week"
+    body = (f"Hi {first or 'there'},\n\n{opener}\n\n"
+            f"• What we noticed: {ins}{(' ' + dom) if dom else ''}\n"
+            f"• Proof: we have done similar projects, for example {ex}\n"
+            f"• Why us: {portfolio}, a small senior team, one point of contact, a short paid discovery first, then a fixed-scope build\n"
+            f"• What you get first: {act}\n"
+            f"• Next step: {nxt}\n\n"
+            f"{culture}\n\nThanks,\n{sign}\n\n{optout}")
+    return subject_for(l), re.sub(r"\n{3,}", "\n\n", re.sub(r"  +", " ", body))
 
 
 def PITCHES(key):

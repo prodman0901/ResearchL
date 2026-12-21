@@ -173,9 +173,11 @@ def run(spreadsheet):
             r["status"] = "suppressed"; continue                         # never contact an opted-out address again
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
+            if not dev_email.fit(r): r["status"] = "skipped"; continue                 # not a real software / data / AI need (non-tech role, portal navigation text)
             u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
             subj, body = first_email(r, me); kind = "first"
             body = reply_core.localize(body, r.get("country", ""))        # greeting, closing and spelling of the recipient's country
+            body = dev_email.fix_greeting(body, r.get("country", ""))
         else:
             nf = mailer.next_followup(r)
             ci = None if nf else mailer.next_checkin(r)                  # soft-no threads only: day 14 / 30 / 60 from first_sent
