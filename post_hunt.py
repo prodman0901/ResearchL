@@ -79,6 +79,14 @@ def reconcile(sp, allv, add_posts):
     ph = allv[0].index("post_url")
     key = lambda u: (re.search(r"(?:activity|share|ugcPost)[-:](\d{16,20})", u or "") or [0, (u or "").split("?")[0]])[1]
     have = {key(r[ph]) for r in allv[1:] if len(r) > ph}
+    try:                                                          # rows you (or a cleanup) removed on purpose are never re-added
+        for w in sp.worksheets():
+            if w.title.startswith("removed_"):
+                v = w.get_all_values()
+                if v and "post_url" in v[0]:
+                    c = v[0].index("post_url"); have |= {key(r[c]) for r in v[1:] if len(r) > c and r[c]}
+    except Exception as e:
+        print(f"[warn] removed tabs unreadable: {type(e).__name__}")
     lost = []
     try:
         for r in sp.worksheet("post_inbox").get_all_values()[1:]:

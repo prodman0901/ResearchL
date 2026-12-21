@@ -18,16 +18,20 @@ def feeds():
             if l: out[l.lower().replace("https://", "").split("/")[0]] = l
     except FileNotFoundError:
         pass
-    for q in QUERIES:
-        try:
-            d = requests.get("https://substack.com/api/v1/publication/search", params={"query": q, "page": 0}, headers=UA, timeout=20).json()
-            for p in d.get("publications", []):
-                host = p.get("custom_domain") or (p.get("subdomain") and p["subdomain"] + ".substack.com")
-                blob = f"{p.get('name','')} {p.get('hero_text','')}".lower()
-                if host and re.search(r"\b(product|pm)\b", blob) and re.search(r"job|hiring|career|role|opening|opportunit", blob):
-                    out.setdefault(host, host)
-        except Exception as e:
-            print(f"SUBSTACK search {q!r} failed: {type(e).__name__}")
+    for q in QUERIES:                                            # Substack's own search; the response shape is logged so a change is visible
+        for url in ("https://substack.com/api/v1/publication/search", "https://substack.com/api/v1/search/publications"):
+            try:
+                r = requests.get(url, params={"query": q, "page": 0, "limit": 20}, headers={**UA, "Accept": "application/json"}, timeout=20)
+                d = r.json()
+                pubs = d.get("publications") or d.get("results") or []
+                for p in pubs:
+                    host = p.get("custom_domain") or (p.get("subdomain") and p["subdomain"] + ".substack.com")
+                    blob = f"{p.get('name','')} {p.get('hero_text','')} {p.get('description','')}".lower()
+                    if host and re.search(r"\b(product|pm)\b", blob) and re.search(r"job|hiring|career|role|opening|opportunit", blob):
+                        out.setdefault(host, host)
+                break
+            except Exception as e:
+                print(f"SUBSTACK search {q!r} via {url.rsplit('/', 1)[1]}: {type(e).__name__} (status {getattr(locals().get('r'), 'status_code', '?')}, starts {getattr(locals().get('r'), 'text', '')[:60]!r})")
     return out
 
 
