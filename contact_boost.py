@@ -133,10 +133,6 @@ def main():
         import subprocess
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GH_REPO']}/actions/workflows/contact-finder.yml/dispatches", "-f", "ref=main"], check=False)
         print("BOOST contact finder dispatched to queue the emails")
-    if len(todo) >= MAX and os.getenv("GH_TOKEN") and os.getenv("GH_REPO"):
-        import subprocess
-        subprocess.run(["gh", "api", "-X", "POST", f"repos/{os.environ['GH_REPO']}/actions/workflows/contact-boost.yml/dispatches", "-f", "ref=main"], check=False)
-        print("BOOST next batch dispatched")
 
 
 if __name__ == "__main__":
