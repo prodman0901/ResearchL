@@ -1,16 +1,17 @@
 name: Contact finder
 on:
   schedule:
-    - cron: "37 */3 * * *"
+    - cron: "37 * * * *"
   workflow_dispatch:
     inputs:
       recheck: {description: "yes = look again at companies where nothing was found before (after the address rules changed)", default: "no"}
-      write: {description: "yes = put the addresses on the sheet rows and queue first emails; anything else = look up and list only", default: "no"}
+      write: {description: "yes = put the addresses on the sheet rows and queue first emails; anything else = look up and list only", default: "yes"}
 concurrency: {group: sheet-write, cancel-in-progress: false}
+permissions: {contents: read, actions: write}
 jobs:
   add:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,8 +19,9 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python contact_finder.py
         env:
-          APPLY: ${{ github.event_name == 'schedule' && (vars.CONTACT_FIND_APPLY || 'no') || inputs.write }}
-          CONTACT_FIND_MAX: ${{ vars.CONTACT_FIND_MAX || '150' }}
+          APPLY: ${{ github.event_name == 'schedule' && (vars.CONTACT_FIND_APPLY || 'yes') || inputs.write }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           CONTACT_STALE_DAYS: ${{ inputs.recheck == 'yes' && '-1' || '30' }}
           CONTACT_REFRESH_MAX: ${{ inputs.recheck == 'yes' && '150' || '40' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
@@ -38,7 +40,7 @@ jobs:
           MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
           WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
       - name: make resumes for the new roles
-        if: ${{ inputs.write == 'yes' || (github.event_name == 'schedule' && vars.CONTACT_FIND_APPLY == 'yes') }}
+        if: ${{ inputs.write == 'yes' || (github.event_name == 'schedule' && vars.CONTACT_FIND_APPLY != 'no') }}
         continue-on-error: true
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: gh api -X POST "repos/$GH_REPO/actions/workflows/resumes.yml/dispatches" -f ref=main -f 'inputs[limit]=0' -f 'inputs[demo]=0'
