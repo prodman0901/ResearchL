@@ -1,0 +1,46 @@
+name: Curated jobs
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      links: {description: "space-separated job-page links (any careers page or ATS)", required: false, default: ""}
+      write: {description: "yes = add to the sheet and history tabs; anything else = preview only", default: "no"}
+      emails: {description: "yes = also queue first emails for posts that carry an address", default: "no"}
+      force: {description: "yes = keep even without an Indian city / pharma / 7+ years (you asked for these)", default: "no"}
+concurrency: {group: sheet-write, cancel-in-progress: false}
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt && playwright install --with-deps chromium
+      - run: python curated_jobs.py
+        env:
+          LINKS: ${{ inputs.links }}
+          WRITE: ${{ inputs.write || 'yes' }}
+          EMAILS: ${{ inputs.emails }}
+          FORCE_ADD: ${{ inputs.force }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          MAIL_MODE: "queue"
+          DRY_RUN: "false"
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          RESUME_PATH: resume_v2.pdf
+          MY_NAME: ${{ vars.MY_NAME }}
+          TARGET_ROLE: ${{ vars.TARGET_ROLE }}
+          EXPERIENCE_LINE: ${{ vars.EXPERIENCE_LINE }}
+          MY_PHONE: ${{ vars.MY_PHONE }}
+          MY_LINKEDIN: ${{ vars.MY_LINKEDIN }}
+          WORK_AUTH_LINE: "I am based in India and open to relocating; I would need visa sponsorship for roles outside India, and I am happy to discuss timelines."
+      - name: make resumes for the new roles
+        if: ${{ inputs.write == 'yes' || github.event_name == 'schedule' }}
+        continue-on-error: true
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: gh api -X POST "repos/$GH_REPO/actions/workflows/resumes.yml/dispatches" -f ref=main -f 'inputs[limit]=0' -f 'inputs[demo]=0'
