@@ -8,8 +8,10 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 TAB = "product_leaders"
+import email_format as ef
+FORMAT_TAB = "email_formats"
 HEAD = ["company", "person", "title", "linkedin", "domain", "email", "email_basis", "status", "found_at"]
-SENIOR = re.compile(r"head of product|vp,? product|vice president,? product|director,? (?:of )?product|chief product|\bcpo\b|group product|principal product|senior (?:product|director)|product (?:head|lead|director)|lead product|gm,? product|general manager", re.I)
+SENIOR = re.compile(r"head of product|vp,? product|vice president,? product|director,? (?:of )?product|chief product|\bcpo\b|group product|principal product|senior (?:product|director)|product (?:head|lead|director)|lead product|gm,? product|general manager|talent acquisition|recruit\\w*|head of (?:hr|people|talent)|hr (?:head|manager|business partner|lead)|human resources|people (?:partner|operations|lead)|chief people", re.I)
 MAX_COMPANIES = int(os.getenv("LEADERS_COMPANIES", "25"))
 MAX_EMAILS = int(os.getenv("LEADERS_EMAILS", "20"))
 GENERIC = {"info", "contact", "hello", "support", "help", "sales", "admin", "careers", "career", "jobs", "hr", "hiring", "talent", "recruiting", "recruitment", "people", "team", "office", "mail", "work", "press", "legal", "accounts", "billing", "enquiry", "enquiries"}
@@ -41,12 +43,23 @@ def pattern_for(domain, evidence):
     return c.most_common(1)[0][0] if c else None
 
 
-def make_email(person, domain, pattern):
+def _old_make_email(person, domain, pattern):
     ws = [w for w in (re.sub(r"[^a-z]", "", x.lower()) for x in person.split()) if w]
     if len(ws) < 2 or not pattern or not domain:
         return ""
     local = {"first.last": f"{ws[0]}.{ws[-1]}", "first": ws[0]}.get(pattern, "")
     return f"{local}@{domain}" if local else ""
+
+
+def sources_domain(company):
+    """The company's own domain: a verified guess from its name, else the website in its App Store listing."""
+    try:
+        import sources
+        d = sources.guess_domain(company, "")
+        if d: return d
+    except Exception:
+        pass
+    return ef.itunes_domain(company)[0]
 
 
 def main():
@@ -72,12 +85,17 @@ def main():
         for r in sp.worksheet("company_contacts").get_all_values()[1:]:
             if len(r) > 1 and r[0] and r[1]: domains[r[0].lower()] = r[1]
     except Exception: pass
+    try:
+        ftab = sp.worksheet(FORMAT_TAB)
+    except gspread.WorksheetNotFound:
+        ftab = sp.add_worksheet(FORMAT_TAB, 2000, 5); ftab.update(range_name="A1", values=[["domain", "company", "pattern", "source", "found_at"]])
+    formats = {r[0]: (r[2] or None, r[3]) for r in ftab.get_all_values()[1:] if r and r[0] and len(r) > 3}
     evidence = collections.defaultdict(list)
     for r in rows[1:]:
         for e in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", g(r, "emails")): evidence[e.split("@")[1].lower()].append(e)
     qs = []
     for c in todo:
-        qs += [f"{c} head of product India linkedin", f"{c} director VP product linkedin"]
+        qs += [f"{c} head of product India linkedin", f"{c} director VP product linkedin", f"{c} talent acquisition HR head India linkedin"]
     hits = browser_search.search(qs, retries=1, pause=(3, 6), profiles=True)
     print(f"LEADERS search returned {len(hits)} profile links")
     out, queue, from_utc = [], [], __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -87,12 +105,21 @@ def main():
             p = parse_profile(r, c)
             if p and r["link"] not in [x[2] for x in found]: found.append((p[0], p[1], r["link"]))
         dom = domains.get(c.lower(), "")
-        pat = pattern_for(dom, evidence.get(dom, [])) if dom else None
+        if not dom and found:
+            dom = sources_domain(c)
+        pat, src = (None, "")
+        if dom and found:
+            pat, src = formats.get(dom) or (None, "")
+            if not pat:
+                pat, src = ef.discover(c, dom, evidence.get(dom, []), GENERIC, lambda qs: browser_search.search(qs, engines=("bing", "yahoo", "brave"), retries=0, pause=(2, 4), profiles="any"))
+                ftab.append_rows([[dom, c, pat or "", src or "not found", from_utc]], value_input_option="RAW", insert_data_option="INSERT_ROWS")
+                formats[dom] = (pat, src)
+            if pat: print(f"LEADERS format | {c} | {dom} | {pat} | {src}")
         if not found:
             out.append([c, "", "", "", dom, "", "none found", "searched", from_utc]); continue
         for person, title, link in found[:3]:
-            em = make_email(person, dom, pat) if dom and pat else ""
-            out.append([c, person, title, link, dom, em, f"inferred: {pat}@{dom} pattern seen on a real address" if em else "no address pattern known", "email queued" if em and len(queue) < MAX_EMAILS else ("profile only" if not em else "email later"), from_utc])
+            em = ef.build(person, dom, pat) if dom and pat else ""
+            out.append([c, person, title, link, dom, em, f"inferred ({pat}): {src}" if em else "no address pattern known", "email queued" if em and len(queue) < MAX_EMAILS else ("profile only" if not em else "email later"), from_utc])
             print(f"LEADERS | {c} | {person} | {title} | {link.split('/in/')[-1][:30]} | {em or '-'}")
             if em and len(queue) < MAX_EMAILS and open_rows.get(c):
                 role = list(open_rows[c][0]) + [""] * (len(h) - len(open_rows[c][0]))

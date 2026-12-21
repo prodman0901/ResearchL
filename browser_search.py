@@ -22,6 +22,7 @@ JS = """() => {
 KEEP = re.compile(r"^https?://(?:www|in)\.linkedin\.com/(posts|feed/update)/", re.I) if not os.getenv("BS_ANY_HOST") else re.compile(r"linkedin\.com/(posts|feed/update)/", re.I)   # main + India sites only (ru./de./es. are other countries)
 
 
+ANY_JS = """() => [...document.querySelectorAll('a[href]')].map(a => { const box = a.closest('div.algo, li, div.snippet, div.result, article') || a.parentElement; return {href: a.href || '', title: (a.innerText || '').trim().slice(0, 160), text: ((box && box.innerText) || '').trim().slice(0, 900)}; })"""
 PROFILE_MODE = [False]          # True: collect linkedin.com/in/ profile links (senior product people) instead of posts
 KEEP_PROFILE = re.compile(r"^https?://(?:www|in)\.linkedin\.com/in/[^/]+/?$", re.I)
 
@@ -64,13 +65,13 @@ def _one(pg, eng, q, seen, res, dead):
     pg.wait_for_timeout(2000)
     if re.search(r"captcha|unusual traffic|are you a robot|Just a moment", pg.content()[:6000], re.I):
         dead.add(eng); print(f"[info] browser search: {eng} blocked, skipping it", file=sys.stderr); return None
-    items = pg.evaluate(JS)
+    items = pg.evaluate(ANY_JS if PROFILE_MODE[0] == "any" else JS)
     if os.getenv("BS_DEBUG"):
         print(f"DEBUG {eng} {q[:50]!r}: {len(items)} anchors, html {len(pg.content())}")
     got = 0
     for it in items:
         link = _real(it["href"]).split("?")[0].split("#")[0]
-        if not (KEEP_PROFILE if PROFILE_MODE[0] else KEEP).search(link) or link in seen:
+        if (not re.match(r"https?://", link) if PROFILE_MODE[0] == "any" else not (KEEP_PROFILE if PROFILE_MODE[0] else KEEP).search(link)) or link in seen:
             continue
         age = post_age_days(link)
         if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
@@ -80,7 +81,7 @@ def _one(pg, eng, q, seen, res, dead):
     return got
 
 
-def search(queries, engines=("yahoo", "bing", "brave"), pause=(4, 8), limit=None, retries=None, profiles=False):
+def search(queries, engines=("yahoo", "bing", "brave"), pause=(4, 8), limit=None, retries=None, profiles=False):   # profiles: False = LinkedIn posts, True = LinkedIn profiles, 'any' = any result with its snippet text
     """Return [{link, title, text}] for LinkedIn post links found by the queries (deduped).
     A query that finds nothing is retried (RETRIES, default 2) with looser wording, a fresh browser context and a growing pause."""
     from playwright.sync_api import sync_playwright

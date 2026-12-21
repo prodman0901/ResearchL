@@ -550,7 +550,11 @@ def guess_domain(name, website=""):
             html = page("https://" + dom, timeout=6)
             if html and all(w in html.lower()[:30000] for w in words):
                 return dom
-    return ""
+    try:                                                        # no guess worked: the website listed on the company's App Store page
+        import email_format
+        return email_format.itunes_domain(name)[0]
+    except Exception:
+        return ""
 
 
 def site_emails(domain):

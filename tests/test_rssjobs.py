@@ -243,5 +243,8 @@ def test_product_leaders_parse_pattern_and_guard():
     assert pl.parse_profile(r, "Globex") is None                                     # a different company
     assert pl.pattern_for("acme.com", ["priya.nair@acme.com", "careers@acme.com", "hr@acme.com"]) == "first.last"
     assert pl.pattern_for("acme.com", ["careers@acme.com", "info@acme.com"]) is None        # generic inboxes are never evidence
-    assert pl.make_email("Jane Doe", "acme.com", "first.last") == "jane.doe@acme.com"
-    assert pl.make_email("Jane Doe", "acme.com", None) == ""
+    import email_format as ef
+    assert ef.build("Jane Doe", "acme.com", "first.last") == "jane.doe@acme.com" and ef.build("Jane Doe", "acme.com", "flast") == "jdoe@acme.com"
+    assert ef.build("Jane Doe", "acme.com", None) == ""
+    assert ef.from_text("Most common email format is {first}.{last}@acme.com", "acme.com") == "first.last" and ef.from_text("random", "acme.com") is None
+    assert pl.parse_profile({"title": "Anil K - Head of Talent Acquisition - Acme | LinkedIn", "text": "acme"}, "Acme")
