@@ -74,7 +74,7 @@ def _one(pg, eng, q, seen, res, dead):
         if (not re.match(r"https?://", link) if PROFILE_MODE[0] == "any" else not (KEEP_PROFILE if PROFILE_MODE[0] else KEEP).search(link)) or link in seen:
             continue
         age = post_age_days(link)
-        if age is not None and age > float(os.getenv("BS_MAX_DAYS", "30")):
+        if age is not None and age > float(os.getenv("BS_MAX_DAYS") or "5"):
             continue                                           # an old post: the role is probably filled
         seen.add(link); got += 1
         res.append({"link": link, "title": it["title"], "text": it["text"], "age_days": age})
