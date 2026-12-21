@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 import add_posts
 
 UA = add_posts.UA
+CLOSED = re.compile(r"not available anymore|no longer (?:available|accepting|open)|404|not found|position (?:has been|is) (?:filled|closed)|job (?:is )?closed|expired", re.I)
 
 
 def links_from(argv):
@@ -35,11 +36,16 @@ def read(urls):
         b = p.chromium.launch(); ctx = b.new_context(user_agent=UA, locale="en-IN"); pg = ctx.new_page()
         for u in urls:
             try:
-                pg.goto(u, timeout=45000, wait_until="domcontentloaded"); pg.wait_for_timeout(3500)
+                pg.goto(u, timeout=45000, wait_until="domcontentloaded")
+                try: pg.wait_for_load_state("networkidle", timeout=15000)
+                except Exception: pass
+                pg.wait_for_timeout(3500)
                 title = (pg.title() or "").strip()
                 site = pg.evaluate("() => (document.querySelector('meta[property=\"og:site_name\"]')||{}).content || ''")
                 h1 = pg.evaluate("() => (document.querySelector('h1')||{}).innerText || ''")
                 body = re.sub(r"[ \t]+", " ", pg.evaluate("() => document.body.innerText || ''"))[:6000]
+                if CLOSED.search(f"{title} {body[:600]}"):
+                    print(f"CURATED closed or missing, skipped: {u[:90]}"); continue
                 role = (h1 or title).strip()
                 co = company_of(pg.url, title, site)
                 text = f"We're hiring: {role} at {co}.\n{body[:3500]}\nApply: {pg.url}"
