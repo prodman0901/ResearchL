@@ -256,3 +256,8 @@ def test_learn_headlines_rank_groups_and_ignore_tiny_ones():
     out = learn.headlines([200, 20, 5], rows)
     assert "Overall: 200 first emails sent, 20 people wrote back (10.0%), 5 showed interest." in out[0]
     assert any("best Pune" in x and "weakest Mumbai" in x for x in out) and not any("Kochi" in x for x in out)      # 3 sent: not ranked
+
+
+def test_more_sources_module_imports_and_lists_google_jobs():
+    import more_sources                                   # a bad import order here silently disabled Google Jobs and every extra source
+    assert "google_jobs" in [n for n, _ in more_sources.SOURCES] and more_sources.INDIA_OR_REMOTE.search("Pune, Maharashtra")

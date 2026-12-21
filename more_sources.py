@@ -6,6 +6,7 @@ import requests
 
 from roles import ROLE_RE, NOT_WANTED_RE
 import sources
+import india as _india
 from sources import job, strip_html
 
 HDR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
@@ -13,7 +14,6 @@ HDR = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML,
 PM_QUERY = "product manager"
 CITIES = ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Gurugram", "Noida"]
 INDIA_OR_REMOTE = re.compile(r"(?:" + _india.INDIA_RE.pattern + r")|remote|anywhere|worldwide|global|apac|asia|work from home", re.I)
-import india as _india
 INDIA_ONLY = _india.INDIA_RE
 
 
