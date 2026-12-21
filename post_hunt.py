@@ -101,7 +101,7 @@ def reconcile(sp, allv, add_posts):
     add_posts.process(opened + items[:25], True)
 
 
-def main():
+def main(qs=None):
     import add_posts, browser_search, post_inbox
     from rssjobs import history
     sp = gspread.authorize(Credentials.from_service_account_info(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]),
@@ -109,7 +109,7 @@ def main():
     now = datetime.now(timezone.utc)
     allv = sp.sheet1.get_all_values()
     reconcile(sp, allv, add_posts)
-    qs = slice_for(now, PER_RUN)
+    qs = qs or slice_for(now, PER_RUN)
     print(f"HUNT {len(qs)} queries (bank of {len(bank())}):", *[q[:80] for q in qs], sep="\n   ")
     found = browser_search.search(qs, retries=1, pause=(3, 6))
     inbox = post_inbox.tab(sp)

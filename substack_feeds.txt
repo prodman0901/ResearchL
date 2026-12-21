@@ -1,0 +1,2 @@
+# One Substack newsletter host per line (PM / product job lists). Substack search adds more at run time.
+product100x.substack.com
