@@ -23,11 +23,16 @@ def main():
     from devleads import HEADER, TAB
     me = dev_send.ident()
     pair = (os.environ.get("DEV_SENDERS", "").split(";")[0] or "").split(":", 1)
-    user = os.environ.get("ALERT_USER") or (pair[0].strip() if len(pair) == 2 else "")
-    pw = (os.environ.get("ALERT_PASSWORD") or (pair[1] if len(pair) == 2 else "")).replace(" ", "")
+    user = (os.environ.get("ALERT_USER") or (pair[0].strip() if len(pair) == 2 else "")).strip().strip("'\"").lower()
+    pw = re.sub(r"[^A-Za-z0-9]", "", os.environ.get("ALERT_PASSWORD") or (pair[1] if len(pair) == 2 else ""))     # quotes / spaces / dashes pasted around an app password
     if not user or not pw:
         print("Alerts: no ALERT_USER / DEV_SENDERS set, nothing to read"); return
-    m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX")
+    m = imaplib.IMAP4_SSL("imap.gmail.com")
+    try:
+        m.login(user, pw)
+    except imaplib.IMAP4.error as e:                                 # a mailbox that cannot be read must not fail the run (and send a failure email)
+        print(f"Alerts: cannot log in to {user.split('@')[0][:3]}***: {str(e)[:60]}; nothing read this time"); return
+    m.select("INBOX")
     since = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%d-%b-%Y")
     typ, data = m.search(None, f"(SINCE {since})")
     sp = tracker.open_sheet().spreadsheet
