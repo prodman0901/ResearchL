@@ -73,3 +73,9 @@ def test_city_free_searches_keep_posts_that_name_no_place_but_not_ones_abroad(mo
     assert ap.check(ok)[0]
     abroad = item("We are hiring! Product Manager in London. 4-6 years of experience in B2B SaaS. Apply: careers@acme.com")
     assert not ap.check(abroad)[0]
+
+
+def test_never_run_queries_keep_the_order_they_were_given(monkeypatch):
+    monkeypatch.setattr(ap, "_load", lambda sp: {})
+    qs = ['"we\'re hiring" "product manager"', 'hiring "senior product manager" India', "zzz last", "aaa second"]
+    assert ap.plan(object(), qs, limit=4) == qs

@@ -50,10 +50,10 @@ def plan(sp, keywords, limit=None, now=None):
     now = now or datetime.now(timezone.utc)
     st = _load(sp) if sp is not None else {}
     scored = []
-    for kw in keywords:
+    for idx, kw in enumerate(keywords):
         r = st.get(kw)
         if not r:
-            scored.append((1e9, kw)); continue
+            scored.append((1e9, -idx, kw)); continue
         runs, fetched, kept = int(r[1] or 0), int(r[2] or 0), int(r[3] or 0)
         try:
             last = datetime.strptime(r[4], "%Y-%m-%d").replace(tzinfo=timezone.utc)
@@ -61,9 +61,9 @@ def plan(sp, keywords, limit=None, now=None):
             last = now - timedelta(days=30)
         if runs >= 3 and kept == 0 and now - last < timedelta(days=7):
             continue                                                  # resting
-        scored.append((((kept + 0.5) / (fetched + 5) + (now - last).days * 0.001) * LEARNED.get(kw.lower(), 1.0), kw))
+        scored.append((((kept + 0.5) / (fetched + 5) + (now - last).days * 0.001) * LEARNED.get(kw.lower(), 1.0), -idx, kw))
     scored.sort(reverse=True)
-    return [kw for _, kw in scored[:limit]]
+    return [kw for _, _, kw in scored[:limit]]
 
 
 def record(sp, results, now=None):
