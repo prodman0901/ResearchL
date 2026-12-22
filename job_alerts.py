@@ -57,7 +57,7 @@ def _parts(em):
 
 
 def collect(max_emails=3000):
-    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    user, pw = os.getenv("SMTP_USER", "").strip().strip("'\""), re.sub(r"[^A-Za-z0-9]", "", os.getenv("SMTP_APP_PASSWORD", ""))   # quotes / spaces / dashes pasted around the app password break IMAP login
     if not user or not pw:
         return []
     jobs, seen, resolved, ids = [], set(), 0, []
@@ -116,7 +116,7 @@ if __name__ == "__main__":
 def diagnose():
     """Counts of alert emails by sender and sample subjects / links (read-only)."""
     import collections
-    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    user, pw = os.getenv("SMTP_USER", "").strip().strip("'\""), re.sub(r"[^A-Za-z0-9]", "", os.getenv("SMTP_APP_PASSWORD", ""))   # quotes / spaces / dashes pasted around the app password break IMAP login
     m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
     since = (datetime.now(timezone.utc) - timedelta(days=DAYS)).strftime("%d-%b-%Y")
     ids = m.search(None, f"(SINCE {since})")[1][0].split()
