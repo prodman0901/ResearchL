@@ -272,6 +272,26 @@ def add_jobs(seen, seen_text, now, spreadsheet=None):
     return rows
 
 
+AUTO_STATUS_RE = re.compile(r"^(to do|queued|emailed|follow-up \d|opted out|suppressed|no roles now|not interested|replied|bounced|stopped|drafted|skipped|send failed|applied \(auto\))", re.I)
+
+
+def is_auto_status(cur):
+    """True when a status cell is blank or was written by automation. Anything else (e.g. 'Applied', 'Reached out') was typed by hand and is never overwritten."""
+    cur = (cur or "").strip()
+    return not cur or bool(AUTO_STATUS_RE.match(cur))
+
+
+def write_auto_statuses(ws, ST, updates):
+    """updates: {row_number: new_status}. Re-reads the live status column and writes only where the cell is blank or automation-made."""
+    from gspread.utils import rowcol_to_a1
+    cur = ws.col_values(ST)
+    data = [{"range": rowcol_to_a1(n, ST), "values": [[s]]} for n, s in updates.items()
+            if is_auto_status(cur[n - 1] if n - 1 < len(cur) else "") and (cur[n - 1] if n - 1 < len(cur) else "") != s]
+    if data:
+        ws.batch_update(data, value_input_option="RAW")
+    return len(data), len(updates) - len(data)
+
+
 def sync_status(ws, log_rows):
     """Write each emailed post's status (Emailed / Follow-up / Replied / Skipped...) into the status column.
     Posts without an email keep their 'To do' status, which you can edit by hand (e.g. 'Applied')."""
@@ -280,13 +300,9 @@ def sync_status(ws, log_rows):
     by_url = {r["post_url"]: status_text(r) for r in log_rows if r.get("post_url")}
     PU, ST = sheet_col(ws, "post_url"), sheet_col(ws, "status")
     urls = ws.col_values(PU)
-    cur = ws.col_values(ST)
-    cur += [""] * (len(urls) - len(cur))
-    data = [{"range": rowcol_to_a1(i + 1, ST), "values": [[by_url[u]]]}
-            for i, u in enumerate(urls) if i and u in by_url and cur[i] != by_url[u]]
-    if data:
-        ws.batch_update(data, value_input_option="RAW")
-    print(f"Status updated on {len(data)} rows")
+    upd = {i + 1: by_url[u] for i, u in enumerate(urls) if i and u in by_url}
+    done, kept = write_auto_statuses(ws, ST, upd)
+    print(f"Status updated on {done} rows (left {kept} unchanged or hand-set)")
 
 
 DAILY_HEADER = ["run_at_utc", "keywords", "posts_fetched", "roles_kept", "new_roles_added", "emails_sent",

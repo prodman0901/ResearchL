@@ -255,7 +255,7 @@ def run(sp):
     col = ix["status"] + 1
     if LIVE and status_updates:                           # a dry run leaves the statuses alone
         from gspread.utils import rowcol_to_a1
-        ws.batch_update([{"range": rowcol_to_a1(n, col), "values": [[s]]} for n, s in status_updates])
+        tracker.write_auto_statuses(ws, col, dict(status_updates))
     allq = [r for r in assist.get_all_values()]
     with open("assisted_apply.csv", "w", newline="") as f:
         csv.writer(f).writerows(allq)
@@ -265,6 +265,7 @@ def run(sp):
 
 
 def batch(sp, shard, shards):
+    import tracker
     """Apply to sheet roles that have a tailored resume, with each role's own resume. One shard of N runs in parallel.
     Rows are ordered by fit_score; links already in apply_log are skipped. Needs APPLY_LIVE=true to submit."""
     import requests, tempfile, time
@@ -382,7 +383,7 @@ def batch(sp, shard, shards):
             if LIVE and result == "applied":              # record every submission at once: a cancelled run must not lose it
                 try:
                     log.append_rows([logrows[-1]], value_input_option="RAW", insert_data_option="INSERT_ROWS")
-                    ws.update_cell(n, ix["status"] + 1, "Applied (auto)")
+                    tracker.write_auto_statuses(ws, ix["status"] + 1, {n: "Applied (auto)"})
                     logrows.pop(); upd.pop()
                 except Exception as e:
                     print("  [warn] could not record immediately:", str(e)[:80])
@@ -390,7 +391,7 @@ def batch(sp, shard, shards):
     if logrows: log.append_rows(logrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     if assistrows: assist.append_rows(assistrows, value_input_option="RAW", insert_data_option="INSERT_ROWS")
     if LIVE and upd:
-        ws.batch_update([{"range": rowcol_to_a1(n, ix["status"] + 1), "values": [[s]]} for n, s in upd])
+        tracker.write_auto_statuses(ws, ix["status"] + 1, dict(upd))
     import notify
     notify.blocked_digest(blocked)
     c = {}
