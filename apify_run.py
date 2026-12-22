@@ -30,7 +30,7 @@ def _main():
     import post_hunt                                         # the hunt's query banks (role x city x domain x experience, and hashtag forms) give Apify far more different searches than keywords.txt
     strip = lambda q: re.sub(r"\s*site:\S+", "", q).strip()          # the hunt's queries end in 'site:linkedin.com/posts', which is for web search, not for LinkedIn's own search
     roles = ["product manager", "senior product manager", "technical product manager", "AI product manager", "product owner", "product manager II"]
-    forms = ['"we\'re hiring" "{r}"', '"hiring" "{r}" India', '"{r}" "years of experience" apply', '"{r}" "immediate joiners"', '"opening for" "{r}"', '"{r}" hiring fintech', '"{r}" hiring SaaS']
+    forms = ['"hiring" "{r}" India', '"we\'re hiring" "{r}" India', '"{r}" India "years of experience"', '"{r}" "immediate joiners"', '"{r}" India CTC LPA hiring', '"opening for" "{r}" India', '"{r}" India hiring fintech', '"{r}" India hiring SaaS']
     nocity = [f.format(r=role) for f in forms for role in roles]       # phrase searches with no city: LinkedIn returns these far more often than stacked hashtags
     pool = list(dict.fromkeys(nocity + tracker.load_keywords() + [strip(q) for q in post_hunt.tag_bank() + post_hunt.bank()]))     # searches without a city come first
     kws = apify_posts.plan(sp, pool)
