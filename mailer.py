@@ -24,6 +24,7 @@ DAILY_MAX_TOTAL = int(os.getenv("DAILY_MAX_TOTAL", "100"))   # first emails + fo
 RAMP_START = int(os.getenv("RAMP_START", "50"))              # day-1 cap; grows by RAMP_STEP per day (warm-up)
 RAMP_STEP = int(os.getenv("RAMP_STEP", "10"))
 RAMP_START_DATE = os.getenv("RAMP_START_DATE", "2026-12-09")  # IST date of the first full day at RAMP_START; +RAMP_STEP/day after
+FIRST_PER_ACCT = int(os.getenv("FIRST_EMAILS_PER_ACCOUNT_DAY", "40"))   # new (first) emails per sending account per IST day; follow-ups and check-ins do not count here
 MAX_PER_DOMAIN = int(os.getenv("MAX_PER_DOMAIN_24H", "2"))   # never hit one company's inbox more than this
 SEND_WINDOW_IST = os.getenv("SEND_WINDOW_IST") or "8-21"       # e.g. "8-21" to send only in office hours (IST)
 GAP_MIN, GAP_MAX = float(os.getenv("GAP_MIN_SECS", "30")), float(os.getenv("GAP_MAX_SECS", "120"))
@@ -510,6 +511,11 @@ def send_due(spreadsheet):
             if t and t >= day_start:
                 sent_by[own(r)] = sent_by.get(own(r), 0) + 1
     hour_by = {u: 0 for u in sent_by}
+    first_by = {u: 0 for u in sent_by}                                # first emails sent today (IST) per account: the 40-a-day limit counts only these
+    for r in rows:
+        t = parse_ts(r.get("first_sent") or "")
+        if t and t >= day_start:
+            first_by[own(r)] = first_by.get(own(r), 0) + 1
     # New sending accounts warm up on their own: NEW_START a day from NEW_DATE, +RAMP_STEP/day, never above the main cap.
     try:
         nd = (ist_now.date() - datetime.strptime(os.getenv("NEW_ACCT_DATE", "2026-12-11"), "%Y-%m-%d").date()).days
@@ -526,6 +532,7 @@ def send_due(spreadsheet):
     _ds = day_start
     split = {c: sum(1 for t, k in kinds if k == c and t and t >= _ds) for c in ("first_sent",) + FU_COLS}
     print("Sent today (IST) by type: first emails %d, " % split["first_sent"] + ", ".join(f"follow-up {i+1} {split[c]}" for i, c in enumerate(FU_COLS)))
+    print(f"First emails sent today per account (limit {FIRST_PER_ACCT}, follow-ups not counted): " + ", ".join(f"{u.split('@')[0][:3]}*** {sum(1 for r in rows if own(r) == u and parse_ts(r.get('first_sent') or '') and parse_ts(r.get('first_sent')) >= day_start)}" for u in sent_by))
     print(f"Queue: {len(queued)} waiting; sent today (IST): {len(today)}; today's cap {cap} per account x {len(accts)} account(s); this hour up to {max(room, 0)}")
     import workday
     if workday.is_weekend():
@@ -567,18 +574,18 @@ def send_due(spreadsheet):
         meta = reply_core.thread_meta(spreadsheet)
     if any(k[0] == "c" for t in todo.values() for k, _ in t):          # a check-in is due: it also needs the learned style guide
         style = reply_core.load_style(spreadsheet)[0]
-    spill = []
+    spill, nfirst = [], {}
     for r in queued:                                     # each new email goes to its pre-assigned account
         u = assigned(r)
-        if u in todo and len(todo[u]) < max(left(u), 0):
-            todo[u].append(("first", r))
+        if u in todo and len(todo[u]) < max(left(u), 0) and first_by.get(u, 0) + nfirst.get(u, 0) < FIRST_PER_ACCT:
+            todo[u].append(("first", r)); nfirst[u] = nfirst.get(u, 0) + 1
         else:
             spill.append(r)
     if os.getenv("ROLE_SPILLOVER", "false").lower() != "false":   # an account that is full / unavailable: its leftovers go to accounts with spare room
         for r in spill:
-            cand = [u for u in todo if len(todo[u]) < max(left(u), 0)]
+            cand = [u for u in todo if len(todo[u]) < max(left(u), 0) and first_by.get(u, 0) + nfirst.get(u, 0) < FIRST_PER_ACCT]
             if not cand: break
-            todo[max(cand, key=lambda x: left(x) - len(todo[x]))].append(("first", r))
+            _u = max(cand, key=lambda x: left(x) - len(todo[x])); todo[_u].append(("first", r)); nfirst[_u] = nfirst.get(_u, 0) + 1
     sent_total = [0]
     dead = set()
 
@@ -601,6 +608,8 @@ def send_due(spreadsheet):
                     dom = r["to"].split("@")[-1].lower()
                     if MAX_PER_DOMAIN and domains.get(dom, 0) >= MAX_PER_DOMAIN: continue
                 if kind == "first":
+                    with lock:
+                        if first_by.get(u, 0) >= FIRST_PER_ACCT: continue        # today's 40 new emails for this account are done (follow-ups carry on)
                     if picker.should_hold(r.get("post_url", "")):
                         continue                                       # its tailored resume is still being generated: send next hour
                     msg = compose(r["to"], r["subject"], r["body"], picker.path(r.get("post_url", "")), sender=u)
@@ -625,6 +634,7 @@ def send_due(spreadsheet):
                 with lock:
                     sent_by[u] += 1; hour_by[u] += 1; sent_total[0] += 1
                     if kind == "first":
+                        first_by[u] = first_by.get(u, 0) + 1
                         r["sender"] = u
                         r["status"], r["first_sent"], r["message_id"] = "sent", now(), msg["Message-ID"]
                     elif kind[0] == "c":
