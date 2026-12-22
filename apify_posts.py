@@ -22,7 +22,8 @@ def check(post):
     rel = [j for j in P["jobs"] if lp.relevant(j)]
     from roles import PHARMA_RE, too_senior
     from india import FOREIGN_RE
-    place_ok = bool(INDIA.search(text)) or (os.getenv("APIFY_NO_CITY", "yes") == "yes" and not FOREIGN_RE.search(text[:1500]))      # searches without a city: a post that names no city is kept unless it names a place abroad
+    from india import india_evidence
+    place_ok = bool(INDIA.search(text)) or (os.getenv("APIFY_NO_CITY", "yes") == "yes" and india_evidence(text) and not FOREIGN_RE.search(text[:1500]))      # a search without a city still needs Indian evidence in the post (India, LPA, CTC, rupees, notice period, +91 ...)
     ok = P["is_hiring"] and rel and place_ok and not PHARMA_RE.search(f"{text[:1500]} {P['company']}") and not too_senior(text[:3000])
     return bool(ok), P, rel
 

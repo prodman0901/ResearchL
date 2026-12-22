@@ -39,3 +39,13 @@ def tags(tier1_only=False):
 
 
 FOREIGN_RE = re.compile(r"\b(united states|usa|u\.s\.|new york|san francisco|seattle|austin|boston|london|united kingdom|\buk\b|germany|berlin|france|paris|netherlands|amsterdam|dubai|uae|abu dhabi|saudi|singapore|canada|toronto|vancouver|australia|sydney|melbourne|ireland|dublin|spain|portugal|poland|brazil|mexico|japan|tokyo|hong kong|philippines|nigeria|south africa|europe|emea|apac|latam)\b", re.I)
+
+
+# Indian-context wording that proves a post is about India even when no city is named
+INDIA_SIGNAL_RE = re.compile(r"\bindia\b|\bLPA\b|\bCTC\b|\blakhs?\b|\u20b9|\bINR\b|notice period|immediate joiners?|\+91|\bIST\b|\.in\b|\bPAN India\b", re.I)
+
+
+def india_evidence(text):
+    """True when the text names an Indian place or carries Indian-context wording (LPA, CTC, lakhs, rupees, notice period, +91 ...)."""
+    t = text or ""
+    return bool(INDIA_RE.search(t) or INDIA_SIGNAL_RE.search(t))
