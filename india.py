@@ -42,7 +42,7 @@ FOREIGN_RE = re.compile(r"\b(united states|usa|u\.s\.|new york|san francisco|sea
 
 
 # Indian-context wording that proves a post is about India even when no city is named
-INDIA_SIGNAL_RE = re.compile(r"\bindia\b|\bLPA\b|\bCTC\b|\blakhs?\b|\u20b9|\bINR\b|notice period|immediate joiners?|\+91|\bIST\b|\.in\b|\bPAN India\b", re.I)
+INDIA_SIGNAL_RE = re.compile(r"\bindia\b|\bLPA\b|\bCTC\b|\blakhs?\b|\u20b9|\bINR\b|notice period|immediate joiners?|\+91|\bIST\b|\bPAN India\b", re.I)
 
 
 def india_evidence(text):

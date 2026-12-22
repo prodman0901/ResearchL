@@ -13,7 +13,9 @@ for n, r in enumerate(rows[1:], start=2):
     st = g(r, "status").lower()
     if not st.startswith(("to do", "queued")): continue
     t = g(r, "text")
-    if not india_evidence(t) or FOREIGN_RE.search(t[:1500]) and "india" not in t.lower():
+    country = g(r, "country").strip()
+    abroad = country not in ("", "India", "Remote") and "india" not in t.lower()[:800]
+    if not india_evidence(t) or abroad or (FOREIGN_RE.search(t[:1500]) and "india" not in t.lower()):
         hit.append((n, r))
 print(f"CLEAN {len(hit)} rows since {cut} have no Indian evidence (of {sum(1 for r in rows[1:] if g(r, 'scraped_at') >= cut)} added since)")
 for n, r in hit: print("CLEAN |", g(r, "scraped_at")[:16], "|", g(r, "company")[:26], "|", g(r, "reach_via"), "|", g(r, "status")[:22])
