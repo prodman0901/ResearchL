@@ -307,7 +307,7 @@ def compose(to, subject, body, resume=None, reply_to_id=None, sender=None):
         ctype = mimetypes.guess_type(resume)[0] or "application/pdf"
         with open(resume, "rb") as f:
             msg.add_attachment(f.read(), maintype=ctype.split("/")[0],
-                               subtype=ctype.split("/")[1], filename=os.path.basename(resume))
+                               subtype=ctype.split("/")[1], filename=os.getenv("RESUME_FILENAME", "Yatharth Resume.pdf"))
     return msg
 
 

@@ -9,6 +9,18 @@ SUCCESS_TXT = re.compile(r"thank you for (applying|your (application|interest))|
 SUCCESS_URL = re.compile(r"confirm|thank|submitted|success|applied", re.I)
 
 
+RESUME_FILENAME = os.environ.get("RESUME_FILENAME", "Yatharth Resume.pdf")     # every resume we send or upload carries this one name
+
+
+def named_resume(path):
+    """Copy of the resume under the standard file name, in its own temp folder (so parallel jobs never clash)."""
+    import shutil, tempfile
+    d = tempfile.mkdtemp(prefix="res_")
+    out = os.path.join(d, RESUME_FILENAME)
+    shutil.copyfile(path, out)
+    return out
+
+
 def next_month_first():
     """Availability date: the 1st of next month (e.g. applying in Dec 2026 -> 01 Jan 2027)."""
     import datetime
@@ -380,7 +392,7 @@ def fill(page, who=None):
                         if req: missing.append("cover letter file")
                         continue
                     if os.path.exists(who["resume"]):
-                        el.set_input_files(who["resume"]); page.wait_for_timeout(4000); filled.append("resume")   # parsers (Lever "autofill") need a moment
+                        el.set_input_files(named_resume(who["resume"])); page.wait_for_timeout(4000); filled.append("resume")   # parsers (Lever "autofill") need a moment
                     elif req:
                         missing.append("resume file")
                 continue
