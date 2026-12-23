@@ -285,11 +285,12 @@ def profile():
 
 def senders():
     """Sending accounts: SMTP_USER first, then any in SENDERS ('a@gmail.com:apppass;b@gmail.com:apppass')."""
-    out = [{"user": os.environ["SMTP_USER"], "pw": os.environ["SMTP_APP_PASSWORD"]}]
+    _clean = lambda p: re.sub(r"[^A-Za-z0-9]", "", p or "")        # quotes / spaces / dashes pasted around an app password break the IMAP login (reply and bounce checks)
+    out = [{"user": os.environ["SMTP_USER"].strip().strip("'\""), "pw": _clean(os.environ["SMTP_APP_PASSWORD"])}]
     for pair in re.split(r"[;\n,]+", os.environ.get("SENDERS", "")):
         if ":" in pair:
             u, pw = pair.split(":", 1)
-            u, pw = u.strip(), pw.strip().replace(" ", "")
+            u, pw = u.strip().strip("'\""), _clean(pw)
             if "@" in u and pw and u.lower() not in {o["user"].lower() for o in out}:
                 out.append({"user": u, "pw": pw})
     return out
