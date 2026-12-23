@@ -548,17 +548,24 @@ def send_due(spreadsheet):
     import threading
     lock = threading.Lock()
     order = [a["user"].lower() for a in accts]
+    _last = os.getenv("LAST_SENDER", "yatharthjain2002@gmail.com").strip().lower()      # this mailbox is used last: it only gets new emails once the others have reached their daily first-email limit
+    if _last in order: order = [u for u in order if u != _last] + [_last]
 
     block = max(1, int(os.getenv("ASSIGN_BLOCK", "50")))
     n_assigned = sum(1 for r in rows if r.get("sender"))     # emails already tied to an account (sent, or assigned earlier)
 
     def assigned(r):
-        """New emails are assigned in blocks by count, not by role: the first ASSIGN_BLOCK (50) go to account 1, the next 50 to account 2,
-        the next 50 to account 3, then round again. The choice is written to the row, so it stays with that account."""
+        """A queued (never sent) email goes to the first account, in `order`, that still has room today (hourly room and the first-email limit),
+        so the LAST_SENDER mailbox is only used when every other account is full. Emails already sent stay with the account that sent them."""
         nonlocal n_assigned
-        if (r.get("sender") or "").lower() not in order:
-            r["sender"] = order[(n_assigned // block) % len(order)]; n_assigned += 1
-        return r["sender"].lower()
+        cur = (r.get("sender") or "").lower()
+        if r.get("first_sent") and cur in order:
+            return cur
+        for u in order:
+            if u in todo and len(todo[u]) < max(left(u), 0) and first_by.get(u, 0) + nfirst.get(u, 0) < FIRST_PER_ACCT:
+                r["sender"] = u; n_assigned += 1
+                return u
+        return ""
 
     firsts, fups = [], {u: [] for u in order}
     for r in rows:                                       # follow-ups first (they are time-sensitive), always from the account that sent the first email

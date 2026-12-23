@@ -129,7 +129,9 @@ def run(spreadsheet):
         if u in jobs_left:
             allow[u] = max(0, allow[u] - sum(1 for t in mailer.all_stamps(r) if istd(t)))
     print(f"Dev sender accounts configured (DEV_SENDERS): {len(dev4)}" + (f" -> {dev4[0].split('@')[0][:3]}***@{dev4[0].split('@')[1]}" if dev4 else " (none: dev mail uses job mailboxes as Catalit)"))
-    pool = [u for u in list(jobs_left) + dev4 if u in pw]                # the job mailboxes first (their spare quota, as Catalit), the Catalit mailbox last while it warms up
+    _last = os.getenv("LAST_SENDER", "yatharthjain2002@gmail.com").strip().lower()
+    _jobs = [u for u in jobs_left if u != _last] + ([_last] if _last in jobs_left else [])     # that mailbox is used last among the job mailboxes
+    pool = [u for u in _jobs + dev4 if u in pw]                # the job mailboxes first (their spare quota, as Catalit), the Catalit mailbox last while it warms up
     svs, dead = {}, set()
 
     def conn(u):
