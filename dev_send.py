@@ -166,7 +166,10 @@ def run(spreadsheet):
     first_cap = int(os.getenv("DEV_FIRST_DAILY") or "100")             # new (first) dev emails per IST day across all accounts; follow-ups are not counted
     first_left = first_cap - sum(1 for r in rows if r["first_sent"] and istd(r["first_sent"]))
     print(f"Dev first emails today: {first_cap - first_left} of {first_cap} (follow-ups not counted)")
-    sent = 0
+    fu_cap = int(os.getenv("DEV_FU_PER_ACCT") or "12")                 # follow-ups may use at most this many sends a day per job mailbox, so they never crowd out new emails
+    fu_today = {u: sum(1 for r in rows if (r["sender"] or "").lower() == u for c in fu_cols if r.get(c) and istd(r[c])) for u in jobs_left}
+    fu_allow = {u: max(0, min(allow.get(u, 0), fu_cap - fu_today.get(u, 0))) for u in jobs_left}      # follow-ups already sent today from this mailbox count against its limit
+    sent, sent_first = 0, 0
     def tier_of(r):
         try: return int(r.get("tier") or 3)
         except ValueError: return 3
@@ -193,7 +196,7 @@ def run(spreadsheet):
             ci = None if nf else mailer.next_checkin(r)                  # soft-no threads only: day 14 / 30 / 60 from first_sent
             if not nf and not ci: continue
             u = (r["sender"] or "").lower()
-            if u not in allow or allow[u] <= 0 or u in dead: continue   # follow-up waits for the account that sent the first email
+            if u not in allow or allow[u] <= 0 or u in dead or fu_allow.get(u, 1) <= 0: continue   # follow-up waits for the account that sent the first email
             kind = nf[1] if nf else f"c{ci}"; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
         if not u: continue
         sv = conn(u)
@@ -214,8 +217,9 @@ def run(spreadsheet):
         except Exception as e:
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
         sent += 1; allow[u] -= 1
+        if u in fu_allow and kind != "first": fu_allow[u] -= 1
         if kind == "first":
-            first_left -= 1
+            first_left -= 1; sent_first += 1
             r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u)
         elif isinstance(kind, str):
             reply_core.after_checkin(r, int(kind[1]))
@@ -224,7 +228,7 @@ def run(spreadsheet):
             r["next_action"] = ""
         stamp(r)
         time.sleep(random.uniform(40, 120))
-        if sent >= int(os.getenv("DEV_MAX_PER_RUN") or "20"): break
+        if sent_first >= int(os.getenv("DEV_MAX_PER_RUN") or "20") or sent >= int(os.getenv("DEV_MAX_TOTAL_PER_RUN") or "40"): break      # 20 new emails a run, 40 sends including follow-ups
     for r in rows:
         if tuple(r[h] for h in HEADER) != r["_orig"]: stamp(r)
     for sv in svs.values():
