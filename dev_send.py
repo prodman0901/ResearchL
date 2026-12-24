@@ -243,8 +243,11 @@ def run(spreadsheet):
         stamp(r)
         time.sleep(random.uniform(40, 120))
         if sent_first >= int(os.getenv("DEV_MAX_PER_RUN") or "20") or sent >= int(os.getenv("DEV_MAX_TOTAL_PER_RUN") or "40"): break      # 20 new emails a run, 40 sends including follow-ups
-    for r in rows:
-        if tuple(r[h] for h in HEADER) != r["_orig"]: stamp(r)
+    from gspread.utils import rowcol_to_a1
+    changed = [r for r in rows if tuple(r[h] for h in HEADER) != r["_orig"]]
+    for i in range(0, len(changed), 100):                              # one request per 100 changed rows (a row-by-row update took over 50 minutes and timed the run out)
+        ws.batch_update([{"range": f"A{r['_row']}:{rowcol_to_a1(r['_row'], len(HEADER))}", "values": [[r[h] for h in HEADER]]} for r in changed[i:i + 100]], value_input_option="RAW")
+    print(f"Dev leads rows updated: {len(changed)}")
     for sv in svs.values():
         try: sv.quit()
         except Exception: pass
