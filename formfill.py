@@ -119,6 +119,8 @@ def why_answer(who, question):
         return _WHY[key]
     txt = ""
     try:
+        if os.getenv("USE_OPENAI", "no").lower() != "yes":
+            raise RuntimeError("OpenAI is off: using the template")      # no OpenAI dependence: its credit ran out, the template answer is used
         from openai import OpenAI
         r = OpenAI(api_key=os.environ["OPENAI_API_KEY"]).chat.completions.create(
             model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), temperature=0.5, max_tokens=170,
@@ -126,7 +128,7 @@ def why_answer(who, question):
                       {"role": "user", "content": f"Company: {comp}\nRole: {role}\nQuestion: {question[:200]}\nWrite the answer."}])
         txt = (r.choices[0].message.content or "").strip()
     except Exception as e:
-        print("[warn] why-answer failed:", str(e)[:80])
+        pass
     if not txt and comp:                                   # no model available: a short truthful template
         txt = (f"{comp}'s work and the {role or 'role'} are a strong fit for what I do best: I own P&L, growth and monetisation of a "
                f"0-to-1 marketplace at Lokal (revenue up about 20x in 12 months) and ship AI features end to end. I want to apply that here.")
