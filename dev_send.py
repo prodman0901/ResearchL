@@ -95,8 +95,8 @@ def run(spreadsheet):
         for r in jrows:
             u = (r.get("sender") or main).lower()
             used[u] = used.get(u, 0) + sum(1 for t in mailer.all_stamps(r) if istd(t))
-        cap = int(os.getenv("DEV_JOB_ACCT_CAP") or "40")
-        spare = int(os.getenv("DEV_JOB_ACCT_SPARE") or "10")               # per job mailbox per day: leaves the rest of its quota to job emails
+        cap = int(os.getenv("DEV_JOB_ACCT_CAP") or "100")
+        spare = int(os.getenv("DEV_JOB_ACCT_SPARE") or "30")               # per job mailbox per day: leaves the rest of its quota to job emails
         for a in accts:
             u = a["user"].lower()
             if u in dev4: continue
@@ -163,6 +163,9 @@ def run(spreadsheet):
         act = [{"to": r["email"], "status": r["status"], "first_sent": r["first_sent"], "_r": r} for r in rows if (r["sender"] or "").lower() == u and r["status"] in mailer.ACTIVE]
         mailer.check_replies([x for x in act if not x["_r"].get("_triaged")], mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
         for a in act: a["_r"]["status"] = a["status"]
+    first_cap = int(os.getenv("DEV_FIRST_DAILY") or "100")             # new (first) dev emails per IST day across all accounts; follow-ups are not counted
+    first_left = first_cap - sum(1 for r in rows if r["first_sent"] and istd(r["first_sent"]))
+    print(f"Dev first emails today: {first_cap - first_left} of {first_cap} (follow-ups not counted)")
     sent = 0
     def tier_of(r):
         try: return int(r.get("tier") or 3)
@@ -180,6 +183,7 @@ def run(spreadsheet):
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
             if not dev_email.fit(r): r["status"] = "skipped"; continue                 # not a real software / data / AI need (non-tech role, portal navigation text)
+            if first_left <= 0: continue                                          # today's 100 new dev emails are done; follow-ups still go
             u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
             subj, body = first_email(r, me); kind = "first"
             body = reply_core.localize(body, r.get("country", ""))        # greeting, closing and spelling of the recipient's country
@@ -211,6 +215,7 @@ def run(spreadsheet):
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
         sent += 1; allow[u] -= 1
         if kind == "first":
+            first_left -= 1
             r.update(status="sent", first_sent=mailer.now(), message_id=msg["Message-ID"], subject=subj, body=body, sender=u)
         elif isinstance(kind, str):
             reply_core.after_checkin(r, int(kind[1]))
@@ -219,7 +224,7 @@ def run(spreadsheet):
             r["next_action"] = ""
         stamp(r)
         time.sleep(random.uniform(40, 120))
-        if sent >= int(os.getenv("DEV_MAX_PER_RUN") or "12"): break
+        if sent >= int(os.getenv("DEV_MAX_PER_RUN") or "20"): break
     for r in rows:
         if tuple(r[h] for h in HEADER) != r["_orig"]: stamp(r)
     for sv in svs.values():
