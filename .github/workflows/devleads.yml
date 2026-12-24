@@ -11,7 +11,7 @@ on:
 env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off) load for every script
 jobs:
   posts:
-    if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}
+    if: ${{ github.event.schedule != '17 3-15 * * *' && inputs.mode != 'send' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency: {group: dev-posts, cancel-in-progress: false}
@@ -31,7 +31,7 @@ jobs:
           ENABLE_X: ${{ vars.ENABLE_X }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}      # intel feeds: reads funding news / newsletters
   tenders:
-    if: ${{ github.event.schedule != '17 4-15/2 * * *' && inputs.mode != 'send' }}
+    if: ${{ github.event.schedule != '17 3-15 * * *' && inputs.mode != 'send' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     concurrency: {group: dev-tenders, cancel-in-progress: false}
