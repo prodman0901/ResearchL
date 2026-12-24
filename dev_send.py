@@ -178,6 +178,11 @@ def run(spreadsheet):
     if weekend:
         print("Weekend or outside 08:00-21:00 IST: no dev emails are sent now; they go out in the next sending window.")
     order_rows = [] if weekend else sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, dev_email.send_rank(r.get("source"), r.get("pitch")), tier_of(r)))     # follow-ups first, then new leads: tenders, community posts, funding news, stale jobs, hiring posts (in that order), then tier-1 markets first within each
+    n_retry = 0
+    for r in rows:                                                      # leads that "failed" only because the mail connection dropped were never really tried: send them again
+        if r["status"].startswith("failed") and not r["first_sent"] and re.search(r"connect\(\) first|4\.4\.2|Timeout|Connection unexpectedly closed|Server not connected", r["status"], re.I):
+            r["status"] = "queued"; n_retry += 1
+    if n_retry: print(f"Dev leads re-queued after a dropped connection: {n_retry}")
     style_box = []                                                      # the style guide is loaded once, only when a check-in is due
     for r in order_rows:
         kind = None
@@ -214,6 +219,15 @@ def run(spreadsheet):
             msg = dev_email.dress(mailer.compose(r["email"], "Re: " + r["subject"], plain, reply_to_id=r["message_id"] or None, sender=u), plain, html, u)
         try:
             __import__("blocklist").send(sv, msg)
+        except (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError, OSError) as e:
+            try: svs.pop(u, None) and sv.close()
+            except Exception: pass
+            sv = conn(u)                                                       # one reconnect, then try this lead again
+            try:
+                if not sv: raise e
+                __import__("blocklist").send(sv, msg)
+            except Exception as e2:
+                print(f"[warn] dev sender {u.split('@')[0][:3]}*** connection dropped ({type(e2).__name__}); its leads stay queued"); dead.add(u); svs.pop(u, None); continue
         except Exception as e:
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
         sent += 1; allow[u] -= 1
