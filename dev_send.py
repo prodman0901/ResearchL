@@ -96,7 +96,7 @@ def run(spreadsheet):
             u = (r.get("sender") or main).lower()
             used[u] = used.get(u, 0) + sum(1 for t in mailer.all_stamps(r) if istd(t))
         cap = int(os.getenv("DEV_JOB_ACCT_CAP") or "100")
-        spare = int(os.getenv("DEV_JOB_ACCT_SPARE") or "45")               # per job mailbox per day: leaves the rest of its quota to job emails
+        spare = int(os.getenv("DEV_JOB_ACCT_SPARE") or "60")               # per job mailbox per day: leaves the rest of its quota to job emails
         for a in accts:
             u = a["user"].lower()
             if u in dev4: continue
