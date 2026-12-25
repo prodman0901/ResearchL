@@ -194,7 +194,8 @@ def run(spreadsheet):
             if not _ok: r["status"] = f"skipped (bad address: {_why})"; continue          # never sent: it would only bounce
             if not dev_email.fit(r): r["status"] = "skipped"; continue                 # not a real software / data / AI need (non-tech role, portal navigation text)
             if first_left <= 0: continue                                          # today's 100 new dev emails are done; follow-ups still go
-            u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)
+            cands = [x for x in pool if allow.get(x, 0) > 0 and x not in dead]
+            u = min(cands, key=lambda x: (2 if x in dev4 else 1 if x == _last else 0, -allow[x]), default=None)     # spread over the normal job mailboxes (most room first); LAST_SENDER, then Catalit, only after them
             subj, body = first_email(r, me); kind = "first"
             body = reply_core.localize(body, r.get("country", ""))        # greeting, closing and spelling of the recipient's country
             body = dev_email.fix_greeting(body, r.get("country", ""))
