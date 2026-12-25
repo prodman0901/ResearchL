@@ -161,7 +161,7 @@ def run(spreadsheet):
         print(f"[warn] dev reply triage skipped ({type(e).__name__})")
     for u in {(r["sender"] or "").lower() for r in rows if r["status"] in mailer.ACTIVE} & set(pool):   # reply / bounce check per mailbox
         act = [{"to": r["email"], "status": r["status"], "first_sent": r["first_sent"], "_r": r} for r in rows if (r["sender"] or "").lower() == u and r["status"] in mailer.ACTIVE]
-        mailer.check_replies([x for x in act if not x["_r"].get("_triaged")], mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u])
+        mailer.check_replies([x for x in act if not x["_r"].get("_triaged")], mailer.ACTIVE, u, pw[u]); mailer.check_bounces(act, u, pw[u], spreadsheet)
         for a in act: a["_r"]["status"] = a["status"]
     first_cap = int(os.getenv("DEV_FIRST_DAILY") or "100")             # new (first) dev emails per IST day across all accounts; follow-ups are not counted
     first_left = first_cap - sum(1 for r in rows if r["first_sent"] and istd(r["first_sent"]))
@@ -190,6 +190,8 @@ def run(spreadsheet):
             r["status"] = "suppressed"; continue                         # never contact an opted-out address again
         if r["status"] == "queued" and r["email"]:
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
+            _ok, _why = __import__("emailcheck").check(r["email"])
+            if not _ok: r["status"] = f"skipped (bad address: {_why})"; continue          # never sent: it would only bounce
             if not dev_email.fit(r): r["status"] = "skipped"; continue                 # not a real software / data / AI need (non-tech role, portal navigation text)
             if first_left <= 0: continue                                          # today's 100 new dev emails are done; follow-ups still go
             u = next((x for x in pool if allow.get(x, 0) > 0 and x not in dead), None)

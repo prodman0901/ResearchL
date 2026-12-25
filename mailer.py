@@ -428,22 +428,35 @@ def parse_ts(ts):
         return None
 
 
-def check_bounces(rows, user=None, pw=None):
-    """Mark addresses that bounced (mailer-daemon replies, last 7 days) so nothing more is sent to them."""
+def check_bounces(rows, user=None, pw=None, spreadsheet=None):
+    """Mark addresses that bounced (mailer-daemon replies, last 7 days) so nothing more is sent to them. Reads the FAILED RECIPIENT of each bounce
+    (not every address in the text), and puts permanent failures on the do-not-contact list."""
     try:
+        import emailcheck
         m = imaplib.IMAP4_SSL("imap.gmail.com")
-        m.login(user or os.environ["SMTP_USER"], pw or os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX")
+        m.login(user or os.environ["SMTP_USER"], pw or os.environ["SMTP_APP_PASSWORD"]); m.select("INBOX", readonly=True)
         d = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%d-%b-%Y")
         typ, data = m.search(None, f'(FROM "mailer-daemon" SINCE {d})')
-        bad = set()
-        for num in (data[0].split()[-80:] if typ == "OK" else []):
-            t, msg = m.fetch(num, "(BODY.PEEK[TEXT])")
-            if t == "OK" and msg and msg[0]:
-                bad |= {a.lower() for a in ADDR_RE.findall(msg[0][1].decode("utf-8", "ignore"))}
+        bad, perm = set(), set()
+        for num in (data[0].split()[-200:] if typ == "OK" else []):
+            t, msg = m.fetch(num, "(BODY.PEEK[])")
+            if t == "OK" and msg and msg[0] and isinstance(msg[0], tuple):
+                a, permanent = emailcheck.failed_recipient(msg[0][1])
+                if a:
+                    bad.add(a)
+                    if permanent: perm.add(a)
         m.logout()
+        newly = []
         for r in rows:
             if r["to"].lower() in bad and r["status"] in ACTIVE:
-                r["status"] = "bounced"
+                r["status"] = "bounced"; newly.append(r["to"].lower())
+        hard = [a for a in newly if a in perm]
+        if hard and spreadsheet is not None:
+            try:
+                import suppression
+                suppression.add(spreadsheet, [(a, "bounced: address not found") for a in hard], "bounce")
+            except Exception as e:
+                print(f"[warn] could not add bounced addresses to the do-not-contact list: {str(e)[:60]}")
     except Exception as e:
         print(f"[warn] bounce check failed: {e}")
 
@@ -492,7 +505,7 @@ def send_due(spreadsheet):
         print(f"[warn] reply triage skipped ({type(e).__name__})")
     for a in accts:                                                  # each mailbox checks the replies/bounces of its own emails
         mine = [r for r in rows if own(r) == a["user"].lower()]
-        check_replies([r for r in mine if not r.get("_triaged")], ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"])
+        check_replies([r for r in mine if not r.get("_triaged")], ACTIVE, a["user"], a["pw"]); check_bounces(mine, a["user"], a["pw"], spreadsheet)
     now_utc = datetime.now(timezone.utc)
     stamps = [(parse_ts(t), r["to"]) for r in rows for t in all_stamps(r)]
     kinds = [(parse_ts(r[c]), c) for r in rows for c in ("first_sent",) + FU_COLS if r[c]]
@@ -611,6 +624,9 @@ def send_due(spreadsheet):
                     if left(u) <= 0: break
                     if blocked_company(r["to"], r["author"], r["subject"]):
                         r["status"] = "skipped (own employer)"; continue
+                    _ok, _why = __import__("emailcheck").check(r["to"])
+                    if not _ok and kind == "first":
+                        r["status"] = f"skipped (bad address: {_why})"; continue
                     if r["to"].lower() in sup:
                         r["status"] = "suppressed"; continue          # never contact an opted-out address again
                     dom = r["to"].split("@")[-1].lower()
