@@ -243,7 +243,7 @@ def run(spreadsheet):
             r["status"], r[fu_cols[kind - 1]] = f"followup{kind} sent", mailer.now()
             r["next_action"] = ""
         stamp(r)
-        time.sleep(random.uniform(40, 120))
+        time.sleep(random.uniform(float(os.getenv("DEV_GAP_MIN") or "15"), float(os.getenv("DEV_GAP_MAX") or "45")))   # 15-45 s between sends: 40 sends fit in about 20 minutes (40-120 s timed the run out at 50)
         if sent_first >= int(os.getenv("DEV_MAX_PER_RUN") or "20") or sent >= int(os.getenv("DEV_MAX_TOTAL_PER_RUN") or "40"): break      # 20 new emails a run, 40 sends including follow-ups
     from gspread.utils import rowcol_to_a1
     changed = [r for r in rows if tuple(r[h] for h in HEADER) != r["_orig"]]
