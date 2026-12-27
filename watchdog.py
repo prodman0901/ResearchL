@@ -70,6 +70,10 @@ def main():
     out.append(ensure("devleads.yml", at(9, 10), at(9, 40), now, collect_ok, {"mode": "collect"}))  # dev-lead collection once after 09:10 IST
     if 8 <= now.hour < 21 and now >= at(8, 10):                                                     # sending: a run in the last 35 minutes, 08:00-21:00 IST
         out.append(ensure("send.yml", now - timedelta(minutes=35), at(8, 10), now, ok, min_gap_min=10))
+    if now.weekday() < 5 and at(8, 50) <= now < at(21):                                              # dev-lead emails (weekdays 08:50-21:00 IST): a run in the last 70 minutes
+        out.append(ensure("devleads.yml", now - timedelta(minutes=70), at(8, 50), now, ok, {"mode": "send"}, min_gap_min=15))
+    out.append(ensure("sent-dump.yml", at(21), at(21, 10), now, ok))                                 # daily per-account report, after 21:00 IST
+    out.append(ensure("apply-batch.yml", now - timedelta(minutes=250), day, now, ok, min_gap_min=30))  # auto-apply runs every 4 hours
     out.append(ensure("post-hunt.yml", now - timedelta(minutes=40), day, now, ok, min_gap_min=15))   # LinkedIn post hunt: a run in the last 40 minutes, all day
     out.append(ensure("apify-posts.yml", now - timedelta(minutes=200), day, now, ok, min_gap_min=30))    # Apify LinkedIn PM-post search: a run in the last 3h20m, all day
     out.append(ensure("dev-hunt.yml", now - timedelta(minutes=80), day, now, ok, min_gap_min=20))      # dev-lead LinkedIn hunt: a run in the last 80 minutes, all day

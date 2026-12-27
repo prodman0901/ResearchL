@@ -8,10 +8,14 @@ env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off)
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python watchdog.py
         env: {GH_TOKEN: "${{ github.token }}", GITHUB_REPOSITORY: "${{ github.repository }}"}
+      - name: keep the watchdog chain alive (GitHub skips cron runs; this one starts the next check in 10 minutes, so no person or Claude session is needed)
+        if: always()
+        run: sleep 540 && gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/watchdog.yml/dispatches" -f ref=main
+        env: {GH_TOKEN: "${{ github.token }}"}
