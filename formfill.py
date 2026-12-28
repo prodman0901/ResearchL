@@ -486,37 +486,50 @@ def fill(page, who=None):
 CODE_COMPANY = ""
 
 
+def _mailboxes():
+    """Every mailbox we hold an app password for (SMTP_USER first, then SENDERS and DEV_SENDERS), passwords cleaned. The security code goes to the address on the form, which can be any of them."""
+    out, seen = [], set()
+    pairs = [(os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", ""))]
+    for var in ("SENDERS", "DEV_SENDERS"):
+        for pair in re.split(r"[;\n,]+", os.getenv(var, "")):
+            if ":" in pair:
+                u, p = pair.split(":", 1); pairs.append((u, p))
+    for u, p in pairs:
+        u = (u or "").strip().strip("'\"").lower(); p = re.sub(r"[^A-Za-z0-9]", "", p or "")
+        if "@" in u and p and u not in seen:
+            seen.add(u); out.append((u, p))
+    return out
+
+
 def _code_from_inbox(since_ts):
-    """Newest Greenhouse security-code email received after since_ts (reads the applicant's own inbox via IMAP)."""
-    import imaplib, email, time
+    """Newest Greenhouse security-code email received after since_ts, looked for in every mailbox we can read (IMAP)."""
+    import imaplib, email
     from email.utils import parsedate_to_datetime
-    user, pw = os.getenv("SMTP_USER", "").strip().strip("'\""), re.sub(r"[^A-Za-z0-9]", "", os.getenv("SMTP_APP_PASSWORD", ""))      # stray characters around an app password break the IMAP login
-    if not user or not pw:
-        return None
-    try:
-        m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
-        typ, data = m.search(None, '(FROM "greenhouse" SUBJECT "security code" NEWER_THAN 1)') if False else m.search(None, '(FROM "greenhouse")')
-        for num in reversed(data[0].split()[-6:]):
-            msg = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
-            subj = str(email.header.make_header(email.header.decode_header(msg.get("Subject", ""))))
-            if not re.search(r"security code", subj, re.I):
-                continue
-            tok = next((w for w in re.findall(r"[A-Za-z0-9]{3,}", CODE_COMPANY)), "")
-            if tok and tok.lower() not in subj.lower():
-                continue                                  # a code for another company's application (parallel runs)
-            if parsedate_to_datetime(msg["Date"]).timestamp() < since_ts:
-                continue
-            body = ""
-            for part in msg.walk():
-                if part.get_content_type() in ("text/plain", "text/html"):
-                    body += part.get_payload(decode=True).decode("utf-8", "ignore")
-            body = re.sub(r"<[^>]+>", " ", body)
-            hit = re.search(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{8}(?![A-Za-z0-9])", body)
-            if hit:
-                m.logout(); return hit.group(0)
-        m.logout()
-    except Exception as e:
-        print("inbox read error:", str(e)[:100], flush=True)
+    for user, pw in _mailboxes():
+        try:
+            m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
+            typ, data = m.search(None, '(FROM "greenhouse")')
+            for num in reversed(data[0].split()[-6:]):
+                msg = email.message_from_bytes(m.fetch(num, "(BODY.PEEK[])")[1][0][1])
+                subj = str(email.header.make_header(email.header.decode_header(msg.get("Subject", ""))))
+                if not re.search(r"security code", subj, re.I):
+                    continue
+                tok = next((w for w in re.findall(r"[A-Za-z0-9]{3,}", CODE_COMPANY)), "")
+                if tok and tok.lower() not in subj.lower():
+                    continue                                  # a code for another company's application (parallel runs)
+                if parsedate_to_datetime(msg["Date"]).timestamp() < since_ts:
+                    continue
+                body = ""
+                for part in msg.walk():
+                    if part.get_content_type() in ("text/plain", "text/html"):
+                        body += part.get_payload(decode=True).decode("utf-8", "ignore")
+                body = re.sub(r"<[^>]+>", " ", body)
+                hit = re.search(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{8}(?![A-Za-z0-9])", body)
+                if hit:
+                    m.logout(); return hit.group(0)
+            m.logout()
+        except Exception as e:
+            print(f"inbox read error ({user.split('@')[0][:3]}***): {str(e)[:80]}", flush=True)
     return None
 
 
