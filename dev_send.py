@@ -122,7 +122,7 @@ def run(spreadsheet):
     from datetime import date as _date
     warm = _de.warm_cap((datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"), os.getenv("DEV_WARMUP_START") or "2026-12-22", dev_cap)
     for u in dev4:                                                     # the Catalit mailbox is warmed up slowly after Gmail's suspicious-activity flag
-        allow[u] = max(0, min(dev_cap, warm) - sum(1 for r in rows if (r["sender"] or "").lower() == u for t in mailer.all_stamps(r) if istd(t)))
+        allow[u] = max(0, min(dev_cap, warm) - sum(1 for r in rows if (r["sender"] or "").lower() == u and r["first_sent"] and istd(r["first_sent"])))      # follow-ups are NOT counted against the new-email cap
         print(f"Catalit mailbox warm-up: today's cap {min(dev_cap, warm)} (ramp 5, 8, 12, 16, 20, 25, 30, 35, 40 from {os.getenv('DEV_WARMUP_START') or '2026-12-22'})")
     for r in rows:                                                       # dev emails already sent today from a job account use up its spare quota
         u = (r["sender"] or "").lower()
@@ -209,7 +209,7 @@ def run(spreadsheet):
             ci = None if nf else mailer.next_checkin(r)                  # soft-no threads only: day 14 / 30 / 60 from first_sent
             if not nf and not ci: continue
             u = (r["sender"] or "").lower()
-            if u not in allow or allow[u] <= 0 or u in dead or fu_allow.get(u, 1) <= 0: continue   # follow-up waits for the account that sent the first email
+            if u not in allow or (u not in dev4 and allow[u] <= 0) or u in dead or fu_allow.get(u, 1) <= 0: continue   # follow-up waits for the account that sent the first email
             kind = nf[1] if nf else f"c{ci}"; what = PITCH.get(r["pitch"], PITCH["app_mvp"])[1]
         if not u: continue
         sv = conn(u)
@@ -238,7 +238,8 @@ def run(spreadsheet):
                 print(f"[warn] dev sender {u.split('@')[0][:3]}*** connection dropped ({type(e2).__name__}); its leads stay queued"); dead.add(u); svs.pop(u, None); continue
         except Exception as e:
             r["status"] = f"failed: {e}"[:100]; stamp(r); continue
-        sent += 1; allow[u] -= 1
+        sent += 1
+        if kind == "first" or u not in dev4: allow[u] -= 1                      # Catalit: only new emails use its daily cap
         if u in fu_allow and kind != "first": fu_allow[u] -= 1
         if kind == "first":
             first_left -= 1; sent_first += 1
