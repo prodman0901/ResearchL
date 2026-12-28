@@ -49,6 +49,8 @@ jobs:
           MAIL_MODE: queue
           DRY_RUN: "false"
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          SENDERS: ${{ secrets.SENDERS }}
+          DEV_SENDERS: ${{ secrets.DEV_SENDERS }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: gpt-4o-mini
           TARGET_ROLE: ${{ vars.TARGET_ROLE }}
