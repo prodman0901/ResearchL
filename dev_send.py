@@ -168,7 +168,11 @@ def run(spreadsheet):
     print(f"Dev first emails today: {first_cap - first_left} of {first_cap} (follow-ups not counted)")
     fu_cap = int(os.getenv("DEV_FU_PER_ACCT") or "12")                 # follow-ups may use at most this many sends a day per job mailbox, so they never crowd out new emails
     fu_today = {u: sum(1 for r in rows if (r["sender"] or "").lower() == u for c in fu_cols if r.get(c) and istd(r[c])) for u in jobs_left}
-    fu_allow = {u: max(0, min(allow.get(u, 0), fu_cap - fu_today.get(u, 0))) for u in jobs_left}      # follow-ups already sent today from this mailbox count against its limit
+    fu_allow = {u: max(0, min(allow.get(u, 0), fu_cap - fu_today.get(u, 0))) for u in jobs_left}
+    fu_cat = int(os.getenv("DEV_FU_CATALIT") or "10")                          # Catalit sends the new emails, so its follow-ups may use at most this many of its daily sends
+    for u in dev4:
+        fu_today[u] = sum(1 for r in rows if (r["sender"] or "").lower() == u for c in fu_cols if r.get(c) and istd(r[c]))
+        fu_allow[u] = max(0, min(allow.get(u, 0), fu_cap if False else fu_cat - fu_today[u]))      # follow-ups already sent today from this mailbox count against its limit
     sent, sent_first = 0, 0
     def tier_of(r):
         try: return int(r.get("tier") or 3)
@@ -246,7 +250,7 @@ def run(spreadsheet):
             r["next_action"] = ""
         stamp(r)
         time.sleep(random.uniform(float(os.getenv("DEV_GAP_MIN") or "15"), float(os.getenv("DEV_GAP_MAX") or "45")))   # 15-45 s between sends: 40 sends fit in about 20 minutes (40-120 s timed the run out at 50)
-        if sent_first >= int(os.getenv("DEV_MAX_PER_RUN") or "20") or sent >= int(os.getenv("DEV_MAX_TOTAL_PER_RUN") or "40"): break      # 20 new emails a run, 40 sends including follow-ups
+        if sent_first >= int(os.getenv("DEV_MAX_PER_RUN") or "20") or sent >= int(os.getenv("DEV_MAX_TOTAL_PER_RUN") or "70"): break      # 20 new emails a run, 70 sends including follow-ups
     from gspread.utils import rowcol_to_a1
     changed = [r for r in rows if tuple(r[h] for h in HEADER) != r["_orig"]]
     for i in range(0, len(changed), 100):                              # one request per 100 changed rows (a row-by-row update took over 50 minutes and timed the run out)
