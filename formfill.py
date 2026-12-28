@@ -490,7 +490,7 @@ def _code_from_inbox(since_ts):
     """Newest Greenhouse security-code email received after since_ts (reads the applicant's own inbox via IMAP)."""
     import imaplib, email, time
     from email.utils import parsedate_to_datetime
-    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    user, pw = os.getenv("SMTP_USER", "").strip().strip("'\""), re.sub(r"[^A-Za-z0-9]", "", os.getenv("SMTP_APP_PASSWORD", ""))      # stray characters around an app password break the IMAP login
     if not user or not pw:
         return None
     try:
@@ -523,7 +523,7 @@ def _code_from_inbox(since_ts):
 def inbox_check():
     """Diagnostics: can we read the inbox, and which Greenhouse emails are there? (subjects and dates only)"""
     import imaplib, email
-    user, pw = os.getenv("SMTP_USER", ""), os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "")
+    user, pw = os.getenv("SMTP_USER", "").strip().strip("'\""), re.sub(r"[^A-Za-z0-9]", "", os.getenv("SMTP_APP_PASSWORD", ""))      # stray characters around an app password break the IMAP login
     print("creds present:", bool(user), bool(pw))
     try:
         m = imaplib.IMAP4_SSL("imap.gmail.com"); m.login(user, pw); m.select("INBOX", readonly=True)
