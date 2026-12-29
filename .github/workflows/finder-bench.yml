@@ -1,0 +1,30 @@
+name: finder-bench
+on: workflow_dispatch
+concurrency: {group: finder-bench, cancel-in-progress: false}
+env: {PYTHONPATH: ".", BENCH_DIR: /tmp/bench}
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: sample people (only step that sees the sheet)
+        run: python bench_finders.py export
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      - name: install third-party finders (no secrets in this job step)
+        continue-on-error: true
+        run: |
+          pipx install git+https://github.com/Sebastianrodaaa/open-hunter || true
+          open-hunter data update || true
+          git clone --depth 1 https://github.com/Zahidulislam2222/email-finder.git /tmp/email-finder && pip install -r /tmp/email-finder/requirements.txt || true
+          cargo install --git https://github.com/buyukakyuz/email-sleuth --root /tmp/es-bin || true
+          echo "/tmp/es-bin/bin" >> "$GITHUB_PATH"; ls /tmp/es-bin/bin 2>/dev/null | head -3
+      - name: run every finder on the same people
+        run: python bench_finders.py run
+      - name: verify what each returned (SMTP, counts only)
+        run: python bench_finders.py score
