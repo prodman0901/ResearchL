@@ -162,3 +162,5 @@ bb|wd3|BlackBerry
 bristolmyerssquibb|wd5|BMS
 fedex|wd1|FXE-MEISA-External
 genmills|wd1|GMI_External_Careers
+dbs|wd3|DBS_Careers
+capitalone|wd12|Capital_One
