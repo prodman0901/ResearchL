@@ -182,6 +182,11 @@ def run(spreadsheet):
     if weekend:
         print("Weekend or outside 08:00-21:00 IST: no dev emails are sent now; they go out in the next sending window.")
     order_rows = [] if weekend else sorted(rows, key=lambda r: (0 if r["status"] != "queued" else 1, dev_email.send_rank(r.get("source"), r.get("pitch")), tier_of(r)))     # follow-ups first, then new leads: tenders, community posts, funding news, stale jobs, hiring posts (in that order), then tier-1 markets first within each
+    import emailverify
+    ver = emailverify.Verifier(spreadsheet)                             # every first-email address is checked with its own mail server before it is used (nothing is sent)
+    if order_rows and not weekend:
+        _q = [r["email"] for r in order_rows if r["status"] == "queued" and r["email"]][:int(os.getenv("VERIFY_PREFETCH") or "250")]
+        print(f"Dev address check: {ver.prefetch(_q)} new addresses verified ahead of sending")
     n_retry = 0
     for r in rows:                                                      # leads that "failed" only because the mail connection dropped were never really tried: send them again
         if r["status"].startswith("failed") and not r["first_sent"] and re.search(r"connect\(\) first|4\.4\.2|Timeout|Connection unexpectedly closed|Server not connected", r["status"], re.I):
@@ -196,6 +201,10 @@ def run(spreadsheet):
             if mailer.blocked_company(r["email"], r["company"], r["name"], r["signal"]): r["status"] = "skipped"; continue
             _ok, _why = __import__("emailcheck").check(r["email"])
             if not _ok: r["status"] = f"skipped (bad address: {_why})"; continue          # never sent: it would only bounce
+            _g, _gw = ver.gate(r["email"], published=True)
+            if not _g:
+                if not _gw.startswith("unverified"): r["status"] = f"skipped (bad address: {_gw})"      # the server said the mailbox does not exist
+                continue                                                                            # unverified (catch-all / no answer): stays queued, not sent while VERIFY_MODE is strict
             if not dev_email.fit(r): r["status"] = "skipped"; continue                 # not a real software / data / AI need (non-tech role, portal navigation text)
             if first_left <= 0: continue                                          # today's 100 new dev emails are done; follow-ups still go
             first_pool = dev4 if (dev4 and os.getenv("DEV_FIRST_ONLY_CATALIT", "yes").lower() == "yes") else pool       # new dev emails go out ONLY from the Catalit mailbox
@@ -257,6 +266,7 @@ def run(spreadsheet):
     for i in range(0, len(changed), 100):                              # one request per 100 changed rows (a row-by-row update took over 50 minutes and timed the run out)
         ws.batch_update([{"range": f"A{r['_row']}:{rowcol_to_a1(r['_row'], len(HEADER))}", "values": [[r[h] for h in HEADER]]} for r in changed[i:i + 100]], value_input_option="RAW")
     print(f"Dev leads rows updated: {len(changed)}")
+    ver.flush(); ver.summary()
     for sv in svs.values():
         try: sv.quit()
         except Exception: pass

@@ -666,9 +666,9 @@ def contact_email(domain):
     proposal, so general addresses (hello@, contact@, info@, founders@) are fine."""
     import sources
     found = []
-    for p in ("", "/contact", "/contact-us", "/contacts", "/about", "/about-us", "/company", "/team", "/our-team", "/impressum", "/careers", "/.well-known/security.txt", "/en/contact", "/support"):
+    for p in ("", "/contact", "/contact-us", "/contact-us/", "/contacts", "/about", "/about-us", "/company", "/team", "/our-team", "/impressum", "/careers", "/.well-known/security.txt", "/en/contact", "/support", "/get-in-touch", "/reach-us", "/partners", "/sales"):
         html = sources.page(f"https://{domain}{p}") or sources.page(f"https://www.{domain}{p}")
-        for e in sources.EMAIL_ANY.findall(sources.deobfuscate(html)):
+        for e in re.findall(r"mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})", html or "", re.I) + sources.EMAIL_ANY.findall(sources.deobfuscate(html)):
             e = e.lower().strip(".")
             loc, _, dm = e.partition("@")
             if (dm == domain or dm.endswith("." + domain)) and not JUNK.search(e) and not re.search(r"sentry|wixpress|noreply|no-reply|privacy|abuse|legal|dpo|gdpr|press|jobs|careers|recruit|hr@", e) and e not in found:
@@ -676,7 +676,19 @@ def contact_email(domain):
         if len(found) >= 3:
             break
     found.sort(key=lambda e: next((i for i, k in enumerate(PREFERRED) if e.split("@")[0].startswith(k)), 99))
-    return found[0] if found else ""
+    if found: return found[0]
+    try:                                                                   # nothing printed on the site: a general inbox is used only when the company's mail server confirms it exists
+        import emailverify
+        for loc in ("hello", "contact", "info", "sales", "founders"):
+            a = f"{loc}@{domain}"
+            if _VER.verify(a)[0] == "valid": return a
+    except Exception:
+        pass
+    return ""
+
+
+import emailverify as _ev
+_VER = _ev.Verifier(None)
 
 
 def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):

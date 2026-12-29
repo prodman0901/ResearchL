@@ -37,3 +37,8 @@ jobs:
         continue-on-error: true
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: gh api -X POST "repos/$GH_REPO/actions/workflows/resumes.yml/dispatches" -f ref=main -f 'inputs[limit]=0' -f 'inputs[demo]=0'
+      - run: python contact_finder.py
+        if: always()
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

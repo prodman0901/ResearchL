@@ -607,6 +607,9 @@ def send_due(spreadsheet):
             cand = [u for u in todo if len(todo[u]) < max(left(u), 0) and first_by.get(u, 0) + nfirst.get(u, 0) < FIRST_PER_ACCT]
             if not cand: break
             _u = max(cand, key=lambda x: left(x) - len(todo[x])); todo[_u].append(("first", r)); nfirst[_u] = nfirst.get(_u, 0) + 1
+    import emailverify
+    ver = emailverify.Verifier(spreadsheet)                              # first-email addresses are asked of their own mail server (nothing is sent) before anyone is emailed
+    print(f"Job address check: {ver.prefetch([r['to'] for t in todo.values() for k, r in t if k == 'first'])} new addresses verified ahead of sending")
     sent_total = [0]
     dead = set()
 
@@ -627,6 +630,11 @@ def send_due(spreadsheet):
                     _ok, _why = __import__("emailcheck").check(r["to"])
                     if not _ok and kind == "first":
                         r["status"] = f"skipped (bad address: {_why})"; continue
+                    if kind == "first":
+                        _g, _gw = ver.gate(r["to"], published=True)           # the recipient's own mail server must not say the mailbox is missing
+                        if not _g:
+                            if not _gw.startswith("unverified"): r["status"] = f"skipped (bad address: {_gw})"
+                            continue
                     if r["to"].lower() in sup:
                         r["status"] = "suppressed"; continue          # never contact an opted-out address again
                     dom = r["to"].split("@")[-1].lower()
@@ -678,6 +686,7 @@ def send_due(spreadsheet):
     for t in threads: t.join()
     sent = sent_total[0]
     save_log(log, rows)
+    ver.flush(); ver.summary()
     print("Sent today by account: " + ", ".join(f"{u.split('@')[0][:3]}***@{u.split('@')[-1]} {n}" for u, n in sent_by.items()))
     print(f"Hourly send: {sent} emails ({len([r for r in rows if r['status'] == 'queued'])} still queued)")
     STATS["first"] = sent

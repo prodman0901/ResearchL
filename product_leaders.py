@@ -92,6 +92,9 @@ def main():
     todo = [c for c, rs in sorted(open_rows.items(), key=lambda kv: -len(kv[1])) if c.lower() not in done_co and len(c) > 2][:MAX_COMPANIES]
     print(f"LEADERS {len(open_rows)} companies with open roles, {len(done_co)} already searched, searching {len(todo)} now")
     if not todo: return
+    import emailverify
+    VER = emailverify.Verifier(sp)
+    __import__("atexit").register(VER.flush)
     domains = {}
     try:
         for r in sp.worksheet("company_contacts").get_all_values()[1:]:
@@ -135,6 +138,7 @@ def main():
             out.append([c, "", "", "", dom, "", "none found", "searched", from_utc]); continue
         for person, title, link in found[:3]:
             em = ef.build(person, dom, pat) if dom and pat else ""
+            if em and not VER.gate(em, published=False)[0]: em = ""                         # a guessed address is used only when the company's mail server confirms the mailbox
             out.append([c, person, title, link, dom, em, f"inferred ({pat}): {src}" if em else "no address pattern known", "email queued" if em and len(queue) < MAX_EMAILS else ("profile only" if not em else "email later"), from_utc])
             print(f"LEADERS | {c} | {''.join(w[0] for w in person.split())[:3]}. | {title[:60]} | {'email inferred' if em else 'profile only'}")      # initials only: the log is public, the names are in tab product_leaders
             if em and len(queue) < MAX_EMAILS and open_rows.get(c):
