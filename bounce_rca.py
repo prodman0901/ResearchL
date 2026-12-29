@@ -110,3 +110,25 @@ print("BOUNCE repeated domains:", {k: v for k, v in dc.most_common(8) if v >= 3}
 # share of all dev first emails that bounced
 sent_dev = sum(1 for r in dev.values() if r.get("first_sent"))
 print(f"BOUNCE dev first emails sent (all time): {sent_dev}; dev leads with a bounce: {sum(1 for rc in uniq if rc in dev)}")
+
+# ---- per lead source: how many first emails went out vs how many bounced, and what the bounced addresses look like (counts only)
+WEBMAIL = re.compile(r"^(gmail|yahoo|hotmail|outlook|proton|icloud|rediff|aol)\.", re.I)
+def nrm(s): return (s or "").split(" - ")[0][:26] or "?"
+sent_by = collections.Counter(); bad_by = collections.Counter(); st_by = collections.defaultdict(collections.Counter)
+for e, r in dev.items():
+    if r.get("first_sent"):
+        sent_by[nrm(r.get("source"))] += 1
+        if e in uniq: bad_by[nrm(r.get("source"))] += 1
+for e, r in dev.items():
+    if e in uniq:
+        s = nrm(r.get("source")); lp, dom = e.split("@", 1)
+        st_by[s]["role inbox" if ROLE.match(lp) else "personal"] += 1
+        st_by[s]["webmail" if WEBMAIL.match(dom) else "company domain"] += 1
+        co = re.sub(r"[^a-z0-9]", "", (r.get("company") or "").lower())
+        if co and dom.split(".")[0] and (dom.split(".")[0] in co or co[:6] in dom): st_by[s]["domain matches company"] += 1
+        else: st_by[s]["domain differs from company"] += 1
+print("BOUNCE ---- per source (first emails sent -> bounced, rate):")
+for s, n in sent_by.most_common(14):
+    b = bad_by.get(s, 0); print(f"BOUNCE   {s}: sent {n}, bounced {b} ({round(100*b/max(n,1))}%) | {dict(st_by[s])}")
+# bounced addresses whose lead is no longer in dev_leads or never marked sent
+print("BOUNCE ---- bounced recipients not matched to a dev lead row:", sum(1 for rc in uniq if rc not in dev and rc not in job))
