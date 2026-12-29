@@ -13,7 +13,7 @@ def cands(person, dom, pat):
     order = ([pat] if pat in allp else []) + [k for k in ("first.last", "first", "flast", "firstlast", "firstl", "first_last", "f.last") if k != pat]
     return [(k, f"{allp[k]}@{dom}") for k in order]
 
-def main():
+def main(export=False):
     sp = tracker.open_sheet().spreadsheet
     ws = sp.worksheet("product_leaders"); v = ws.get_all_values(); h = v[0]; ix = {c: i for i, c in enumerate(h)}
     ft = {}
@@ -27,6 +27,26 @@ def main():
         if g("person") and not g("email") and len(g("person").split()) >= 2:
             todo.append((n, g("person"), g("company"), g("domain")))
     todo = todo[:MAX]; print(f"CONTACTS people without an address: {len(todo)}")
+    P = os.getenv("BENCH_DIR", "/tmp/bench"); import json
+    if export:                                                       # names go to a file for the third-party finders (which never see secrets); nothing is printed
+        os.makedirs(P, exist_ok=True)
+        pp = []
+        for n, person, company, dom in todo:
+            if not dom:
+                try:
+                    import sources; dom = sources.guess_domain(company, "")
+                except Exception: dom = ""
+            w = [x for x in re.sub(r"[^A-Za-z .'-]", " ", person).split() if len(x) > 1]
+            if dom and len(w) >= 2: pp.append({"first": w[0], "last": w[-1], "name": f"{w[0]} {w[-1]}", "domain": dom, "row": n})
+        json.dump(pp, open(f"{P}/people.json", "w")); print("CONTACTS exported for external finders:", len(pp)); return
+    extra = {}
+    try:                                                              # addresses the open-source finders returned (verified below like every other guess)
+        pp = json.load(open(f"{P}/people.json")); raw = json.load(open(f"{P}/raw.json"))
+        for t, d in raw.items():
+            for i, l in d.items():
+                extra.setdefault(pp[int(i)]["row"], []).extend(a.lower() for a in l if a.lower().endswith("@" + pp[int(i)]["domain"]))
+        print("CONTACTS extra candidates from external finders for", len(extra), "people")
+    except Exception: pass
     if not emailverify.Verifier(None).smtp_reachable(): print("CONTACTS SMTP checks are blocked from this runner: nothing can be confirmed"); return
     import sources
     def one(t):
@@ -36,6 +56,8 @@ def main():
             except Exception: dom = ""
         if not dom: return n, None, "no domain", dom
         pat = ft.get(dom) or None
+        for a in dict.fromkeys(extra.get(n, [])):
+            if ver.verify(a)[0] == "valid": return n, a, "SMTP confirmed (open-source finder)", dom
         for k, a in cands(person, dom, pat):
             st, why = ver.verify(a)
             if st == "valid": return n, a, f"SMTP confirmed ({k})", dom
@@ -58,4 +80,4 @@ def main():
     for i in range(0, len(ups), 100): ws.batch_update(ups[i:i + 100], value_input_option="RAW")
     print("CONTACTS result:", dict(cnt)); ver.flush(); ver.summary()
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": main(export=len(__import__("sys").argv) > 1 and __import__("sys").argv[1] == "export")

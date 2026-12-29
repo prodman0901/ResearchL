@@ -27,7 +27,8 @@ def sh(cmd, cwd=None, t=70):
 
 def run():
     people = json.load(open(f"{P}/people.json")); tools = {}
-    if shutil.which("open-hunter"): tools["open-hunter"] = lambda p: sh(f'open-hunter email find --domain {p["domain"]} --first {p["first"]} --last {p["last"]} --output jsonl')
+    only = set(filter(None, os.getenv("BENCH_TOOLS", "").split(",")))
+    if shutil.which("open-hunter") and not only: tools["open-hunter"] = lambda p: sh(f'open-hunter email find --domain {p["domain"]} --first {p["first"]} --last {p["last"]} --output jsonl')
     if os.path.isdir("/tmp/email-finder"): tools["email-finder"] = lambda p: sh(f'python -m email_finder.cli find --name "{p["name"]}" --domain "{p["domain"]}"', cwd="/tmp/email-finder")
     if shutil.which("es"):
         json.dump([{"first_name": p["first"], "last_name": p["last"], "domain": p["domain"]} for p in people], open(f"{P}/es_in.json", "w"))
@@ -42,8 +43,8 @@ def run():
         except Exception as e: print("BENCH email-sleuth output not parsed:", type(e).__name__)
         tools["email-sleuth"] = lambda p, _b=best: " ".join(_b.get((p["domain"], p["first"].lower()), []))
         print("BENCH email-sleuth batch output bytes:", len(txt))
-    print("BENCH npm package openenrich published:", "E404" not in sh("npm view openenrich name 2>&1 | head -3"))
-    if shutil.which("npx"): tools["openenrich"] = lambda p: sh(f'npx -y openenrich find "{p["name"]}" {p["domain"]}', t=120)
+    if not only: print("BENCH npm package openenrich published:", "E404" not in sh("npm view openenrich name 2>&1 | head -3"))
+    if shutil.which("npx") and not only: tools["openenrich"] = lambda p: sh(f'npx -y openenrich find "{p["name"]}" {p["domain"]}', t=120)
     print("BENCH tools installed:", sorted(tools))
     res = collections.defaultdict(dict)
     jobs = [(t, i) for t in tools for i in range(len(people))]
