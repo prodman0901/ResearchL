@@ -10,8 +10,14 @@ ws = tracker.open_sheet(); v = ws.get_all_values(); h = v[0]
 rows = [dict(zip(h, r + [""] * len(h))) for r in v[1:]]
 has_co = [r for r in rows if len(r["company"]) >= 2]
 no_em = [r for r in has_co if not (r["emails"] or "").strip()]
+def slug_name(u):
+    m = re.search(r"linkedin\.com/in/([^/?#]+)", u or "")
+    if not m: return ""
+    parts = [p for p in re.split(r"[-_]", m.group(1)) if p]
+    parts = [p for p in parts if re.fullmatch(r"[A-Za-z]{2,}", p)]          # drops hashes and numbers
+    return " ".join(parts) if 2 <= len(parts) <= 3 else ""
 def person(r):
-    a = re.sub(r"[^A-Za-z .'-]", " ", r["author"] or "").strip()
+    a = re.sub(r"[^A-Za-z .'-]", " ", r["author"] or "").strip() or slug_name(r["author_url"])
     w = [x for x in a.split() if len(x) > 1 and not x.lower().rstrip(".") in ("hr", "talent", "team", "recruiter", "hiring", "careers", "jobs")]
     return w if 2 <= len(w) <= 4 else []
 named = [r for r in no_em if person(r)]
