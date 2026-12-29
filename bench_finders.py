@@ -29,7 +29,13 @@ def run():
     people = json.load(open(f"{P}/people.json")); tools = {}
     if shutil.which("open-hunter"): tools["open-hunter"] = lambda p: sh(f'open-hunter email find --domain {p["domain"]} --first {p["first"]} --last {p["last"]} --output jsonl')
     if os.path.isdir("/tmp/email-finder"): tools["email-finder"] = lambda p: sh(f'python -m email_finder.cli find --name "{p["name"]}" --domain "{p["domain"]}"', cwd="/tmp/email-finder")
-    if shutil.which("es"): tools["email-sleuth"] = lambda p: sh(f'es "{p["name"]}" {p["domain"]}')
+    if shutil.which("es"):
+        json.dump([{"first_name": p["first"], "last_name": p["last"], "domain": p["domain"]} for p in people], open(f"{P}/es_in.json", "w"))
+        sh(f"es -i {P}/es_in.json -o {P}/es_out.json", t=900)
+        txt = open(f"{P}/es_out.json").read() if os.path.exists(f"{P}/es_out.json") else ""
+        tools["email-sleuth"] = lambda p, _t=txt: " ".join(a for a in EM.findall(_t) if a.lower().endswith("@" + p["domain"]))
+        print("BENCH email-sleuth batch output bytes:", len(txt))
+    print("BENCH npm openenrich exists:", bool(sh("npm view openenrich name version 2>&1 | head -2").strip()), "|", sh("npm view openenrich name 2>&1 | head -1").strip()[:80])
     if shutil.which("npx"): tools["openenrich"] = lambda p: sh(f'npx -y openenrich find "{p["name"]}" {p["domain"]}', t=120)
     print("BENCH tools installed:", sorted(tools))
     res = collections.defaultdict(dict)

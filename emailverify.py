@@ -87,10 +87,16 @@ class Verifier:
             self.cache[key] = (status, detail, stamp); self.new.append([key, status, detail[:80], stamp])
 
     def smtp_reachable(self):
+        """Port 25 can fail now and then from a shared runner, so several big mail servers are tried twice before we say it is blocked."""
         if self.smtp_up is None:
             import socket
-            try: socket.create_connection(("gmail-smtp-in.l.google.com", 25), timeout=8).close(); self.smtp_up = True
-            except Exception: self.smtp_up = False
+            self.smtp_up = False
+            for _ in range(2):
+                for h in ("gmail-smtp-in.l.google.com", "aspmx.l.google.com", "mta5.am0.yahoodns.net", "mx-aol.mail.gm0.yahoodns.net"):
+                    try: socket.create_connection((h, 25), timeout=7).close(); self.smtp_up = True; break
+                    except Exception: pass
+                if self.smtp_up: break
+                time.sleep(2)
         return self.smtp_up
 
     def _catchall(self, dom, mx):
