@@ -325,3 +325,45 @@ ClickUp|https://clickup.com/careers
 Shopify|https://www.shopify.com/careers
 Airbnb|https://careers.airbnb.com/
 Canva|https://www.canva.com/careers/
+State Bank of India|https://sbi.bank.in/web/careers
+SBI Cards|https://sbicard.com/en/personal/careers.page
+Punjab National Bank|https://www.pnbindia.in/Recruitments.aspx
+Canara Bank|https://canarabank.com/User_page.aspx?menuid=1015
+Union Bank of India|https://www.unionbankofindia.co.in/english/recruitment.aspx
+IDBI Bank|https://www.idbibank.in/idbi-bank-careers-current-openings.aspx
+Bank of India|https://bankofindia.co.in/career
+Central Bank of India|https://www.centralbankofindia.co.in/en/recruitments
+Indian Bank|https://www.indianbank.in/career/
+UCO Bank|https://www.ucobank.com/english/careers.aspx
+Bank of Maharashtra|https://bankofmaharashtra.in/current-openings
+DBS Bank India|https://www.dbs.com/careers/
+Bajaj Finserv|https://www.bajajfinserv.in/careers
+Paytm Payments Bank|https://paytmpaymentsbank.com/careers
+Airtel Payments Bank|https://www.airtel.in/bank/careers
+India Post Payments Bank|https://www.ippbonline.com/web/ippb/careers
+Jana Small Finance Bank|https://www.janabank.com/careers
+Equitas Small Finance Bank|https://www.equitasbank.com/careers
+Ujjivan Small Finance Bank|https://www.ujjivansfb.in/careers
+Utkarsh Small Finance Bank|https://www.utkarsh.bank/careers
+Suryoday Small Finance Bank|https://www.suryodaybank.com/careers
+ESAF Small Finance Bank|https://www.esafbank.com/careers
+CSB Bank|https://www.csb.co.in/careers
+South Indian Bank|https://www.southindianbank.com/content/viewContentDetails/careers
+Karnataka Bank|https://karnatakabank.com/careers
+City Union Bank|https://www.cityunionbank.com/careers
+DCB Bank|https://www.dcbbank.com/careers
+Tamilnad Mercantile Bank|https://www.tmbnet.in/tmb_careers/
+Capital One|https://www.capitalonecareers.com/
+Fi Money|https://fi.money/careers
+Jupiter Money|https://jupiter.money/careers/
+Niyo|https://goniyo.com/careers
+Navi Technologies|https://navi.com/careers
+Kreditbee|https://www.kreditbee.in/careers
+MoneyView|https://moneyview.in/careers
+Lendingkart|https://www.lendingkart.com/careers
+InCred|https://www.incred.com/careers
+Piramal Finance|https://www.piramalfinance.com/careers
+Poonawalla Fincorp|https://poonawallafincorp.com/careers
+Cholamandalam Finance|https://www.cholamandalam.com/careers
+Home First Finance|https://homefirstindia.com/careers
+Aavas Financiers|https://www.aavas.in/careers
