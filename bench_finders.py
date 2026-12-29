@@ -15,7 +15,7 @@ def export():
     json.dump(out[:int(os.getenv("BENCH_N", "60"))], open(f"{P}/people.json", "w")); print("BENCH people exported:", min(len(out), int(os.getenv("BENCH_N", "60"))))
 
 DBG = {}
-def sh(cmd, cwd=None, t=70):
+def sh(cmd, cwd=None, t=45):
     try:
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=t, cwd=cwd)
         tool = cmd.split()[0] if not cmd.startswith(("python", "npx")) else cmd.split()[0] + " " + cmd.split()[1]
@@ -30,27 +30,32 @@ def run():
     only = set(filter(None, os.getenv("BENCH_TOOLS", "").split(",")))
     if shutil.which("open-hunter") and not only: tools["open-hunter"] = lambda p: sh(f'open-hunter email find --domain {p["domain"]} --first {p["first"]} --last {p["last"]} --output jsonl')
     if os.path.isdir("/tmp/email-finder"): tools["email-finder"] = lambda p: sh(f'python -m email_finder.cli find --name "{p["name"]}" --domain "{p["domain"]}"', cwd="/tmp/email-finder")
-    if shutil.which("es"):
+    es_best = {}
+    def es_batch():                                                  # one batch call, runs at the same time as the other tools
         json.dump([{"first_name": p["first"], "last_name": p["last"], "domain": p["domain"]} for p in people], open(f"{P}/es_in.json", "w"))
-        sh(f"es -i {P}/es_in.json -o {P}/es_out.json", t=900)
+        sh(f"es -i {P}/es_in.json -o {P}/es_out.json", t=int(os.getenv("BENCH_ES_TIMEOUT", "420")))
         txt = open(f"{P}/es_out.json").read() if os.path.exists(f"{P}/es_out.json") else ""
-        best = collections.defaultdict(list)                          # only the address the tool itself picks per person, not every candidate it lists
         try:
             data = json.loads(txt); data = data if isinstance(data, list) else data.get("results", data.get("data", []))
             for d in data:
                 a = (d.get("email") or d.get("best_email") or "") if isinstance(d, dict) else ""
-                if a: best[(str(d.get("domain") or a.split("@")[-1]).lower(), str(d.get("first_name", "")).lower())].append(a)
+                if a: es_best.setdefault((str(d.get("domain") or a.split("@")[-1]).lower(), str(d.get("first_name", "")).lower()), []).append(a)
         except Exception as e: print("BENCH email-sleuth output not parsed:", type(e).__name__)
-        tools["email-sleuth"] = lambda p, _b=best: " ".join(_b.get((p["domain"], p["first"].lower()), []))
-        print("BENCH email-sleuth batch output bytes:", len(txt))
-    if not only: print("BENCH npm package openenrich published:", "E404" not in sh("npm view openenrich name 2>&1 | head -3"))
+    es_thread = None
+    if shutil.which("es"):
+        import threading; es_thread = threading.Thread(target=es_batch); es_thread.start()
+        tools["email-sleuth"] = lambda p: " ".join(es_best.get((p["domain"], p["first"].lower()), []))
     if shutil.which("npx") and not only: tools["openenrich"] = lambda p: sh(f'npx -y openenrich find "{p["name"]}" {p["domain"]}', t=120)
     print("BENCH tools installed:", sorted(tools))
     res = collections.defaultdict(dict)
     jobs = [(t, i) for t in tools for i in range(len(people))]
     def one(j):
         t, i = j; res[t][i] = EM.findall(tools[t](people[i]) or "")
+    jobs = [j for j in jobs if j[0] != "email-sleuth"]                 # the batch tool is read after its thread finishes
     with ThreadPoolExecutor(max_workers=int(os.getenv("BENCH_PAR", "10"))) as ex: list(ex.map(one, jobs))
+    if es_thread:
+        es_thread.join()
+        for i in range(len(people)): res["email-sleuth"][i] = EM.findall(tools["email-sleuth"](people[i]))
     json.dump(res, open(f"{P}/raw.json", "w"))
     for t, d in DBG.items(): print("BENCH debug", t, d)
 

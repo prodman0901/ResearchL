@@ -8,7 +8,7 @@ env: {PYTHONPATH: "."}          # lets sitecustomize.py (Google Sheets back-off)
 jobs:
   add:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,14 +44,17 @@ jobs:
           BENCH_DIR: /tmp/bench
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      - name: cache the Email Sleuth build
+        uses: actions/cache@v4
+        with: {path: /tmp/es-bin, key: es-bin-v1}
       - name: open-source finders (Email Sleuth, Email Finder); no secrets in this step
         if: always()
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 25
         env: {BENCH_DIR: /tmp/bench, BENCH_TOOLS: "email-finder,email-sleuth"}
         run: |
           git clone --depth 1 https://github.com/Zahidulislam2222/email-finder.git /tmp/email-finder && pip install -r /tmp/email-finder/requirements.txt || true
-          cargo install --git https://github.com/buyukakyuz/email-sleuth --root /tmp/es-bin || true
+          [ -x /tmp/es-bin/bin/es ] || cargo install --git https://github.com/buyukakyuz/email-sleuth --root /tmp/es-bin || true
           export PATH="/tmp/es-bin/bin:$PATH"
           python bench_finders.py run
       - run: python contact_finder.py
