@@ -33,9 +33,16 @@ def run():
         json.dump([{"first_name": p["first"], "last_name": p["last"], "domain": p["domain"]} for p in people], open(f"{P}/es_in.json", "w"))
         sh(f"es -i {P}/es_in.json -o {P}/es_out.json", t=900)
         txt = open(f"{P}/es_out.json").read() if os.path.exists(f"{P}/es_out.json") else ""
-        tools["email-sleuth"] = lambda p, _t=txt: " ".join(a for a in EM.findall(_t) if a.lower().endswith("@" + p["domain"]))
+        best = collections.defaultdict(list)                          # only the address the tool itself picks per person, not every candidate it lists
+        try:
+            data = json.loads(txt); data = data if isinstance(data, list) else data.get("results", data.get("data", []))
+            for d in data:
+                a = (d.get("email") or d.get("best_email") or "") if isinstance(d, dict) else ""
+                if a: best[(str(d.get("domain") or a.split("@")[-1]).lower(), str(d.get("first_name", "")).lower())].append(a)
+        except Exception as e: print("BENCH email-sleuth output not parsed:", type(e).__name__)
+        tools["email-sleuth"] = lambda p, _b=best: " ".join(_b.get((p["domain"], p["first"].lower()), []))
         print("BENCH email-sleuth batch output bytes:", len(txt))
-    print("BENCH npm openenrich exists:", bool(sh("npm view openenrich name version 2>&1 | head -2").strip()), "|", sh("npm view openenrich name 2>&1 | head -1").strip()[:80])
+    print("BENCH npm package openenrich published:", "E404" not in sh("npm view openenrich name 2>&1 | head -3"))
     if shutil.which("npx"): tools["openenrich"] = lambda p: sh(f'npx -y openenrich find "{p["name"]}" {p["domain"]}', t=120)
     print("BENCH tools installed:", sorted(tools))
     res = collections.defaultdict(dict)
@@ -50,7 +57,7 @@ def score():
     import contact_finder, emailverify
     people = json.load(open(f"{P}/people.json")); raw = json.load(open(f"{P}/raw.json")); ver = emailverify.Verifier(None)
     raw["ours (name patterns)"] = {str(i): [a for _, a in contact_finder.cands(p["name"], p["domain"], None)] for i, p in enumerate(people)}
-    allad = {a.lower() for t in raw.values() for l in t.values() for a in l}; ver.prefetch(list(allad), workers=14, limit=3000)
+    allad = {a.lower() for t in raw.values() for l in t.values() for a in l}; ver.prefetch(list(allad), workers=14, limit=1500)
     truth = {}                                                     # people for whom SOME tool or pattern hit a confirmed mailbox
     for i, p in enumerate(people):
         v = {a.lower() for t in raw.values() for a in t.get(str(i), []) if ver.verify(a)[0] == "valid"}; truth[i] = v
