@@ -14,9 +14,16 @@ def export():
         if len(nm) >= 2 and dom: out.append({"first": nm[0], "last": nm[-1], "name": f"{nm[0]} {nm[-1]}", "domain": dom})
     json.dump(out[:int(os.getenv("BENCH_N", "60"))], open(f"{P}/people.json", "w")); print("BENCH people exported:", min(len(out), int(os.getenv("BENCH_N", "60"))))
 
+DBG = {}
 def sh(cmd, cwd=None, t=70):
-    try: return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=t, cwd=cwd).stdout
-    except Exception: return ""
+    try:
+        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=t, cwd=cwd)
+        tool = cmd.split()[0] if not cmd.startswith(("python", "npx")) else cmd.split()[0] + " " + cmd.split()[1]
+        d = DBG.setdefault(tool, {"n": 0, "empty": 0, "rc": {}, "err": ""}); d["n"] += 1; d["empty"] += (not r.stdout.strip()); d["rc"][r.returncode] = d["rc"].get(r.returncode, 0) + 1
+        if not d["err"] and r.stderr.strip(): d["err"] = re.sub(r"[A-Za-z0-9._%+-]+@[\w.-]+|\b[A-Z][a-z]+ [A-Z][a-z]+\b", "***", r.stderr.strip().splitlines()[-1])[:140]
+        return r.stdout
+    except Exception as e:
+        tool = cmd.split()[0]; d = DBG.setdefault(tool, {"n": 0, "empty": 0, "rc": {}, "err": ""}); d["n"] += 1; d["empty"] += 1; d["err"] = type(e).__name__; return ""
 
 def run():
     people = json.load(open(f"{P}/people.json")); tools = {}
@@ -31,6 +38,7 @@ def run():
         t, i = j; res[t][i] = EM.findall(tools[t](people[i]) or "")
     with ThreadPoolExecutor(max_workers=int(os.getenv("BENCH_PAR", "10"))) as ex: list(ex.map(one, jobs))
     json.dump(res, open(f"{P}/raw.json", "w"))
+    for t, d in DBG.items(): print("BENCH debug", t, d)
 
 def score():
     import contact_finder, emailverify

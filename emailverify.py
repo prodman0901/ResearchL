@@ -49,6 +49,16 @@ def _rcpt(addr, mx):
         return "unknown", type(e).__name__
 
 
+def gravatar(addr):
+    """True when the address has a public Gravatar profile picture: a person really uses it (works even on catch-all domains; only a minority of people have one)."""
+    try:
+        import hashlib, requests
+        h = hashlib.md5(addr.strip().lower().encode()).hexdigest()
+        return requests.get(f"https://gravatar.com/avatar/{h}?d=404", timeout=8).status_code == 200
+    except Exception:
+        return False
+
+
 class Verifier:
     def __init__(self, spreadsheet=None):
         self.sp = spreadsheet; self.cache = {}; self.new = []; self.smtp_up = None; self.stats = {"valid": 0, "invalid": 0, "risky": 0, "cached": 0}

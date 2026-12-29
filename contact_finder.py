@@ -39,7 +39,10 @@ def main():
         for k, a in cands(person, dom, pat):
             st, why = ver.verify(a)
             if st == "valid": return n, a, f"SMTP confirmed ({k})", dom
-            if why == "catch-all domain": return n, None, "catch-all domain: cannot verify", dom
+            if why == "catch-all domain":
+                for k2, a2 in cands(person, dom, pat):
+                    if emailverify.gravatar(a2): return n, a2, f"public profile (Gravatar) ({k2})", dom      # catch-all server cannot confirm, but a real person uses this address
+                return n, None, "catch-all domain: cannot verify", dom
             if st == "risky" and "did not confirm" in why: return n, None, "mail server gave no answer", dom
         return n, None, "no pattern confirmed", dom
     from concurrent.futures import ThreadPoolExecutor
