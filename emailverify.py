@@ -20,17 +20,21 @@ _lock = threading.Lock(); _dom_lock = {}; _mx = {}
 
 def _mx_host(dom):
     d = dom.lower()
-    if d in _mx: return _mx[d]
-    host = ""
-    try:
-        import dns.resolver
-        r = dns.resolver.Resolver(); r.lifetime = 5; r.timeout = 3
-        try: host = sorted(r.resolve(d, "MX"), key=lambda a: a.preference)[0].exchange.to_text().rstrip(".")
-        except dns.resolver.NoAnswer:
-            try: r.resolve(d, "A"); host = d
-            except Exception: host = ""
-        except dns.resolver.NXDOMAIN: host = "-"
-    except Exception: host = "?"
+    if d in _mx and _mx[d] != "?": return _mx[d]
+    host = "?"
+    for attempt in range(3):                                          # a lookup that merely failed is retried; only a clear answer is final
+        try:
+            import dns.resolver
+            r = dns.resolver.Resolver(); r.lifetime = 6; r.timeout = 3
+            try: host = sorted(r.resolve(d, "MX"), key=lambda a: a.preference)[0].exchange.to_text().rstrip(".")
+            except dns.resolver.NoAnswer:
+                try: r.resolve(d, "A"); host = d
+                except dns.resolver.NoAnswer: host = ""
+                except dns.resolver.NXDOMAIN: host = "-"
+            except dns.resolver.NXDOMAIN: host = "-"
+            break
+        except Exception:
+            host = "?"; time.sleep(1.5)
     _mx[d] = host; return host
 
 
@@ -79,6 +83,8 @@ class Verifier:
         if not v: return None
         try: age = (_now() - dt.datetime.strptime(v[2][:16], "%Y-%m-%d %H:%M")).days
         except Exception: return None
+        if v[1].startswith("dns unavailable"): return None                                      # a failed lookup is never remembered
+        if v[0] == "risky" and v[1].startswith("server did not confirm"): return v if age < 1 else None   # temporary trouble: asked again the next day
         return v if age <= TTL.get(v[0], 7) else None
 
     def _put(self, key, status, detail):
@@ -114,7 +120,8 @@ class Verifier:
         dom = a.rsplit("@", 1)[1]; mx = _mx_host(dom)
         if mx == "-": return self._done(a, "invalid", "domain does not exist")
         if mx == "": return self._done(a, "invalid", "domain has no mail server")
-        if mx == "?": return self._done(a, "risky", "dns unavailable")
+        if mx == "?":
+            self.stats["risky"] += 1; return "risky", "dns unavailable"            # not stored: the next run asks again
         with _lock: lk = _dom_lock.setdefault(dom, threading.Lock())
         with lk:                                                             # one question at a time per domain
             res, txt = _rcpt(a, mx); time.sleep(0.4)

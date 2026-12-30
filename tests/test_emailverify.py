@@ -52,3 +52,18 @@ def test_server_that_does_not_answer_is_risky(monkeypatch):
 def test_results_are_cached(monkeypatch):
     v = make(monkeypatch, {"d@acme-co.com": ("ok", "250")}); v.verify("d@acme-co.com"); n = v.stats["valid"]
     v.verify("d@acme-co.com"); assert v.stats["valid"] == n and v.stats["cached"] == 1
+
+
+def test_failed_dns_lookup_is_not_remembered(monkeypatch):
+    monkeypatch.setattr(ev.time, "sleep", lambda s: None); ev._mx.clear()
+    v = ev.Verifier(None); monkeypatch.setattr(ev, "_mx_host", lambda d: "?")
+    assert v.verify("x@acme-co.com") == ("risky", "dns unavailable") and "x@acme-co.com" not in v.cache
+    v.cache["y@acme-co.com"] = ("risky", "dns unavailable", ev._now().strftime("%Y-%m-%d %H:%M"))
+    assert v._fresh("y@acme-co.com") is None
+
+
+def test_temporary_server_trouble_expires_after_a_day(monkeypatch):
+    v = ev.Verifier(None)
+    old = (ev._now() - ev.dt.timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    v.cache["z@acme-co.com"] = ("risky", "server did not confirm: Timeout", old)
+    assert v._fresh("z@acme-co.com") is None
