@@ -430,9 +430,7 @@ GOLDEN_FU = ["Hi {first_name},\n\nJust a quick follow-up on my application for t
              "Hi {first_name},\n\nA week on, I wanted to check whether the {role} role is still open. I'd be glad to share anything that helps, such as work samples, references or a short call, whenever suits you.\n\nThanks,\n{my_name}\n{my_phone}\n{my_linkedin}",
              "Hi {first_name},\n\nTwo weeks since my application for the {role} role, so a gentle nudge in case it got buried. If the team is still hiring I'd love a conversation, and if priorities have changed, a quick note either way would help.\n\nBest regards,\n{my_name}\n{my_phone}\n{my_linkedin}",
              "Hi {first_name},\n\nA last note on the {role} role. If it's still open or similar roles come up in the coming months, I'd be happy to talk. I won't write again after this. Thank you for your time.\n\nBest regards,\n{my_name}\n{my_phone}\n{my_linkedin}"]
-GOLDEN_DEV_FU = ["Quick follow-up on my note below. Happy to share a relevant example or do a free 20-minute scoping call.", "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
-                 "A week on: still glad to help with {what}. A reply with just 'later' is fine too.", "Two weeks since my note. If priorities changed, no problem; if not, I'm happy to start with a short paid discovery phase.",
-                 "Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time."]
+GOLDEN_DEV_FU = ['Bumping this in case it got buried. Happy to send a short outline or jump on a quick call, whichever is easier.', "Following up once more. If it helps, I can send a one-page outline of how we'd approach {what}.", "A week on and still glad to help with {what}. Even a one-word 'later' works for me.", 'Two weeks now. If priorities have shifted, no problem at all. If not, we could start with a short paid discovery to scope it properly.', 'Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time.']      # pinned on purpose: changed on request (shorter, plain, person-sounding)
 
 
 def original_next_followup(r, today):

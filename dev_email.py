@@ -19,7 +19,7 @@ EXAMPLE = {
     "saas_build": f"{SCAN}, a product we took from idea to launch",
     "custom_software": f"custom software for a business in the Middle East and {SCAN}",
     "product_strategy": f"{SCAN}, a product we took from idea to launch",
-    "agents_mcp": f"data-integration work ({ANAFLUX}), the groundwork AI systems depend on",
+    "agents_mcp": f"{ANAFLUX}, the data groundwork AI systems depend on",
     "digital_transformation": f"{ANAFLUX}, and custom software replacing manual processes for a Middle East client",
     "gov_tech": f"{VERTE} (web delivery) and {ANAFLUX}",
     "white_label": f"{VERTE} and {ANAFLUX}",
@@ -192,78 +192,96 @@ def fit(l):
     return True
 
 
+SHORT = {"agents_mcp": "AI assistant", "ai_agents": "AI agent", "fde": "customer-embedded engineering", "support_bot": "support bot", "data_pipeline": "data pipeline", "automation": "workflow automation",
+         "saas_build": "product build", "app_mvp": "MVP", "custom_software": "custom software", "web_mobile": "web and mobile", "website": "website", "product_strategy": "product strategy",
+         "digital_transformation": "modernisation", "gov_tech": "public-sector platform", "white_label": "delivery", "ai_media": "AI content"}
+
+
+def _lc(sentence):
+    """Start a sentence mid-line: lower-case the first letter unless it begins an acronym."""
+    s = (sentence or "").strip()
+    return s if len(s) > 1 and s[1].isupper() else (s[:1].lower() + s[1:] if s else s)
+
+
 def subject_for(l):
+    """Short, plain subject lines, the way a person writes them (no marketing phrasing)."""
     co = (l.get("company") or "").strip()
     sig = re.sub(r"\s+", " ", (l.get("signal") or "")).strip()
     if l["pitch"] == "tender_eoi":
         return f"Expression of interest: {(sig or 'your notice')[:70]}"
     th = theme_of(l) if not (l.get("source") or "").startswith("YC") else None
+    seed = (l.get("email") or co or sig)[:60]
     if is_job(l) and title_of(l):
         t = title_of(l)[:55]
-        seed = (l.get("email") or co or t)[:60]
-        return pick(seed + "s", [f"{co}: your {t} role, delivered as a project", f"{t} at {co}: a fixed-scope alternative", f"Covering the {t} scope at {co} while you hire"]) if co \
-            else pick(seed + "s", [f"Your {t} role, delivered as a project", f"{t}: a fixed-scope alternative"])
+        return pick(seed + "s", [f"{t} at {co}", f"{co}: your {t} role", f"Re: the {t} opening at {co}"]) if co else pick(seed + "s", [f"Your {t} role", f"About the {t} opening"])
     if (l.get("source") or "").startswith("YC"):
-        return f"{co}: a fixed-scope project while you hire" if co else "A fixed-scope project while you hire"
+        return pick(seed + "s", [f"{co} on the YC jobs board", f"{co}: while you hire"]) if co else "While you hire"
     if src_is_funding(l):
-        return f"{co}: turning the new funding into shipped product" if co else "Turning the new funding into shipped product"
+        return pick(seed + "s", [f"Congrats, {co}", f"{co}'s funding news"]) if co else "About your funding news"
     if th:
-        return f"{co}: {th[0]}, scoped in a week" if co else f"{th[0].capitalize()}, scoped in a week"
+        return pick(seed + "s", [f"{co}: {th[0]}", f"Quick question on {th[0]}"]) if co else f"Quick question on {th[0]}"
     hook = HOOK.get(l["pitch"], "your project")
-    return f"{co}: {hook}" if co else f"{hook[0].upper() + hook[1:]}, from Catalit AI"
+    return f"{co}: {hook}" if co else f"{hook[0].upper() + hook[1:]}"
 
 
 def build(l, me):
-    """(subject, body with [[text|url]] tokens): centred on the lead's own requirement. Only the Catalit link is ever a link."""
+    """(subject, body with [[text|url]] tokens). Short plain-text note, written like a person: it starts from the lead's own words, adds one specific observation and one real example,
+    and asks one easy question. Wording varies per recipient (stable choice) so no two notes read alike. Only the Catalit link is ever a link."""
     key = l["pitch"]
     first = (l.get("name") or "").split()[0].title() if (l.get("name") or "").split() else ""
     portfolio = company_link()
     th = theme_of(l) if not (l.get("source") or "").startswith("YC") else None
-    need, ins, act = (th[0], th[1], th[2]) if th else (PITCHES(key), INSIGHT.get(key, INSIGHT["saas_build"]), ACTION.get(key, ACTION["saas_build"]))
+    need, ins, act = (th[0], th[1], th[2]) if th else (SHORT.get(key, "software"), INSIGHT.get(key, INSIGHT["saas_build"]), ACTION.get(key, ACTION["saas_build"]))
+    need = re.sub(r"^(?:an?|the)\s+", "", need)                      # a noun phrase that reads naturally before 'work'
     ekey = th[3] if th else key
     ex = EXAMPLE.get(ekey, EXAMPLE["saas_build"])
     dom = domain_line(f"{l.get('signal', '')} {l.get('company', '')}")
     culture = CULTURE.get(_region(l.get("country", "")), "")
     co = (l.get("company") or "").strip()
     sign = f"{me['DEV_NAME']}\n{portfolio}" + (f"\n{me['DEV_PHONE']}" if me.get("DEV_PHONE") else "")
-    optout = "If this is not relevant, reply 'no' and I will not write again."
+    optout = pick((l.get("email") or co) + "o", ["If this isn't relevant, just reply 'no' and I won't write again.", "Not the right person or not a priority? Reply 'no' and I'll leave it there.", "If it's not for you, a quick 'no' is fine and I won't follow up."])
     title = title_of(l)
-    if key == "tender_eoi":
-        body = (f"Hello {first or 'there'},\n\nWe noticed your published notice: \"{(l.get('signal') or 'your notice')[:140]}\" ({l['source'].replace('Tender portal ', '')}).\n\n"
-                f"• Who we are: {portfolio}, software, web and mobile platforms, data systems and government-grade portals\n"
-                f"• Proof: we have delivered similar work, for example {ex}\n"
-                f"• Watch-out: {ins}{(' ' + dom) if dom else ''}\n"
-                f"• Our first step: {act}\n"
-                f"• Your next step: confirm whether international suppliers may bid, and share the tender documents and registration requirements\n\n"
-                f"{culture}\n\nKind regards,\n{sign}\n\n{optout}")
-        return subject_for(l), re.sub(r"\n{3,}", "\n\n", body)
     src = l.get("source") or ""
-    seed = (l.get("email") or l.get("company") or l.get("signal") or "")[:60]
+    seed = (l.get("email") or co or l.get("signal") or "")[:60]
+    if key == "tender_eoi":
+        portal = src.replace("Tender portal ", "")
+        body = (f"Hello {first or 'there'},\n\n"
+                f"I'm writing about your notice \u201c{(l.get('signal') or 'your notice')[:140]}\u201d ({portal}). {CO} builds software, web and mobile platforms and data systems; for reference, we have done {ex}.\n\n"
+                f"{ins}{(' ' + dom) if dom else ''}\n\n"
+                f"Could you confirm whether international suppliers may bid, and where I can find the tender documents and registration requirements?\n\n"
+                f"{culture + chr(10) + chr(10) if culture else ''}Kind regards,\n{sign}\n\n{optout}")
+        return subject_for(l), re.sub(r"\n{3,}", "\n\n", body)
     detail = ""
-    if not is_job(l) and not src.startswith("Funding"):                 # a short quote from their own words makes the note clearly written for them
+    if not is_job(l) and not src.startswith("Funding"):                 # a short quote from their own words shows the note is for them
         sentence = re.split(r"(?<=[.!?])\s", re.sub(r"\s+", " ", (l.get("signal") or "")).strip())[0]
         if 35 <= len(sentence) <= 160 and not re.search(r"https?://|@", sentence):
             detail = sentence[:110].rstrip(" ,;:-")
+    at = f" at {co}" if co else ""
     if is_job(l) and title:
-        opener = (f"I saw {co or 'your team'} is hiring {_a(title)} {title}. That is {need} work, and a full hire takes months while this scope can start next week as a fixed project.")
-        nxt = pick(seed + "n", [f"reply 'yes' and I will send a one-page outline for the {title[:50]} scope", f"reply 'yes' and a one-page outline for the {title[:50]} scope is yours", f"a 'yes' is enough: I will send a one-page outline for the {title[:50]} scope"])
+        opener = pick(seed + "a", [f"I saw {co or 'your team'} is hiring {_a(title)} {title}.", f"I noticed the {title} opening{at}.", f"{co or 'Your team'} has {_a(title)} {title} role open, so {need} work is probably on the plate right now."])
+        link_up = pick(seed + "b", [f"A hire like that usually takes a few months to land. We could take the {need} work as a fixed-scope project and start next week, and you can keep hiring alongside it.",
+                                    f"Until that seat is filled, we could pick up the {need} scope as a fixed project, starting next week.",
+                                    f"If the {need} work can't wait for the hire, we can take it on as a fixed-scope project and start next week."])
     elif src.startswith("YC"):
-        opener = f"I saw {co or 'your company'} is hiring on the Y Combinator jobs board. If {need} is on the roadmap, a fixed-scope project can start next week while the hiring runs."
-        nxt = pick(seed + "n", ["reply 'yes' and I will send a one-page outline", "reply 'yes' and I will send a short outline of how we would start"])
+        opener = pick(seed + "a", [f"I saw {co or 'your company'} on the Y Combinator jobs board.", f"{co or 'Your company'} is hiring on the YC jobs board, so I thought I'd write."])
+        link_up = f"If {need} work is on the roadmap, a fixed-scope project can start next week while the hiring runs."
     elif src.startswith("Funding"):
-        opener = f"Congratulations on the news: {title or (co + ' funding')}. New capital usually means shipping faster{(', and ' + need + ' is where we help') if th else ''}."
-        nxt = pick(seed + "n", NEXTS)
+        opener = pick(seed + "a", [f"Congratulations on the news: {title or (co + ' funding')}.", f"Saw the news about {co or 'your funding'}, congratulations."])
+        link_up = f"New funding usually means shipping faster{(', and ' + need + ' work is where we can help') if th else ''}."
+    elif detail:
+        opener = pick(seed + "a", [f"You wrote: \u201c{detail}\u201d.", f"I read your note: \u201c{detail}\u201d.", f"Your post said \u201c{detail}\u201d."])
+        link_up = f"That reads like {need} work{at}, which is what we do."
     else:
-        opener = (f"I read this from you: \u201c{detail}\u201d. It points to {need}{(' at ' + co) if co else ''}." if detail
-                  else pick(seed + "o", [f"I read your note about {need}{(' at ' + co) if co else ''}.", f"Your note about {need}{(' at ' + co) if co else ''} caught my eye.", f"I came across your post on {need}{(' at ' + co) if co else ''}."]))
-        nxt = pick(seed + "n", NEXTS)
-    body = (f"Hi {first or 'there'},\n\n{opener}\n\n"
-            f"• What we noticed: {ins}{(' ' + dom) if dom else ''}\n"
-            f"• Proof: {pick(seed + 'p', PROOF)} {ex}\n"
-            f"• Why us: {portfolio}, {pick(seed + 'w', WHY)}\n"
-            f"• What you get first: {act}\n"
-            f"• Next step: {nxt}\n\n"
-            f"{culture}\n\nThanks,\n{sign}\n\n{optout}")
+        opener = pick(seed + "a", [f"I read your note about {need}{at}.", f"I saw your post about {need}{at}."])
+        link_up = pick(seed + "b", ["That is the kind of work we take on.", "It is the kind of project we usually run."])
+    lead_in = pick(seed + "c", ["", "From past projects: ", "One thing that usually bites here: "])
+    obs = (lead_in + _lc(ins)) if lead_in else ins
+    proof = pick(seed + "p", [f"For reference, we have done {ex}.", f"Close to this, we have delivered {ex}.", f"Recent work of ours includes {ex}."])
+    ask = pick(seed + "n", [f"If it's useful, I can send {act}. Just reply 'yes'.",
+                            f"Would it help if I sent {act}? A one-word 'yes' is enough.",
+                            f"Happy to start by sending {act}, or we could talk for 20 minutes this week. Whichever suits you."])
+    body = (f"Hi {first or 'there'},\n\n{opener} {link_up}\n\n{obs} {proof}\n\n{ask}\n\n"
+            f"{culture + chr(10) + chr(10) if culture else ''}Thanks,\n{sign}\n\n{optout}")
     return subject_for(l), re.sub(r"\n{3,}", "\n\n", re.sub(r"  +", " ", body))
 
 
@@ -303,11 +321,8 @@ def dress(msg, plain, html, sender):
 
 
 def followup_extra(l):
-    """Bullets added to every follow-up (same days and loop as before): a relevant example and one concrete next step."""
-    key = l.get("pitch") or "app_mvp"
-    return (f"\n\n• Relevant example: {EXAMPLE.get(key, EXAMPLE['saas_build'])}\n"
-            f"• What you get first: {ACTION.get(key, ACTION['saas_build'])}\n"
-            f"• Next step: reply 'yes' or pick a 20-minute slot")
+    """Follow-ups are short plain notes now: nothing is appended."""
+    return ""
 
 
 def send_rank(source, pitch=""):

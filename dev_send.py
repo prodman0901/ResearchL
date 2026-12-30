@@ -28,10 +28,10 @@ PITCH["agents_mcp"] = ("AI and intelligent solutions: production AI agents, RAG 
 PITCH["saas_build"] = ("product development (SaaS and MVPs): from first idea to a scalable product", "building and launching a SaaS product or MVP")
 PITCH["tender_eoi"] = ("software, digital-platform and IT implementation services for public-sector clients", "this procurement")
 PITCH["app_mvp"] = PITCH["saas_build"]; PITCH["support_bot"] = PITCH["agents_mcp"]; PITCH["website"] = PITCH["web_mobile"]
-FU = ["Quick follow-up on my note below. Happy to share a relevant example or do a free 20-minute scoping call.",
-      "Following up once more. If it helps, I can send a short outline of how I'd approach {what}.",
-      "A week on: still glad to help with {what}. A reply with just 'later' is fine too.",
-      "Two weeks since my note. If priorities changed, no problem; if not, I'm happy to start with a short paid discovery phase.",
+FU = ["Bumping this in case it got buried. Happy to send a short outline or jump on a quick call, whichever is easier.",
+      "Following up once more. If it helps, I can send a one-page outline of how we'd approach {what}.",
+      "A week on and still glad to help with {what}. Even a one-word 'later' works for me.",
+      "Two weeks now. If priorities have shifted, no problem at all. If not, we could start with a short paid discovery to scope it properly.",
       "Last note from me on this. If {what} comes up later, you know where to find me. Thanks for your time.",
       # days 60 and 90 (threads that never replied): plain templates, no model. {first_name} / {at_company} are filled in; the opt-out line is plain.
       "Hi {first_name},\n\nA broader check-in{at_company}: are there any other projects or needs coming up where an extra pair of hands would help? Happy to share a relevant example.\n\nIf you would rather I did not write again, just reply stop and I won't write again.",

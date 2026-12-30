@@ -204,7 +204,7 @@ def test_dev_email_is_catalit_only_hyperlinked_and_personal():
     plain, html = dev_email.render(reply_core.localize(body, "Germany"))
     assert "Acme" in subj and plain.startswith("Dear Anna,")
     assert 'href="https://prodman0901.github.io/catalitai"' in html
-    assert "similar projects" in plain and "Anaflux" not in plain and "audit trail" in plain
+    assert re.search(r"we have done|we have delivered|work of ours includes", plain) and "Anaflux" not in plain and "access control" in plain
     assert html.count("href=") == html.count('href="https://prodman0901.github.io/catalitai"')       # the Catalit link is the only link
     low = (plain + html).lower()
     assert "linkedin" not in low and "lokal" not in low and "product manager" not in low
@@ -232,7 +232,7 @@ def test_dev_email_never_quotes_the_company_name_as_a_role():
     yc = dict(pitch="saas_build", name="", company="Amplitude", signal="Amplitude. Digital Analytics Platform Since graduating from YC", source="YC hiring", country="")
     assert dev_email.title_of(yc) == ""
     s, b = dev_send.first_email(yc, me)
-    assert "hiring an Amplitude" not in b and "your Amplitude role" not in s and "Y Combinator" in b
+    assert "hiring an Amplitude" not in b and "your Amplitude role" not in s and ("Y Combinator" in b or "YC jobs board" in b)
 
 
 def test_product_leaders_parse_pattern_and_guard():
