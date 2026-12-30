@@ -3,7 +3,7 @@ Verdicts:  valid   = the server accepted this mailbox and rejects made-up ones (
            invalid = bad syntax, no mail server, or the server said the mailbox does not exist -> NEVER sent
            risky   = catch-all domain, greylisting / temporary answer, or the server would not answer -> kept for published addresses, never for guessed ones
 Results are kept in tab 'email_verify' (30 days for valid, 90 for invalid, 7 for risky) so an address and a domain are asked once. Logs show counts only (logs are public).
-VERIFY_MODE: strict (default) = only 'valid' goes out; relaxed = 'risky' addresses that were published by the company/person also go out. If SMTP is unreachable from this runner everything is risky,
+VERIFY_MODE: relaxed (default) = valid goes out, and risky (catch-all / no answer) goes out too when the address was published by the company or person; strict = only valid goes out. Invalid never goes out; guessed addresses need valid. If SMTP is unreachable from this runner everything is risky,
 so the gate drops to relaxed for that run (and says so) instead of silently stopping all sending."""
 import datetime as dt, os, random, re, smtplib, string, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +12,7 @@ import emailcheck
 TAB = "email_verify"; HEAD = ["key", "status", "detail", "checked_at"]
 TTL = {"valid": 30, "invalid": 90, "risky": 7}
 FROM = os.getenv("VERIFY_FROM", "verify@example.com"); HELO = os.getenv("VERIFY_HELO", "mail.example.com")
-MODE = os.getenv("VERIFY_MODE", "strict").lower()
+MODE = os.getenv("VERIFY_MODE", "relaxed").lower()
 PERM = re.compile(r"5\.1\.[123]|5\.4\.1|user unknown|no such user|does not exist|unknown user|invalid (?:mailbox|recipient)|mailbox (?:unavailable|not found)|address (?:not found|rejected)|recipient (?:address )?rejected|no mailbox", re.I)
 _now = lambda: dt.datetime.utcnow()
 _lock = threading.Lock(); _dom_lock = {}; _mx = {}
