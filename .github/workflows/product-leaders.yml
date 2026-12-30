@@ -51,7 +51,7 @@ jobs:
         if: always()
         continue-on-error: true
         timeout-minutes: 25
-        env: {BENCH_DIR: /tmp/bench, BENCH_TOOLS: "email-finder,email-sleuth"}
+        env: {BENCH_DIR: /tmp/bench, BENCH_TOOLS: "email-finder,email-sleuth", BENCH_ES_TIMEOUT: "1080"}
         run: |
           git clone --depth 1 https://github.com/Zahidulislam2222/email-finder.git /tmp/email-finder && pip install -r /tmp/email-finder/requirements.txt || true
           [ -x /tmp/es-bin/bin/es ] || cargo install --git https://github.com/buyukakyuz/email-sleuth --root /tmp/es-bin || true
