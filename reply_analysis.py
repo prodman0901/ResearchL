@@ -45,7 +45,7 @@ for r in replied:
     tally[verdict.split(" (")[0].split(":")[0]] += 1; by_src[g(r, "source")[:22]][verdict.split(" (")[0].split(":")[0]] += 1
     snippet = re.sub(r"\s+", " ", core.strip_quotes(txt))[:260]
     out.append([g(r, "company"), em, g(r, "source")[:40], g(r, "pitch"), f"{delay:.0f} min" if delay is not None else "", verdict, intent, subj[:80], snippet])
-print("REPLYAN verdicts:", dict(tally))
+print("REPLYAN verdicts:", dict(tally)); print("REPLYAN detail:", dict(collections.Counter(o[5] for o in out)), "| intents", dict(collections.Counter(o[6] for o in out)), "| median minutes to reply", sorted(float(o[4].split()[0]) for o in out if o[4])[len([o for o in out if o[4]])//2] if any(o[4] for o in out) else "n/a")
 print("REPLYAN by source:", {k: dict(v) for k, v in by_src.items()})
 try: tab = wb.worksheet("dev_reply_analysis"); tab.clear()
 except gspread.WorksheetNotFound: tab = wb.add_worksheet("dev_reply_analysis", 100, 9)
