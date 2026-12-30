@@ -306,3 +306,19 @@ def test_catalit_warm_up_ramp_and_varied_wording():
     b = dev_send.first_email(dict(pitch="saas_build", company="B", email="b@b.com", signal="x", source="HN hiring"), me)
     texts = {dev_send.first_email(dict(pitch="saas_build", company="C", email=f"u{i}@c.com", signal="Looking for a developer to build our marketplace MVP for local artisans", source="Reddit r/startups"), me)[1] for i in range(12)}
     assert len(texts) >= 4                                            # the same message is never sent twice
+
+
+def test_dev_email_layout_short_paragraphs_bold_words_and_indented_quote():
+    import dev_send, dev_email, reply_core
+    me = dev_send.ident()
+    for lead in (dict(pitch="saas_build", name="Priya Nair", company="Loop", signal="We are building a marketplace for logistics and need a founding engineer to ship the MVP fast", source="Reddit r/startups", country="India", email="p@loop.in"),
+                 dict(pitch="data_pipeline", name="", company="SumUp", signal="Analytics Engineer - Global Fraud Prevention. About the team", source="Arbeitnow DE", country="Germany", email="b@sumup.com"),
+                 dict(pitch="tender_eoi", name="", company="", signal="Supply of a web portal for the ministry", source="Tender portal India", country="India", email="t@gov.in")):
+        subj, body = dev_send.first_email(lead, me)
+        plain, html = dev_email.render(reply_core.localize(body, lead["country"]))
+        assert "**" not in plain and "<strong>" in html and html.count("<p ") >= 6
+        body_paras = [p for p in plain.split("\n\n") if not re.match(r"(Hi|Hello|Dear|Thanks|Kind regards|Best)", p)]
+        assert all(len(p) <= 175 for p in body_paras), [len(p) for p in body_paras]            # two lines at most
+        assert "\n\n\n" not in plain
+    q = dev_send.first_email(dict(pitch="saas_build", name="P", company="Loop", signal="We are building a marketplace for logistics and need a founding engineer to ship the MVP fast", source="Reddit r/startups", country="", email="p@loop.in"), me)[1]
+    assert "    \u201cWe are building" in dev_email.render(q)[0] and "border-left" in dev_email.render(q)[1]

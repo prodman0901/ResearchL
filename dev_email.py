@@ -224,9 +224,53 @@ def subject_for(l):
     return f"{co}: {hook}" if co else f"{hook[0].upper() + hook[1:]}"
 
 
+LIMIT = 150            # characters per paragraph: two lines of an email
+
+
+def B(t):
+    return f"**{t}**"
+
+
+def _plain_len(t):
+    return len(t.replace("**", ""))
+
+
+def _split_long(sentence, limit=LIMIT):
+    """A sentence over the limit is cut at its natural joint (; : , so , and ) closest to the middle."""
+    if _plain_len(sentence) <= limit:
+        return [sentence]
+    mid = len(sentence) // 2
+    cuts = [m.end() for m in re.finditer(r"(?<=[;:,])\s+|\s+(?=(?:so|and|but|because|while|which)\s)", sentence)]
+    if not cuts:
+        return [sentence]
+    c = min(cuts, key=lambda x: abs(x - mid))
+    left, right = sentence[:c].rstrip(" ;,"), sentence[c:].lstrip()
+    if left and left[-1] not in ".!?:":
+        left += "."
+    right = right[:1].upper() + right[1:]
+    return _split_long(left, limit) + _split_long(right, limit)
+
+
+def shape(text, limit=LIMIT):
+    """Short paragraphs: whole sentences packed up to `limit` characters (two lines), longer sentences cut at a joint."""
+    sentences = []
+    for sen in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", text).strip()):
+        sentences += _split_long(sen, limit)
+    paras, cur = [], ""
+    for sen in sentences:
+        if cur and _plain_len(cur) + 1 + _plain_len(sen) > limit:
+            paras.append(cur); cur = sen
+        else:
+            cur = (cur + " " + sen).strip()
+    if cur:
+        paras.append(cur)
+    return paras
+
+
 def build(l, me):
-    """(subject, body with [[text|url]] tokens). Short plain-text note, written like a person: it starts from the lead's own words, adds one specific observation and one real example,
-    and asks one easy question. Wording varies per recipient (stable choice) so no two notes read alike. Only the Catalit link is ever a link."""
+    """(subject, body with [[text|url]] links, **bold** words and an indented quote block). A short plain note written like a person: it starts from the lead's own words, adds one specific
+    observation and one real example, and asks one easy question. Every paragraph is two lines at most, with a blank line between paragraphs. Wording varies per recipient (stable choice).
+    Only the Catalit link is ever a link."""
     key = l["pitch"]
     first = (l.get("name") or "").split()[0].title() if (l.get("name") or "").split() else ""
     portfolio = company_link()
@@ -239,50 +283,62 @@ def build(l, me):
     culture = CULTURE.get(_region(l.get("country", "")), "")
     co = (l.get("company") or "").strip()
     sign = f"{me['DEV_NAME']}\n{portfolio}" + (f"\n{me['DEV_PHONE']}" if me.get("DEV_PHONE") else "")
-    optout = pick((l.get("email") or co) + "o", ["If this isn't relevant, just reply 'no' and I won't write again.", "Not the right person or not a priority? Reply 'no' and I'll leave it there.", "If it's not for you, a quick 'no' is fine and I won't follow up."])
+    optout = pick((l.get("email") or co) + "o", [f"If this isn't relevant, just reply {B(chr(39) + 'no' + chr(39))} and I won't write again.", f"Not the right person or not a priority? Reply {B(chr(39) + 'no' + chr(39))} and I'll leave it there.",
+                                              f"If it's not for you, a quick {B(chr(39) + 'no' + chr(39))} is fine and I won't follow up."])
     title = title_of(l)
     src = l.get("source") or ""
     seed = (l.get("email") or co or l.get("signal") or "")[:60]
+    greet = f"Hi {first or 'there'},"
+    close = f"Thanks,\n{sign}"
     if key == "tender_eoi":
         portal = src.replace("Tender portal ", "")
-        body = (f"Hello {first or 'there'},\n\n"
-                f"I'm writing about your notice \u201c{(l.get('signal') or 'your notice')[:140]}\u201d ({portal}). {CO} builds software, web and mobile platforms and data systems; for reference, we have done {ex}.\n\n"
-                f"{ins}{(' ' + dom) if dom else ''}\n\n"
-                f"Could you confirm whether international suppliers may bid, and where I can find the tender documents and registration requirements?\n\n"
-                f"{culture + chr(10) + chr(10) if culture else ''}Kind regards,\n{sign}\n\n{optout}")
-        return subject_for(l), re.sub(r"\n{3,}", "\n\n", body)
+        parts = [f"Hello {first or 'there'},", f"I'm writing about your notice:", f"\u27eb {B(chr(0x201c) + (l.get('signal') or 'your notice')[:140] + chr(0x201d))} ({portal})"]
+        parts += shape(f"{CO} builds software, web and mobile platforms and data systems. For reference, we have done {ex}.")
+        parts += shape(f"{ins}{(' ' + dom) if dom else ''}")
+        parts += shape(f"Could you confirm whether {B('international suppliers')} may bid, and where I can find the tender documents and registration requirements?")
+        if culture: parts += shape(culture)
+        parts += [f"Kind regards,\n{sign}", optout]
+        return subject_for(l), "\n\n".join(parts)
     detail = ""
     if not is_job(l) and not src.startswith("Funding"):                 # a short quote from their own words shows the note is for them
         sentence = re.split(r"(?<=[.!?])\s", re.sub(r"\s+", " ", (l.get("signal") or "")).strip())[0]
         if 35 <= len(sentence) <= 160 and not re.search(r"https?://|@", sentence):
             detail = sentence[:110].rstrip(" ,;:-")
-    at = f" at {co}" if co else ""
+    at = f" at {B(co)}" if co else ""
+    quote = None
     if is_job(l) and title:
-        opener = pick(seed + "a", [f"I saw {co or 'your team'} is hiring {_a(title)} {title}.", f"I noticed the {title} opening{at}.", f"{co or 'Your team'} has {_a(title)} {title} role open, so {need} work is probably on the plate right now."])
-        link_up = pick(seed + "b", [f"A hire like that usually takes a few months to land. We could take the {need} work as a fixed-scope project and start next week, and you can keep hiring alongside it.",
-                                    f"Until that seat is filled, we could pick up the {need} scope as a fixed project, starting next week.",
-                                    f"If the {need} work can't wait for the hire, we can take it on as a fixed-scope project and start next week."])
+        opener = pick(seed + "a", [f"I saw {B(co) if co else 'your team'} is hiring {_a(title)} {B(title)}.", f"I noticed the {B(title)} opening{at}.", f"{B(co) if co else 'Your team'} has {_a(title)} {B(title)} role open, so {need} work is probably on the plate right now."])
+        link_up = pick(seed + "b", [f"A hire like that usually takes a few months to land. We could take the {B(need + ' work')} as a fixed-scope project and start next week, and you can keep hiring alongside it.",
+                                    f"Until that seat is filled, we could pick up the {B(need + ' work')} as a fixed project, starting next week.",
+                                    f"If the {need} work can't wait for the hire, we can take it on as a {B('fixed-scope project')} and start next week."])
     elif src.startswith("YC"):
-        opener = pick(seed + "a", [f"I saw {co or 'your company'} on the Y Combinator jobs board.", f"{co or 'Your company'} is hiring on the YC jobs board, so I thought I'd write."])
-        link_up = f"If {need} work is on the roadmap, a fixed-scope project can start next week while the hiring runs."
+        opener = pick(seed + "a", [f"I saw {B(co) if co else 'your company'} on the Y Combinator jobs board.", f"{B(co) if co else 'Your company'} is hiring on the YC jobs board, so I thought I'd write."])
+        link_up = f"If {B(need + ' work')} is on the roadmap, a fixed-scope project can start next week while the hiring runs."
     elif src.startswith("Funding"):
-        opener = pick(seed + "a", [f"Congratulations on the news: {title or (co + ' funding')}.", f"Saw the news about {co or 'your funding'}, congratulations."])
-        link_up = f"New funding usually means shipping faster{(', and ' + need + ' work is where we can help') if th else ''}."
+        opener = pick(seed + "a", [f"Congratulations on the news: {B(title or (co + ' funding'))}.", f"Saw the news about {B(co) if co else 'your funding'}, congratulations."])
+        link_up = f"New funding usually means shipping faster{(', and ' + B(need + ' work') + ' is where we can help') if th else ''}."
     elif detail:
-        opener = pick(seed + "a", [f"You wrote: \u201c{detail}\u201d.", f"I read your note: \u201c{detail}\u201d.", f"Your post said \u201c{detail}\u201d."])
-        link_up = f"That reads like {need} work{at}, which is what we do."
+        opener = pick(seed + "a", ["You wrote:", "I read your note:", "Your post said:"])
+        quote = f"\u27eb {chr(0x201c)}{detail}{chr(0x201d)}"
+        link_up = f"That reads like {B(need + ' work')}{at}, which is what we do."
     else:
-        opener = pick(seed + "a", [f"I read your note about {need}{at}.", f"I saw your post about {need}{at}."])
+        opener = pick(seed + "a", [f"I read your note about {B(need)}{at}.", f"I saw your post about {B(need)}{at}."])
         link_up = pick(seed + "b", ["That is the kind of work we take on.", "It is the kind of project we usually run."])
     lead_in = pick(seed + "c", ["", "From past projects: ", "One thing that usually bites here: "])
     obs = (lead_in + _lc(ins)) if lead_in else ins
     proof = pick(seed + "p", [f"For reference, we have done {ex}.", f"Close to this, we have delivered {ex}.", f"Recent work of ours includes {ex}."])
-    ask = pick(seed + "n", [f"If it's useful, I can send {act}. Just reply 'yes'.",
-                            f"Would it help if I sent {act}? A one-word 'yes' is enough.",
-                            f"Happy to start by sending {act}, or we could talk for 20 minutes this week. Whichever suits you."])
-    body = (f"Hi {first or 'there'},\n\n{opener} {link_up}\n\n{obs} {proof}\n\n{ask}\n\n"
-            f"{culture + chr(10) + chr(10) if culture else ''}Thanks,\n{sign}\n\n{optout}")
-    return subject_for(l), re.sub(r"\n{3,}", "\n\n", re.sub(r"  +", " ", body))
+    ask = pick(seed + "n", [f"If it's useful, I can send {B(act)}. Just reply {B(chr(39) + 'yes' + chr(39))}.",
+                            f"Would it help if I sent {B(act)}? A one-word {B(chr(39) + 'yes' + chr(39))} is enough.",
+                            f"Happy to start by sending {B(act)}, or we could talk for {B('20 minutes')} this week. Whichever suits you."])
+    parts = [greet]
+    if quote:
+        parts += [opener, quote]
+    else:
+        parts += shape(opener)
+    parts += shape(link_up) + shape(obs) + shape(proof) + shape(ask)
+    if culture: parts += shape(culture)
+    parts += [close, optout]
+    return subject_for(l), "\n\n".join(parts)
 
 
 def PITCHES(key):
@@ -294,21 +350,35 @@ TOKEN = re.compile(r"\[\[([^|\]]+)\|([^\]]+)\]\]")
 
 
 def render(body):
-    """(plain text, html): [[text|url]] becomes 'text (url)' in plain and a real hyperlink in HTML."""
+    """(plain text, html): [[text|url]] becomes 'text (url)' in plain and a real hyperlink in HTML; **word** is bold in HTML (plain keeps the word); a paragraph starting with the quote mark
+    is indented."""
     plain = TOKEN.sub(lambda m: f"{m.group(1)} ({m.group(2)})" if m.group(2) not in m.group(1) else m.group(2), body)
+    plain = re.sub(r"^\u27eb ", "    ", plain.replace("**", ""), flags=re.M)
     return plain, _html_of(body)
 
 
-def _html_of(body):
+def _inline(text):
     out, pos = [], 0
-    for m in TOKEN.finditer(body):
-        out.append(_html.escape(body[pos:m.start()]).replace("\n", "<br>"))
+    for m in TOKEN.finditer(text):
+        out.append(_html.escape(text[pos:m.start()]))
         out.append(f'<a href="{_html.escape(m.group(2), quote=True)}">{_html.escape(m.group(1))}</a>'); pos = m.end()
-    out.append(_html.escape(body[pos:]).replace("\n", "<br>"))
+    out.append(_html.escape(text[pos:]))
     h = "".join(out)
-    h = re.sub(r"((?:(?:<br>)?• .*?(?=<br>(?!• )|$))+)", lambda m: "<ul>" + "".join(f"<li>{x.strip()}</li>" for x in re.split(r"(?:<br>)?• ", m.group(1)) if x.strip()) + "</ul>", h)
-    h = h.replace("</ul><br>", "</ul>").replace("<br><ul>", "<ul>")
-    return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + h + "</div>"
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", h).replace("\n", "<br>")
+
+
+def _html_of(body):
+    """Paragraphs with a clear gap, an indented quote block, bold words, and bullet lists when a paragraph is made of bullets."""
+    blocks = []
+    for para in re.split(r"\n{2,}", body.strip()):
+        if para.startswith("\u27eb "):
+            blocks.append(f'<div style="margin:0 0 14px 18px;padding-left:12px;border-left:3px solid #c9c9c9;color:#333">{_inline(para[2:])}</div>')
+        elif para.lstrip().startswith("\u2022 "):
+            items = [x.strip() for x in re.split(r"\n?\u2022 ", para) if x.strip()]
+            blocks.append('<ul style="margin:0 0 14px 0;padding-left:22px">' + "".join(f"<li>{_inline(x)}</li>" for x in items) + "</ul>")
+        else:
+            blocks.append(f'<p style="margin:0 0 14px 0">{_inline(para)}</p>')
+    return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#222">' + "".join(blocks) + "</div>"
 
 
 def dress(msg, plain, html, sender):
