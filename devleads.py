@@ -694,7 +694,7 @@ _VER = _ev.Verifier(None)
 _FB, _FB_LOCK = [0], _th.Lock()
 
 
-def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):
+def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400")), deadline=None):
     """Company website address for leads without one, run 12 at a time."""
     import sources
     from concurrent.futures import ThreadPoolExecutor
@@ -707,9 +707,13 @@ def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):
                 l["email"] = contact_email(dom)
         except Exception:
             pass
-    with ThreadPoolExecutor(max_workers=12) as ex:
-        list(ex.map(one, todo))
-    print(f"DEV enrich: looked up {len(todo)} companies, {sum(1 for l in todo if l['email'])} got an address")
+    ex = ThreadPoolExecutor(max_workers=12)
+    futs = [ex.submit(one, l) for l in todo]
+    from concurrent.futures import wait
+    done, pending = wait(futs, timeout=max(120.0, deadline - time.time()) if deadline else None)
+    for f in pending: f.cancel()
+    ex.shutdown(wait=False, cancel_futures=True)                           # leads whose site lookup is still running keep no address; they are retried by reenrich next time
+    print(f"DEV enrich: looked up {len(done)} of {len(todo)} companies, {sum(1 for l in todo if l['email'])} got an address")
 
 
 def intel_feeds():
@@ -740,14 +744,20 @@ def collect(group="all"):
             print(f"[warn] {name}: {e}"); got = []
         print(f"DEV source {name}: {len(got)} leads"); return got
     allv = []
-    with ThreadPoolExecutor(max_workers=len(srcs)) as ex:
-        for got in ex.map(run, srcs):
-            allv += got
+    t0 = time.time(); budget = float(os.getenv("DEV_COLLECT_BUDGET_MIN", "30")) * 60            # the job is cut at 40 minutes and would lose everything, so it stops waiting at 30
+    from concurrent.futures import wait
+    ex = ThreadPoolExecutor(max_workers=len(srcs))
+    futs = {ex.submit(run, s): s[0] for s in srcs}
+    done, pending = wait(list(futs), timeout=budget * 0.75)
+    for f in done:
+        allv += f.result()
+    if pending: print("DEV sources still running at the time limit, skipped this run:", ", ".join(futs[f] for f in pending))
+    ex.shutdown(wait=False, cancel_futures=True)
     for l in allv:
         l["pitch"] = classify(l, pit)
     from roles import blocked_company
     allv = [l for l in allv if l["pitch"] and not blocked_company(l["company"], l["name"], l["email"], l["text"][:600], l["url"])]   # same exclusions as job leads
-    enrich([l for l in allv if not l["email"]])
+    enrich([l for l in allv if not l["email"]], deadline=t0 + budget)
     return allv
 
 
@@ -826,3 +836,4 @@ if __name__ == "__main__":
     grp = sys.argv[1] if len(sys.argv) > 1 else "all"
     save(sp, collect(grp))
     reenrich(sp)
+    sys.stdout.flush(); os._exit(0)                                       # leave even if a slow source thread is still running
