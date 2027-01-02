@@ -666,7 +666,7 @@ def contact_email(domain):
     proposal, so general addresses (hello@, contact@, info@, founders@) are fine."""
     import sources
     found = []
-    for p in ("", "/contact", "/contact-us", "/contact-us/", "/contacts", "/about", "/about-us", "/company", "/team", "/our-team", "/impressum", "/careers", "/.well-known/security.txt", "/en/contact", "/support", "/get-in-touch", "/reach-us", "/partners", "/sales"):
+    for p in ("", "/contact", "/contact-us", "/contacts", "/about", "/about-us", "/company", "/team", "/our-team", "/impressum", "/careers", "/.well-known/security.txt", "/en/contact", "/support"):
         html = sources.page(f"https://{domain}{p}") or sources.page(f"https://www.{domain}{p}")
         for e in re.findall(r"mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})", html or "", re.I) + sources.EMAIL_ANY.findall(sources.deobfuscate(html)):
             e = e.lower().strip(".")
@@ -678,8 +678,10 @@ def contact_email(domain):
     found.sort(key=lambda e: next((i for i, k in enumerate(PREFERRED) if e.split("@")[0].startswith(k)), 99))
     if found: return found[0]
     try:                                                                   # nothing printed on the site: a general inbox is used only when the company's mail server confirms it exists
-        import emailverify
-        for loc in ("hello", "contact", "info", "sales", "founders"):
+        with _FB_LOCK:                                                     # capped per run: each check can wait on a slow mail server, and the collect job has a time limit
+            if _FB[0] >= int(os.getenv("DEV_SMTP_FALLBACK_MAX", "60")): return ""
+            _FB[0] += 1
+        for loc in ("hello", "info"):
             a = f"{loc}@{domain}"
             if _VER.verify(a)[0] == "valid": return a
     except Exception:
@@ -687,8 +689,9 @@ def contact_email(domain):
     return ""
 
 
-import emailverify as _ev
+import emailverify as _ev, threading as _th
 _VER = _ev.Verifier(None)
+_FB, _FB_LOCK = [0], _th.Lock()
 
 
 def enrich(leads, limit=int(os.getenv("DEV_ENRICH_MAX", "400"))):
